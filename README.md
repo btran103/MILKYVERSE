@@ -141,4 +141,5 @@ MILKYVERSE hướng đến việc xây dựng một nền tảng kinh doanh trà
 
 ## 📄 9. Giấy phép
 
-Nếu muốn công khai và phân phối dự án, hãy bổ sung tệp `LICENSE` với giấy phép phù hợp.
+Chỉ mang tính chất môn học Thực hành chuyên ngành Công nghệ phần mềm - Báo cáo dự án 12/2026
+
