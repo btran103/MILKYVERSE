@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { CartItem } from "@/types";
 import { useAuth } from "@/context/AuthContext";
 import { AuthRequiredModal } from "@/components/auth/AuthRequiredModal";
@@ -30,11 +31,16 @@ const CartContext = createContext<CartContextType>({
 });
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const pathname = usePathname();
   const { user } = useAuth();
   const [items, setItems] = useState<CartItem[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authModalMsg, setAuthModalMsg] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    setShowAuthModal(false);
+  }, [pathname]);
 
   // User-scoped cart key so each user has isolated cart, and guest sessions don't leak into logged-in accounts
   const cartStorageKey = user ? `milky_cart_user_${user.id}` : "milky_cart_guest";

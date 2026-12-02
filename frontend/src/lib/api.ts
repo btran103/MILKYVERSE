@@ -41,8 +41,15 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     ...options.headers,
   };
 
+  const controller = !options.signal ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 12000) : null;
+
   try {
-    const res = await fetch(url, { ...options, headers });
+    const res = await fetch(url, {
+      ...options,
+      headers,
+      signal: options.signal ?? controller?.signal,
+    });
     let data: any;
     const text = await res.text();
     try {
@@ -57,8 +64,13 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 
     return data.data !== undefined ? data.data : data;
   } catch (err: unknown) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new Error("Kết nối máy chủ quá thời gian chờ. Vui lòng thử lại.");
+    }
     const message = err instanceof Error ? err.message : "Đã xảy ra lỗi kết nối với máy chủ.";
     throw new Error(message);
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
   }
 }
 

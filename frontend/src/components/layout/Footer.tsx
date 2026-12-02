@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import {
   Sparkles,
   MapPin,
@@ -105,8 +106,13 @@ const POLICIES: Record<string, PolicyContent> = {
 };
 
 export const Footer: React.FC = () => {
+  const pathname = usePathname();
   const [activePolicyKey, setActivePolicyKey] = useState<string | null>(null);
   const activePolicy = activePolicyKey ? POLICIES[activePolicyKey] : null;
+
+  useEffect(() => {
+    setActivePolicyKey(null);
+  }, [pathname]);
 
   return (
     <>

@@ -387,11 +387,11 @@ public class MilkyVerseWebTests extends BaseTest {
         driver.get(BASE_URL + "/ai-barista");
 
         WebElement chatInput = wait.until(ExpectedConditions.visibilityOfElementLocated(
-                By.xpath("//input[contains(@placeholder, 'Nhập sở thích') or contains(@placeholder, 'tâm trạng')]")));
+                By.xpath("//form//input[contains(@placeholder, 'Ví dụ') or contains(@placeholder, '40.000') or contains(@placeholder, 'tâm trạng') or contains(@placeholder, 'Nhắn')]")));
         chatInput.clear();
         chatInput.sendKeys("Gợi ý giúp mình 1 ly trà sữa ít ngọt béo ngậy");
 
-        WebElement sendBtn = driver.findElement(By.xpath("//button[@type='submit' and contains(., 'Gửi')]"));
+        WebElement sendBtn = driver.findElement(By.xpath("//form//button[@type='submit']"));
         clickElement(sendBtn);
         sleep(1200);
 
@@ -481,9 +481,9 @@ public class MilkyVerseWebTests extends BaseTest {
         System.out.println("  ✓ Luồng Thanh toán & chọn phương thức COD / Chuyển khoản hoạt động tốt.");
     }
 
-    @Test(priority = 22, description = "22. Lịch Sử Đơn Hàng: Kiểm tra các Tab trạng thái đơn, Hủy đơn 2 phút & Chat Quản lý")
+    @Test(priority = 22, description = "22. Lịch Sử Đơn Hàng: Kiểm tra các Tab trạng thái đơn & Chat Quản lý")
     public void test22_CustomerOrdersHistoryAndFilterTabs() {
-        System.out.println("\n--- [TEST 22] Lịch Sử Đơn Hàng, Hủy Đơn 2 Phút & Chat Quản Lý (/orders) ---");
+        System.out.println("\n--- [TEST 22] Lịch Sử Đơn Hàng & Chat Quản Lý (/orders) ---");
         driver.get(BASE_URL + "/orders");
         sleep(800);
 
@@ -625,8 +625,276 @@ public class MilkyVerseWebTests extends BaseTest {
                 By.xpath("//*[contains(text(), 'Nhân') or contains(text(), 'Tài Khoản') or contains(text(), 'Vai Trò')]")));
         Assert.assertTrue(staffElem.isDisplayed(), "Trang Admin Nhân sự không hiển thị");
         System.out.println("  ✓ Bảng quản lý Nhân sự & Phân quyền 6 vai trò hoàn tất!");
+    }
+
+    // =========================================================================
+    // PHẦN XI: KIỂM THỬ NÂNG CAO — AI AGENT, QUY TRÌNH COD ĐA VAI TRÒ & MOMO
+    // =========================================================================
+
+    private String placeOrderAsLoggedCustomer(String paymentMethodButtonText) {
+        driver.get(BASE_URL + "/menu");
+        WebElement drinkTab = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//button[contains(., 'Trà Sữa & Đồ Uống')]")));
+        clickElement(drinkTab);
+
+        WebElement detailLink = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//a[contains(@href, '/menu/') and contains(text(), 'Chi tiết')]")));
+        clickElement(detailLink);
+
+        wait.until(ExpectedConditions.urlContains("/menu/"));
+        WebElement addBtn = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//button[contains(., 'Thêm Vào Giỏ') or contains(., 'Thêm vào giỏ')]")));
+        clickElement(addBtn);
+        sleep(500);
+
+        driver.get(BASE_URL + "/checkout");
+        WebElement payMethodBtn = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//button[contains(., '" + paymentMethodButtonText + "')]")));
+        clickElement(payMethodBtn);
+
+        WebElement submitOrderBtn = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//button[@type='submit']")));
+        clickElement(submitOrderBtn);
+
+        wait.until(ExpectedConditions.urlMatches(".*/orders/\\d+.*"));
+        sleep(900);
+        return driver.getCurrentUrl();
+    }
+
+    private String extractOrderCodeFromDetailPage() {
+        WebElement codeHeading = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//h1[contains(., 'Mã Đơn:')]")));
+        String text = codeHeading.getText();
+        int idx = text.indexOf('#');
+        if (idx >= 0) {
+            String afterHash = text.substring(idx + 1).trim();
+            return afterHash.split("\\s+")[0].trim();
+        }
+        return "";
+    }
+
+    @Test(priority = 32, description = "32. AI Agent: Truy vấn ngân sách + khẩu vị + topping từ 213 món thực tế")
+    public void test32_AiAgentDynamicSearchAndBudgetTool() {
+        System.out.println("\n--- [TEST 32] AI Agent: Tìm kiếm động theo ngân sách & khẩu vị (213 món) ---");
+        loginWithAccount("khachhang@milkyverse.com", "Customer@123");
+        driver.get(BASE_URL + "/ai-barista");
+
+        WebElement chatInput = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//form//input[contains(@placeholder, 'Ví dụ') or contains(@placeholder, '40.000') or contains(@placeholder, 'tâm trạng') or contains(@placeholder, 'Nhắn')]")));
+        chatInput.clear();
+        chatInput.sendKeys("Tôi có 40.000đ, muốn uống trà sữa ít ngọt, có trân châu");
+
+        WebElement sendBtn = driver.findElement(By.xpath("//form//button[@type='submit']"));
+        clickElement(sendBtn);
+        sleep(1800);
+
+        WebElement replyBody = wait.until(ExpectedConditions.presenceOfElementLocated(
+                By.xpath("//*[contains(text(), '40.000') or contains(text(), 'Trà') or contains(text(), 'trân châu')]")));
+        Assert.assertTrue(replyBody.isDisplayed(), "AI Agent không trả về gợi ý phù hợp với yêu cầu");
+        System.out.println("  ✓ AI Agent phân tích ngân sách 40.000đ, lọc món thật từ CSDL và phản hồi chuẩn.");
+    }
+
+    @Test(priority = 33, description = "33. Đặt hàng COD: Không hiển thị bộ đếm 2 phút tự hủy, hiện Thanh toán tiền mặt & Chưa thanh toán")
+    public void test33_CodOrderPlacement_NoTwoMinuteAutoCancelTimer() {
+        System.out.println("\n--- [TEST 33] COD Order: Không có bộ đếm 2 phút tự hủy ---");
+        loginWithAccount("khachhang@milkyverse.com", "Customer@123");
+
+        String orderUrl = placeOrderAsLoggedCustomer("Tiền mặt khi nhận hàng (COD)");
+        System.out.println("  ✓ Đã đặt đơn COD thành công: " + orderUrl);
+
+        WebElement codNotice = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//*[contains(text(), 'Thanh toán tiền mặt khi nhận hàng')]")));
+        Assert.assertTrue(codNotice.isDisplayed(), "Thiếu thông báo Thanh toán tiền mặt khi nhận hàng");
+
+        WebElement unpaidBadge = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//*[contains(text(), 'Chưa thanh toán')]")));
+        Assert.assertTrue(unpaidBadge.isDisplayed(), "Thiếu trạng thái Chưa thanh toán trên đơn COD");
+
+        WebElement timelineHeader = driver.findElement(
+                By.xpath("//*[contains(text(), 'HÀNH TRÌNH ĐƠN HÀNG (7 BƯỚC TRỰC QUAN)')]"));
+        Assert.assertTrue(timelineHeader.isDisplayed(), "Timeline 7 bước không hiển thị");
+
+        List<WebElement> autoCancelTimers = driver.findElements(
+                By.xpath("//*[contains(text(), 'Tự hủy đơn còn') or contains(text(), 'Tự hủy trong')]"));
+        Assert.assertTrue(autoCancelTimers.isEmpty(), "LỖI: Đơn COD vẫn đang hiển thị bộ đếm Tự hủy đơn 2 phút!");
+        System.out.println("  ✓ Xác nhận đơn COD KHÔNG có bộ đếm tự hủy 2 phút, hiển thị đúng Chưa thanh toán.");
+    }
+
+    @Test(priority = 34, description = "34. Luồng COD đa vai trò E2E: Khách đặt -> Bếp xong -> Shipper nhận & thu tiền COD -> Khách đồng bộ")
+    public void test34_CodMultiRoleEndToEnd_StaffShipperAndCustomerSync() {
+        System.out.println("\n--- [TEST 34] E2E COD Đa Vai Trò: Khách -> Bếp -> Shipper -> Đồng bộ Khách ---");
+
+        // 1. Khách hàng đặt đơn COD
+        loginWithAccount("khachhang@milkyverse.com", "Customer@123");
+        String orderUrl = placeOrderAsLoggedCustomer("Tiền mặt khi nhận hàng (COD)");
+        String orderCode = extractOrderCodeFromDetailPage();
+        Assert.assertFalse(orderCode.isEmpty(), "Không lấy được mã đơn COD mới tạo");
+        System.out.println("  1) Khách đặt đơn COD #" + orderCode);
+
+        // 2. Nhân viên Bếp xác nhận -> Pha chế -> Xong món (Bàn giao)
+        loginWithAccount("staff@milkyverse.com", "Staff@123");
+        driver.get(BASE_URL + "/staff");
+        WebElement searchBox = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//input[contains(@placeholder, 'Tìm mã đơn')]")));
+        searchBox.clear();
+        searchBox.sendKeys(orderCode);
+        sleep(600);
+
+        WebElement confirmBtn = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//button[contains(., 'Xác nhận đơn')]")));
+        clickElement(confirmBtn);
+        sleep(600);
+
+        searchBox = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//input[contains(@placeholder, 'Tìm mã đơn')]")));
+        searchBox.clear();
+        searchBox.sendKeys(orderCode);
+        WebElement cookBtn = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//button[contains(., 'Bắt đầu nấu')]")));
+        clickElement(cookBtn);
+        sleep(600);
+
+        searchBox = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//input[contains(@placeholder, 'Tìm mã đơn')]")));
+        searchBox.clear();
+        searchBox.sendKeys(orderCode);
+        WebElement readyBtn = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//button[contains(., 'Xong món (Bàn giao)')]")));
+        clickElement(readyBtn);
+        sleep(700);
+        System.out.println("  2) Bếp đã hoàn tất chế biến -> ReadyForPickup");
+
+        // 3. Shipper thấy đơn ở tab Chờ Nhận Giao -> Nhận Đơn & Bắt Đầu Giao -> Delivering
+        loginWithAccount("shipper@milkyverse.com", "Shipper@123");
+        driver.get(BASE_URL + "/delivery");
+        WebElement availTab = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//button[contains(., 'Chờ Nhận Giao')]")));
+        clickElement(availTab);
+        sleep(600);
+
+        WebElement orderCard = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//div[contains(@class,'rounded-3xl') and .//span[contains(text(), '#" + orderCode + "')]]")));
+        WebElement claimBtn = orderCard.findElement(
+                By.xpath(".//button[contains(., 'Nhận Đơn & Bắt Đầu Giao Hàng Ngay')]"));
+        clickElement(claimBtn);
+        sleep(800);
+        System.out.println("  3) Shipper đã nhận đơn #" + orderCode + " -> Đang giao hàng");
+
+        // 4. Khách hàng xem trực tiếp trạng thái Đang giao hàng
+        loginWithAccount("khachhang@milkyverse.com", "Customer@123");
+        driver.get(orderUrl);
+        WebElement deliveringBanner = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//*[contains(text(), 'Đang giao hàng')]")));
+        Assert.assertTrue(deliveringBanner.isDisplayed(), "Khách hàng không thấy trạng thái Đang giao hàng");
+        System.out.println("  4) Tài khoản Khách hàng đồng bộ thấy 'Đang giao hàng' + thông tin Shipper.");
+
+        // 5. Shipper xác nhận giao thành công + tick đã thu tiền mặt COD -> Delivered & Paid
+        loginWithAccount("shipper@milkyverse.com", "Shipper@123");
+        driver.get(BASE_URL + "/delivery");
+        WebElement myTab = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//button[contains(., 'Đơn Của Tôi')]")));
+        clickElement(myTab);
+        sleep(600);
+
+        WebElement activeCard = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//div[contains(@class,'rounded-3xl') and .//span[contains(text(), '#" + orderCode + "')]]")));
+        WebElement finishCodBtn = activeCard.findElement(
+                By.xpath(".//button[contains(., 'Giao Xong & Thu COD')]"));
+        clickElement(finishCodBtn);
+
+        WebElement codCheckbox = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//input[@type='checkbox']")));
+        clickElement(codCheckbox);
+
+        WebElement confirmCompleteBtn = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//button[contains(., 'Xác Nhận Hoàn Tất')]")));
+        clickElement(confirmCompleteBtn);
+        sleep(900);
+        System.out.println("  5) Shipper đã xác nhận giao thành công & thu đủ tiền mặt COD.");
+
+        // 6. Khách hàng thấy Giao hàng thành công & Đã thanh toán COD
+        loginWithAccount("khachhang@milkyverse.com", "Customer@123");
+        driver.get(orderUrl);
+        WebElement deliveredBadge = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//*[contains(text(), 'Giao hàng thành công')]")));
+        WebElement paidBadge = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//*[contains(text(), 'Đã thanh toán COD')]")));
+        Assert.assertTrue(deliveredBadge.isDisplayed(), "Khách chưa thấy Giao hàng thành công");
+        Assert.assertTrue(paidBadge.isDisplayed(), "Khách chưa thấy Đã thanh toán COD");
+        System.out.println("  ✓ Đồng bộ E2E thành công: Khách thấy 'Giao hàng thành công' và 'Đã thanh toán COD'!");
+    }
+
+    @Test(priority = 35, description = "35. Giao hàng thất bại: Shipper báo thất bại không được đánh dấu Đã thanh toán COD")
+    public void test35_ShipperDeliveryFailure_KeepsCodUnpaid() {
+        System.out.println("\n--- [TEST 35] Giao Hàng Thất Bại: Không ghi nhận thanh toán COD ---");
+
+        loginWithAccount("khachhang@milkyverse.com", "Customer@123");
+        String orderUrl = placeOrderAsLoggedCustomer("Tiền mặt khi nhận hàng (COD)");
+        String orderCode = extractOrderCodeFromDetailPage();
+
+        loginWithAccount("staff@milkyverse.com", "Staff@123");
+        driver.get(BASE_URL + "/staff");
+        String[] steps = {"Xác nhận đơn", "Bắt đầu nấu", "Xong món (Bàn giao)"};
+        for (String stepLabel : steps) {
+            WebElement searchBox = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                    By.xpath("//input[contains(@placeholder, 'Tìm mã đơn')]")));
+            searchBox.clear();
+            searchBox.sendKeys(orderCode);
+            sleep(500);
+            WebElement btn = wait.until(ExpectedConditions.elementToBeClickable(
+                    By.xpath("//button[contains(., '" + stepLabel + "')]")));
+            clickElement(btn);
+            sleep(600);
+        }
+
+        loginWithAccount("shipper@milkyverse.com", "Shipper@123");
+        driver.get(BASE_URL + "/delivery");
+        clickElement(wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//button[contains(., 'Chờ Nhận Giao')]"))));
+        sleep(600);
+
+        WebElement card = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//div[contains(@class,'rounded-3xl') and .//span[contains(text(), '#" + orderCode + "')]]")));
+        clickElement(card.findElement(By.xpath(".//button[contains(., 'Nhận Đơn & Bắt Đầu Giao Hàng Ngay')]")));
+        sleep(700);
+
+        clickElement(wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//button[contains(., 'Đơn Của Tôi')]"))));
+        sleep(500);
+
+        WebElement activeCard = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//div[contains(@class,'rounded-3xl') and .//span[contains(text(), '#" + orderCode + "')]]")));
+        clickElement(activeCard.findElement(By.xpath(".//button[contains(., 'Giao Thất Bại / Từ Chối')]")));
+
+        WebElement submitFailBtn = wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//button[contains(., 'Xác nhận báo lỗi')]")));
+        clickElement(submitFailBtn);
+        sleep(800);
+
+        loginWithAccount("khachhang@milkyverse.com", "Customer@123");
+        driver.get(orderUrl);
+        WebElement failedStatus = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//*[contains(text(), 'Giao hàng thất bại')]")));
+        WebElement unpaidBadge = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//*[contains(text(), 'Chưa thanh toán')]")));
+        Assert.assertTrue(failedStatus.isDisplayed(), "Không hiển thị trạng thái Giao hàng thất bại");
+        Assert.assertTrue(unpaidBadge.isDisplayed(), "Đơn giao thất bại không được giữ trạng thái Chưa thanh toán");
+        System.out.println("  ✓ Giao thất bại hiển thị đúng lý do và giữ nguyên Chưa thanh toán.");
+    }
+
+    @Test(priority = 36, description = "36. Thanh toán MoMo: Giữ nguyên cơ chế đếm ngược 2 phút độc lập với COD")
+    public void test36_MomoOrder_RetainsTwoMinuteCountdown() {
+        System.out.println("\n--- [TEST 36] Thanh Toán MoMo: Kiểm tra bộ đếm 2 phút hoạt động bình thường ---");
+        loginWithAccount("khachhang@milkyverse.com", "Customer@123");
+
+        String momoUrl = placeOrderAsLoggedCustomer("Thanh toán Ví MoMo");
+        System.out.println("  ✓ Đã đặt đơn MoMo: " + momoUrl);
+
+        WebElement momoTimer = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//*[contains(text(), 'MoMo còn hiệu lực:') or contains(text(), 'Cổng Thanh Toán Ví MoMo')]")));
+        Assert.assertTrue(momoTimer.isDisplayed(), "Không hiển thị đồng hồ đếm ngược 2 phút cho đơn MoMo");
+
+        System.out.println("  ✓ MoMo giữ nguyên bộ đếm ngược 2 phút độc lập hoàn toàn với COD.");
         System.out.println("\n=========================================================================");
-        System.out.println("   HOÀN TẤT 100% BỘ KIỂM THỬ TỰ ĐỘNG 31 CHỨC NĂNG CHUYÊN SÂU MILKYVERSE");
+        System.out.println("   HOÀN TẤT 100% BỘ KIỂM THỬ TỰ ĐỘNG 36 CHỨC NĂNG MILKYVERSE (WEB + AI + COD)");
         System.out.println("=========================================================================\n");
     }
 }

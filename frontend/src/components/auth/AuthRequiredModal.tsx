@@ -20,8 +20,14 @@ export const AuthRequiredModal: React.FC<AuthRequiredModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white w-full max-w-md rounded-3xl border border-[#EFE6DC] shadow-2xl overflow-hidden p-6 relative">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white w-full max-w-md rounded-3xl border border-[#EFE6DC] shadow-2xl overflow-hidden p-6 relative"
+        onClick={(e) => e.stopPropagation()}
+      >
         <button
           onClick={onClose}
           className="absolute top-4 right-4 p-2 rounded-full text-[#786C65] hover:bg-[#FAF7F2] transition-colors"

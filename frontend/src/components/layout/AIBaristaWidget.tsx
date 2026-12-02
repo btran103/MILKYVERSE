@@ -66,6 +66,10 @@ export const AIBaristaWidget: React.FC = () => {
 
   const isDedicatedPage = pathname === "/ai-barista";
 
+  useEffect(() => {
+    setIsOpen(false);
+  }, [pathname]);
+
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };

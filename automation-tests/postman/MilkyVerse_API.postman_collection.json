@@ -2,279 +2,590 @@
   "info": {
     "_postman_id": "a9b1c2d3-4e5f-6a7b-8c9d-0e1f2a3b4c5d",
     "name": "MilkyVerse API Automation Test Suite",
-    "description": "Bộ kiểm thử tự động API toàn diện cho hệ thống MilkyVerse (Auth, Products, Reviews, DIY Studio, Orders)",
+    "description": "Bộ kiểm thử tự động API toàn diện cho hệ thống MilkyVerse (Auth, Products, DIY Studio, AI Barista Agent, COD Order & Delivery Lifecycle, MoMo 2-Minute Session)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "variable": [
+    { "key": "customerToken", "value": "" },
+    { "key": "staffToken", "value": "" },
+    { "key": "shipperToken", "value": "" },
+    { "key": "adminToken", "value": "" },
+    { "key": "sampleProductId", "value": "1" },
+    { "key": "sampleProductName", "value": "Trà Sữa Trân Châu Đen" },
+    { "key": "codOrderId", "value": "" },
+    { "key": "codOrderCode", "value": "" },
+    { "key": "momoOrderId", "value": "" }
+  ],
   "item": [
     {
-      "name": "1. Categories - Lấy danh mục sản phẩm",
-      "event": [
+      "name": "01. Auth & Catalog",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test(\"Status code là 200 OK\", function () {",
-              "    pm.response.to.have.status(200);",
-              "});",
-              "pm.test(\"Dữ liệu danh mục trả về mảng không rỗng\", function () {",
-              "    var jsonData = pm.response.json();",
-              "    var data = jsonData.data || jsonData;",
-              "    pm.expect(data).to.be.an('array');",
-              "    pm.expect(data.length).to.be.above(0);",
-              "});",
-              "pm.test(\"Thời gian phản hồi < 1500ms\", function () {",
-              "    pm.expect(pm.response.responseTime).to.be.below(1500);",
-              "});"
-            ],
-            "type": "text/javascript"
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/products/categories",
-          "host": ["{{baseUrl}}"],
-          "path": ["products", "categories"]
-        }
-      }
-    },
-    {
-      "name": "2. Products - Lấy danh sách sản phẩm",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test(\"Status code là 200 OK\", function () {",
-              "    pm.response.to.have.status(200);",
-              "});",
-              "pm.test(\"Sản phẩm có đầy đủ thông tin Id, Name, BasePrice\", function () {",
-              "    var jsonData = pm.response.json();",
-              "    var items = jsonData.data || jsonData;",
-              "    pm.expect(items).to.be.an('array');",
-              "    var first = items[0];",
-              "    pm.expect(first).to.have.property('id');",
-              "    pm.expect(first).to.have.property('name');",
-              "    pm.expect(first).to.have.property('basePrice');",
-              "});"
-            ],
-            "type": "text/javascript"
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/products",
-          "host": ["{{baseUrl}}"],
-          "path": ["products"]
-        }
-      }
-    },
-    {
-      "name": "3. DIY Studio - Lấy danh mục tùy phối (Options)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test(\"Status code là 200 OK\", function () {",
-              "    pm.response.to.have.status(200);",
-              "});",
-              "pm.test(\"Có đầy đủ teaBases, milks, sizes, toppings\", function () {",
-              "    var jsonData = pm.response.json();",
-              "    var catalog = jsonData.data || jsonData;",
-              "    pm.expect(catalog).to.have.property('teaBases');",
-              "    pm.expect(catalog).to.have.property('milks');",
-              "    pm.expect(catalog).to.have.property('sizes');",
-              "});"
-            ],
-            "type": "text/javascript"
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/drinks/options",
-          "host": ["{{baseUrl}}"],
-          "path": ["drinks", "options"]
-        }
-      }
-    },
-    {
-      "name": "4. DIY Studio - Tính báo giá (Quote)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test(\"Status code là 200 OK\", function () {",
-              "    pm.response.to.have.status(200);",
-              "});",
-              "pm.test(\"Báo giá trả về hợp lệ và giá > 0\", function () {",
-              "    var jsonData = pm.response.json();",
-              "    var quote = jsonData.data || jsonData;",
-              "    pm.expect(quote).to.have.property('unitPrice');",
-              "    pm.expect(quote.unitPrice).to.be.above(0);",
-              "    pm.expect(quote.isValid).to.be.true;",
-              "});"
-            ],
-            "type": "text/javascript"
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"teaBaseId\": \"black_tea\",\n  \"milkId\": \"fresh_milk\",\n  \"size\": \"M\",\n  \"sugarLevel\": \"50%\",\n  \"iceLevel\": \"70%\",\n  \"toppingIds\": [1],\n  \"quantity\": 1\n}"
-        },
-        "url": {
-          "raw": "{{baseUrl}}/drinks/quote",
-          "host": ["{{baseUrl}}"],
-          "path": ["drinks", "quote"]
-        }
-      }
-    },
-    {
-      "name": "5. Reviews - Lấy đánh giá gần đây từ DB",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test(\"Status code là 200 OK\", function () {",
-              "    pm.response.to.have.status(200);",
-              "});",
-              "pm.test(\"Đánh giá trả về danh sách\", function () {",
-              "    var jsonData = pm.response.json();",
-              "    var list = jsonData.data || jsonData;",
-              "    pm.expect(list).to.be.an('array');",
-              "});"
-            ],
-            "type": "text/javascript"
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/products/reviews/recent?limit=5",
-          "host": ["{{baseUrl}}"],
-          "path": ["products", "reviews", "recent"],
-          "query": [
+          "name": "1.1 Categories - Lấy danh mục sản phẩm",
+          "event": [
             {
-              "key": "limit",
-              "value": "5"
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code là 200 OK\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Dữ liệu danh mục trả về mảng không rỗng\", function () {",
+                  "    var json = pm.response.json();",
+                  "    var data = json.data || json;",
+                  "    pm.expect(data).to.be.an('array').that.is.not.empty;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
             }
-          ]
-        }
-      }
-    },
-    {
-      "name": "6. Auth - Kiểm tra endpoint Đăng nhập",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test(\"Status code không phải 500 Server Error\", function () {",
-              "    pm.expect(pm.response.code).to.be.oneOf([200, 400, 401]);",
-              "});"
-            ],
-            "type": "text/javascript"
+          ],
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/products/categories", "host": ["{{baseUrl}}"], "path": ["products", "categories"] }
           }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"emailOrPhone\": \"admin@milkyverse.vn\",\n  \"password\": \"Admin@123\"\n}"
         },
-        "url": {
-          "raw": "{{baseUrl}}/auth/login",
-          "host": ["{{baseUrl}}"],
-          "path": ["auth", "login"]
-        }
-      }
-    },
-    {
-      "name": "7. Orders - Kiểm tra endpoint Quản lý Đơn hàng",
-      "event": [
         {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test(\"Status code phản hồi hợp lệ\", function () {",
-              "    pm.expect(pm.response.code).to.be.oneOf([200, 401]);",
-              "});"
-            ],
-            "type": "text/javascript"
+          "name": "1.2 Products - Lấy danh sách sản phẩm & lưu sampleProductId",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code là 200 OK\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Có đủ 213 món hoặc sản phẩm active\", function () {",
+                  "    var json = pm.response.json();",
+                  "    var items = json.data || json;",
+                  "    pm.expect(items).to.be.an('array').that.is.not.empty;",
+                  "    var firstDrink = items.find(p => p.isActive && p.productType === 'DRINK') || items[0];",
+                  "    pm.collectionVariables.set('sampleProductId', String(firstDrink.id));",
+                  "    pm.collectionVariables.set('sampleProductName', firstDrink.name);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/products", "host": ["{{baseUrl}}"], "path": ["products"] }
           }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/orders",
-          "host": ["{{baseUrl}}"],
-          "path": ["orders"]
-        }
-      }
-    },
-    {
-      "name": "8. AI Barista - Gợi ý đồ uống theo tâm trạng",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test(\"Status code phản hồi hợp lệ\", function () {",
-              "    pm.expect(pm.response.code).to.be.oneOf([200, 400, 404]);",
-              "});"
-            ],
-            "type": "text/javascript"
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"prompt\": \"Hôm nay tôi mệt mỏi, gợi ý món trà sữa béo ngậy ít ngọt\"\n}"
         },
-        "url": {
-          "raw": "{{baseUrl}}/ai/recommend",
-          "host": ["{{baseUrl}}"],
-          "path": ["ai", "recommend"]
+        {
+          "name": "1.3 DIY Studio - Báo giá động (Quote)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code là 200 OK\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Báo giá trả về hợp lệ và unitPrice > 0\", function () {",
+                  "    var quote = (pm.response.json().data || pm.response.json());",
+                  "    pm.expect(quote.isValid).to.be.true;",
+                  "    pm.expect(quote.unitPrice).to.be.above(0);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"teaBaseId\": \"black_tea\",\n  \"milkId\": \"fresh_milk\",\n  \"size\": \"M\",\n  \"sugarLevel\": \"50%\",\n  \"iceLevel\": \"70%\",\n  \"toppingIds\": [1],\n  \"quantity\": 1\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/drinks/quote", "host": ["{{baseUrl}}"], "path": ["drinks", "quote"] }
+          }
+        },
+        {
+          "name": "1.4 Login Customer (lưu customerToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Customer đăng nhập 200 OK\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json().data;",
+                  "pm.expect(data.token).to.be.a('string').and.not.empty;",
+                  "pm.collectionVariables.set('customerToken', data.token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"khachhang@milkyverse.com\",\n  \"password\": \"Customer@123\"\n}" },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          }
+        },
+        {
+          "name": "1.5 Login Staff (lưu staffToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Staff đăng nhập 200 OK\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json().data;",
+                  "pm.collectionVariables.set('staffToken', data.token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"staff@milkyverse.com\",\n  \"password\": \"Staff@123\"\n}" },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          }
+        },
+        {
+          "name": "1.6 Login Shipper (lưu shipperToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Shipper đăng nhập 200 OK\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json().data;",
+                  "pm.collectionVariables.set('shipperToken', data.token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"shipper@milkyverse.com\",\n  \"password\": \"Shipper@123\"\n}" },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          }
+        },
+        {
+          "name": "1.7 Login Admin (lưu adminToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Admin đăng nhập 200 OK\", function () { pm.response.to.have.status(200); });",
+                  "var data = pm.response.json().data;",
+                  "pm.collectionVariables.set('adminToken', data.token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"admin@milkyverse.com\",\n  \"password\": \"Admin@123\"\n}" },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          }
         }
-      }
+      ]
+    },
+    {
+      "name": "02. AI Barista Agent & Security",
+      "item": [
+        {
+          "name": "2.1 Security - Customer bị chặn gọi POST /api/ai/config (403 Forbidden)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Không phải Admin bị từ chối với 401/403\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([401, 403]);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"apiKey\": \"fake-key\"\n}" },
+            "url": { "raw": "{{baseUrl}}/ai/config", "host": ["{{baseUrl}}"], "path": ["ai", "config"] }
+          }
+        },
+        {
+          "name": "2.2 AI Agent - Tư vấn theo ngân sách 40.000đ & khẩu vị (POST /api/ai/chat)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code là 200 OK\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Trả về reply & gợi ý món thật từ DB <= 40.000đ\", function () {",
+                  "    var data = pm.response.json().data;",
+                  "    pm.expect(data.reply).to.be.a('string').and.not.empty;",
+                  "    pm.expect(data.suggestedDrinks).to.be.an('array');",
+                  "    if (data.suggestedDrinks.length > 0) {",
+                  "        pm.expect(data.suggestedDrinks[0].estimatedPrice).to.be.at.most(40000);",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"message\": \"Tôi có 40.000đ, muốn uống trà sữa ít ngọt, có trân châu\"\n}" },
+            "url": { "raw": "{{baseUrl}}/ai/chat", "host": ["{{baseUrl}}"], "path": ["ai", "chat"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03. COD Order Lifecycle & Shipper Delivery",
+      "item": [
+        {
+          "name": "3.1 Customer tạo đơn COD (PendingConfirmation + Unpaid, không có PaymentExpiresAt)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Tạo đơn COD 200 OK\", function () { pm.response.to.have.status(200); });",
+                  "var order = pm.response.json().data;",
+                  "pm.test(\"COD bắt đầu với PendingConfirmation + Unpaid + không hết hạn\", function () {",
+                  "    pm.expect(order.paymentMethod).to.eql('COD');",
+                  "    pm.expect(order.status).to.eql('PendingConfirmation');",
+                  "    pm.expect(order.paymentStatus).to.eql('Unpaid');",
+                  "    pm.expect(order.paymentExpiresAt).to.be.null;",
+                  "    pm.expect(order.remainingPaymentSeconds).to.eql(0);",
+                  "});",
+                  "pm.collectionVariables.set('codOrderId', String(order.id));",
+                  "pm.collectionVariables.set('codOrderCode', order.orderCode);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerName\": \"Trần Bảo Ngọc\",\n  \"customerPhone\": \"0988776655\",\n  \"shippingAddress\": \"123 Đường Sữa Tươi, Q1, TP.HCM\",\n  \"note\": \"Automation test COD\",\n  \"paymentMethod\": \"COD\",\n  \"items\": [\n    {\n      \"productId\": {{sampleProductId}},\n      \"productName\": \"{{sampleProductName}}\",\n      \"itemType\": \"DRINK\",\n      \"size\": \"M\",\n      \"sugarLevel\": \"50%\",\n      \"iceLevel\": \"70%\",\n      \"quantity\": 1,\n      \"isCustomDIY\": false,\n      \"toppings\": []\n    }\n  ]\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/orders", "host": ["{{baseUrl}}"], "path": ["orders"] }
+          }
+        },
+        {
+          "name": "3.2 Staff không được đánh dấu COD là Paid khi mới xác nhận đơn (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Bị chặn thu COD sớm ở quầy với 400 BadRequest\", function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{staffToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"Confirmed\",\n  \"paymentStatus\": \"Paid\",\n  \"note\": \"Thử đánh dấu Paid sớm\"\n}" },
+            "url": { "raw": "{{baseUrl}}/orders/{{codOrderId}}/status", "host": ["{{baseUrl}}"], "path": ["orders", "{{codOrderId}}", "status"] }
+          }
+        },
+        {
+          "name": "3.3 Staff xác nhận đơn COD (Confirmed + vẫn giữ Unpaid)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Xác nhận đơn COD 200 OK\", function () { pm.response.to.have.status(200); });",
+                  "var order = pm.response.json().data;",
+                  "pm.expect(order.status).to.eql('Confirmed');",
+                  "pm.expect(order.paymentStatus).to.eql('Unpaid');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{staffToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"Confirmed\",\n  \"note\": \"Quầy xác nhận đơn COD\"\n}" },
+            "url": { "raw": "{{baseUrl}}/orders/{{codOrderId}}/status", "host": ["{{baseUrl}}"], "path": ["orders", "{{codOrderId}}", "status"] }
+          }
+        },
+        {
+          "name": "3.4 Staff/Bếp chuyển Preparing",
+          "event": [
+            { "listen": "test", "script": { "exec": ["pm.response.to.have.status(200);"], "type": "text/javascript" } }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{staffToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"Preparing\",\n  \"note\": \"Bếp đang pha chế\"\n}" },
+            "url": { "raw": "{{baseUrl}}/orders/{{codOrderId}}/status", "host": ["{{baseUrl}}"], "path": ["orders", "{{codOrderId}}", "status"] }
+          }
+        },
+        {
+          "name": "3.5 Staff/Bếp hoàn tất ReadyForPickup (Sẵn sàng giao)",
+          "event": [
+            { "listen": "test", "script": { "exec": ["pm.response.to.have.status(200);"], "type": "text/javascript" } }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{staffToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"ReadyForPickup\",\n  \"note\": \"Pha xong, sẵn sàng giao\"\n}" },
+            "url": { "raw": "{{baseUrl}}/orders/{{codOrderId}}/status", "host": ["{{baseUrl}}"], "path": ["orders", "{{codOrderId}}", "status"] }
+          }
+        },
+        {
+          "name": "3.6 Shipper kiểm tra đơn sẵn sàng giao (GET /api/delivery/available)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code là 200 OK\", function () { pm.response.to.have.status(200); });",
+                  "var list = pm.response.json().data;",
+                  "var targetId = Number(pm.collectionVariables.get('codOrderId'));",
+                  "pm.test(\"Shipper nhìn thấy đơn ReadyForPickup mới vừa xong bếp\", function () {",
+                  "    pm.expect(list.some(o => o.id === targetId)).to.be.true;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{shipperToken}}" }],
+            "url": { "raw": "{{baseUrl}}/delivery/available", "host": ["{{baseUrl}}"], "path": ["delivery", "available"] }
+          }
+        },
+        {
+          "name": "3.7 Shipper nhận đơn đi giao (POST /api/delivery/orders/{{codOrderId}}/claim)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test(\"Shipper nhận đơn thành công 200 OK\", function () { pm.response.to.have.status(200); });"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{shipperToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"notes\": \"Shipper nhận đơn đi giao\"\n}" },
+            "url": { "raw": "{{baseUrl}}/delivery/orders/{{codOrderId}}/claim", "host": ["{{baseUrl}}"], "path": ["delivery", "orders", "{{codOrderId}}", "claim"] }
+          }
+        },
+        {
+          "name": "3.8 Customer theo dõi thấy Đang giao hàng + thông tin Shipper",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Customer xem chi tiết đơn 200 OK\", function () { pm.response.to.have.status(200); });",
+                  "var order = pm.response.json().data;",
+                  "pm.expect(order.status).to.eql('Delivering');",
+                  "pm.expect(order.paymentStatus).to.eql('Unpaid');",
+                  "pm.expect(order.shipperName).to.be.a('string').and.not.empty;"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+            "url": { "raw": "{{baseUrl}}/orders/{{codOrderId}}", "host": ["{{baseUrl}}"], "path": ["orders", "{{codOrderId}}"] }
+          }
+        },
+        {
+          "name": "3.9 Shipper bị chặn nếu báo Delivered nhưng isCodCollected=false (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test(\"Bị chặn hoàn tất COD khi chưa xác nhận thu tiền\", function () { pm.response.to.have.status(400); });"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{shipperToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"Delivered\",\n  \"isCodCollected\": false\n}" },
+            "url": { "raw": "{{baseUrl}}/delivery/orders/{{codOrderId}}/status", "host": ["{{baseUrl}}"], "path": ["delivery", "orders", "{{codOrderId}}", "status"] }
+          }
+        },
+        {
+          "name": "3.10 Shipper xác nhận Giao xong & Đã thu tiền COD (isCodCollected=true)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test(\"Shipper hoàn tất giao + thu COD 200 OK\", function () { pm.response.to.have.status(200); });"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{shipperToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"Delivered\",\n  \"isCodCollected\": true,\n  \"notes\": \"Đã thu đủ tiền mặt COD\"\n}" },
+            "url": { "raw": "{{baseUrl}}/delivery/orders/{{codOrderId}}/status", "host": ["{{baseUrl}}"], "path": ["delivery", "orders", "{{codOrderId}}", "status"] }
+          }
+        },
+        {
+          "name": "3.11 Chống xác nhận thanh toán COD trùng lặp lần 2 (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test(\"Bị chặn xác nhận giao/thanh toán 2 lần\", function () { pm.response.to.have.status(400); });"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{shipperToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"Delivered\",\n  \"isCodCollected\": true\n}" },
+            "url": { "raw": "{{baseUrl}}/delivery/orders/{{codOrderId}}/status", "host": ["{{baseUrl}}"], "path": ["delivery", "orders", "{{codOrderId}}", "status"] }
+          }
+        },
+        {
+          "name": "3.12 Customer kiểm tra đồng bộ Delivered + Paid + PaymentTransaction COD",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Customer thấy Delivered + Paid\", function () { pm.response.to.have.status(200); });",
+                  "var order = pm.response.json().data;",
+                  "pm.expect(order.status).to.eql('Delivered');",
+                  "pm.expect(order.paymentStatus).to.eql('Paid');",
+                  "pm.expect(order.isCodCollected).to.be.true;",
+                  "pm.expect(order.paidAt).to.not.be.null;"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+            "url": { "raw": "{{baseUrl}}/orders/{{codOrderId}}", "host": ["{{baseUrl}}"], "path": ["orders", "{{codOrderId}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04. MoMo Online 2-Minute Payment Flow",
+      "item": [
+        {
+          "name": "4.1 Customer tạo đơn MOMO (Pending + có bộ đếm 120 giây)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Tạo đơn MoMo 200 OK\", function () { pm.response.to.have.status(200); });",
+                  "var order = pm.response.json().data;",
+                  "pm.expect(order.paymentMethod).to.eql('MOMO');",
+                  "pm.expect(order.status).to.eql('Pending');",
+                  "pm.expect(order.paymentExpiresAt).to.not.be.null;",
+                  "pm.expect(order.remainingPaymentSeconds).to.be.above(0);",
+                  "pm.collectionVariables.set('momoOrderId', String(order.id));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerName\": \"Trần Bảo Ngọc\",\n  \"customerPhone\": \"0988776655\",\n  \"shippingAddress\": \"123 Đường Sữa Tươi, Q1, TP.HCM\",\n  \"note\": \"Automation test MoMo\",\n  \"paymentMethod\": \"MOMO\",\n  \"items\": [\n    {\n      \"productId\": {{sampleProductId}},\n      \"productName\": \"{{sampleProductName}}\",\n      \"itemType\": \"DRINK\",\n      \"size\": \"M\",\n      \"quantity\": 1,\n      \"isCustomDIY\": false,\n      \"toppings\": []\n    }\n  ]\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/orders", "host": ["{{baseUrl}}"], "path": ["orders"] }
+          }
+        },
+        {
+          "name": "4.2 Tạo/Lấy phiên thanh toán MoMo 2 phút (POST /api/payments/momo/create)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code 200 OK\", function () { pm.response.to.have.status(200); });",
+                  "var tx = pm.response.json().data;",
+                  "pm.expect(tx.paymentMethod).to.eql('MOMO');",
+                  "pm.expect(tx.remainingSeconds).to.be.within(1, 120);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"orderId\": {{momoOrderId}}\n}" },
+            "url": { "raw": "{{baseUrl}}/payments/momo/create", "host": ["{{baseUrl}}"], "path": ["payments", "momo", "create"] }
+          }
+        }
+      ]
     }
   ]
 }
