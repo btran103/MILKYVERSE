@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import { User, UserRole } from "@/types";
 import { api } from "@/lib/api";
 
@@ -40,10 +40,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const authVersionRef = useRef(0);
 
   const logout = useCallback(() => {
+    authVersionRef.current += 1;
     setToken(null);
     setUser(null);
+    setIsLoading(false);
     localStorage.removeItem("milky_token");
     localStorage.removeItem("milky_user");
     localStorage.removeItem("milky_cart");
@@ -51,6 +54,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
+    const versionAtMount = authVersionRef.current;
     const savedToken = localStorage.getItem("milky_token");
     const savedUser = localStorage.getItem("milky_user");
 
@@ -60,16 +64,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(JSON.parse(savedUser));
         api.getProfile()
           .then((profile) => {
+            if (authVersionRef.current !== versionAtMount) return;
             setUser(profile);
             localStorage.setItem("milky_user", JSON.stringify(profile));
           })
           .catch(() => {
+            if (authVersionRef.current !== versionAtMount) return;
             logout();
           })
-          .finally(() => setIsLoading(false));
+          .finally(() => {
+            if (authVersionRef.current === versionAtMount) {
+              setIsLoading(false);
+            }
+          });
       } catch {
         logout();
-        setIsLoading(false);
       }
     } else {
       setIsLoading(false);
@@ -79,6 +88,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (email: string, pass: string): Promise<{ success: boolean; role?: UserRole; message?: string }> => {
     try {
       const res = await api.login({ email, password: pass });
+      authVersionRef.current += 1;
       setToken(res.token);
       const userObj: User = {
         id: res.userId,
@@ -91,6 +101,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         createdAt: new Date().toISOString(),
       };
       setUser(userObj);
+      setIsLoading(false);
       localStorage.setItem("milky_token", res.token);
       localStorage.setItem("milky_user", JSON.stringify(userObj));
       return { success: true, role: res.role as UserRole };
@@ -103,6 +114,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const register = async (payload: { fullName: string; email: string; password: string; verificationCode?: string; phoneNumber?: string; address?: string }) => {
     try {
       const res = await api.register(payload);
+      authVersionRef.current += 1;
       setToken(res.token);
       const userObj: User = {
         id: res.userId,
@@ -115,6 +127,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         createdAt: new Date().toISOString(),
       };
       setUser(userObj);
+      setIsLoading(false);
       localStorage.setItem("milky_token", res.token);
       localStorage.setItem("milky_user", JSON.stringify(userObj));
       return { success: true };

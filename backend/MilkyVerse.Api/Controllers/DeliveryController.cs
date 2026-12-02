@@ -45,17 +45,51 @@ public class DeliveryController : ControllerBase
         return Ok(result);
     }
 
+    [HttpGet("available")]
+    [Authorize(Roles = "DeliveryStaff,Manager,Admin")]
+    public async Task<IActionResult> GetAvailableOrders()
+    {
+        var result = await _deliveryService.GetReadyForPickupPoolAsync();
+        return Ok(result);
+    }
+
+    [HttpPost("orders/{orderId:int}/claim")]
+    [Authorize(Roles = "DeliveryStaff")]
+    public async Task<IActionResult> ClaimOrder(int orderId, [FromBody] UpdateDeliveryStatusRequest? request = null)
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdStr, out var shipperId))
+        {
+            return Unauthorized(ApiResponse<bool>.Fail("Không xác định được danh tính shipper."));
+        }
+
+        var result = await _deliveryService.ClaimOrderForDeliveryAsync(shipperId, orderId, request?.Notes);
+        if (!result.Success)
+        {
+            if (result.Message.StartsWith("FORBIDDEN:", StringComparison.Ordinal))
+            {
+                return StatusCode(403, result);
+            }
+            return BadRequest(result);
+        }
+        return Ok(result);
+    }
+
     [HttpPost("assign")]
     [Authorize(Roles = "Admin,Manager,Staff")]
     public async Task<IActionResult> AssignShipper([FromBody] AssignShipperRequest request)
     {
-        var result = await _deliveryService.AssignShipperAsync(request);
+        int? actorId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : null;
+        var actorName = User.FindFirstValue(ClaimTypes.Name);
+        var actorRole = User.FindFirstValue(ClaimTypes.Role);
+
+        var result = await _deliveryService.AssignShipperAsync(request, actorId, actorName, actorRole);
         if (!result.Success) return BadRequest(result);
         return Ok(result);
     }
 
     [HttpPut("orders/{orderId:int}/status")]
-    [Authorize(Roles = "DeliveryStaff,Manager,Admin")]
+    [Authorize(Roles = "DeliveryStaff")]
     public async Task<IActionResult> UpdateDeliveryStatus(int orderId, [FromBody] UpdateDeliveryStatusRequest request)
     {
         var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -65,7 +99,14 @@ public class DeliveryController : ControllerBase
         }
 
         var result = await _deliveryService.UpdateDeliveryStatusAsync(shipperId, orderId, request);
-        if (!result.Success) return BadRequest(result);
+        if (!result.Success)
+        {
+            if (result.Message.StartsWith("FORBIDDEN:", StringComparison.Ordinal))
+            {
+                return StatusCode(403, result);
+            }
+            return BadRequest(result);
+        }
         return Ok(result);
     }
 

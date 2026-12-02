@@ -37,6 +37,11 @@ export const Navbar: React.FC = () => {
     setMounted(true);
   }, []);
 
+  React.useEffect(() => {
+    setUserDropdownOpen(false);
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
   const isOperationalPage =
     pathname.startsWith("/admin") ||
     pathname.startsWith("/warehouse") ||
@@ -346,6 +351,10 @@ export const Navbar: React.FC = () => {
                       onClick={() => {
                         logout();
                         setUserDropdownOpen(false);
+                        setMobileMenuOpen(false);
+                        if (typeof window !== "undefined") {
+                          window.location.href = "/auth/login";
+                        }
                       }}
                       className="w-full text-left flex items-center gap-2 px-4 py-2 text-red-600 hover:bg-red-50 border-t border-[#FAF7F2] mt-1 font-semibold"
                     >

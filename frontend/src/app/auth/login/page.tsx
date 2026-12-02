@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -44,6 +44,16 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  const emailInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!isLoading && !user) {
+      const raf = requestAnimationFrame(() => {
+        emailInputRef.current?.focus({ preventScroll: true });
+      });
+      return () => cancelAnimationFrame(raf);
+    }
+  }, [isLoading, user]);
 
   // Nếu người dùng ĐÃ ĐĂNG NHẬP rồi thì tự động chuyển hướng theo vai trò
   useEffect(() => {
@@ -136,26 +146,29 @@ export default function LoginPage() {
           className="bg-white p-6 sm:p-8 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-4"
         >
           <div>
-            <label className="text-xs font-bold text-[#2D2522] block mb-1">
+            <label htmlFor="login-email" className="text-xs font-bold text-[#2D2522] block mb-1">
               Email
             </label>
             <div className="relative">
               <input
+                ref={emailInputRef}
+                id="login-email"
                 type="email"
                 required
+                autoFocus
                 autoComplete="username"
                 placeholder="ten@vidu.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
               />
-              <Mail className="w-4 h-4 text-[#786C65] absolute left-3.5 top-3" />
+              <Mail className="w-4 h-4 text-[#786C65] absolute left-3.5 top-3 pointer-events-none" />
             </div>
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="text-xs font-bold text-[#2D2522]">
+              <label htmlFor="login-password" className="text-xs font-bold text-[#2D2522]">
                 Mật khẩu
               </label>
               <Link
@@ -167,6 +180,7 @@ export default function LoginPage() {
             </div>
             <div className="relative">
               <input
+                id="login-password"
                 type={showPassword ? "text" : "password"}
                 required
                 autoComplete="current-password"
@@ -175,7 +189,7 @@ export default function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
               />
-              <Lock className="w-4 h-4 text-[#786C65] absolute left-3.5 top-3" />
+              <Lock className="w-4 h-4 text-[#786C65] absolute left-3.5 top-3 pointer-events-none" />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
