@@ -139,11 +139,10 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
 
         AIChatResponse finalResponse;
 
-        // Only call external Gemini/Groq/OpenAI if key looks structurally valid (e.g. AIza..., gsk_..., sk-...)
-        bool hasValidLookingKey = !string.IsNullOrWhiteSpace(resolvedApiKey) &&
-                                  !resolvedApiKey.StartsWith("AQ.", StringComparison.OrdinalIgnoreCase);
+        // Call external LLM API (Google Gemini AIza..., Vertex AI Express AQ..., Groq gsk_..., OpenRouter sk-or-..., OpenAI sk-...) whenever a key is configured
+        bool hasConfiguredKey = !string.IsNullOrWhiteSpace(resolvedApiKey);
 
-        if (hasValidLookingKey)
+        if (hasConfiguredKey)
         {
             try
             {
@@ -184,6 +183,7 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
         CancellationToken ct)
     {
         var toolExecutions = new List<LlmToolResponseItem>();
+        var toolTurnBatches = new List<LlmToolTurnBatch>();
         string finalReply = string.Empty;
         string usedModel = model;
 
@@ -197,7 +197,8 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
                 SystemPrompt = systemPrompt,
                 UserMessage = userMessage,
                 History = historyTurns,
-                PreviousToolExecutions = toolExecutions,
+                PreviousToolExecutions = toolExecutions.ToList(),
+                ToolTurnBatches = toolTurnBatches.ToList(),
                 UserRole = execContext.UserRole
             };
 
@@ -214,6 +215,11 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
                 finalReply = turnRes.TextReply;
                 break;
             }
+
+            var currentBatch = new LlmToolTurnBatch
+            {
+                RawModelContentJson = turnRes.RawModelContentJson
+            };
 
             // Execute every requested function call in sequence (first check modular DI IAgentTool, then ToolExecutionService)
             foreach (var fnCall in turnRes.FunctionCalls)
@@ -239,7 +245,7 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
                         Success = toolOut.Success
                     });
 
-                    toolExecutions.Add(new LlmToolResponseItem
+                    var respItem = new LlmToolResponseItem
                     {
                         CallId = fnCall.CallId,
                         Name = fnCall.Name,
@@ -250,12 +256,14 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
                             summary = toolOut.Summary,
                             data = toolOut.Data
                         }
-                    });
+                    };
+                    toolExecutions.Add(respItem);
+                    currentBatch.Executions.Add(respItem);
                 }
                 else
                 {
                     var toolResult = await _toolExecutor.ExecuteToolAsync(fnCall.Name, fnCall.Arguments, execContext, ct);
-                    toolExecutions.Add(new LlmToolResponseItem
+                    var respItem = new LlmToolResponseItem
                     {
                         CallId = fnCall.CallId,
                         Name = fnCall.Name,
@@ -266,15 +274,23 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
                             summary = toolResult.Summary,
                             data = toolResult.Data
                         }
-                    });
+                    };
+                    toolExecutions.Add(respItem);
+                    currentBatch.Executions.Add(respItem);
                 }
             }
+
+            toolTurnBatches.Add(currentBatch);
         }
 
-        // SuggestedDrinks are strictly populated from Tool results (real ProductIds), never from regex/string matching on LLM reply text.
         if (string.IsNullOrWhiteSpace(finalReply))
         {
             finalReply = BuildSynthesizedReplyFromContext(execContext);
+        }
+
+        if (execContext.SuggestedDrinks.Count == 0 && !string.IsNullOrWhiteSpace(finalReply))
+        {
+            await EnrichWithImplicitToolsIfNeededAsync(userMessage, finalReply, execContext, ct);
         }
 
         return BuildFinalChatResponse(execContext, finalReply, isLive: true, modelName: $"{provider} ({usedModel})", apiError: null);

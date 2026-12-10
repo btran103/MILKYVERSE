@@ -217,10 +217,10 @@ function MenuContent() {
             <span>Thực Đơn MilkyVerse Toàn Diện</span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-black text-[#2D2522] mt-1">
-            Trà Sữa Thơm Béo & Ăn Vặt Nóng Giòn
+            Trà Sữa & Thức Uống Thơm Béo
           </h1>
           <p className="text-sm text-[#786C65] mt-1">
-            Hơn 40 món ăn vặt đường phố, mì cay, gà sốt Thái và trà sữa pha chế tươi mỗi ngày
+            Trà sữa và thức uống pha chế tươi mỗi ngày
           </p>
         </div>
 
@@ -231,7 +231,7 @@ function MenuContent() {
         >
           <input
             type="text"
-            placeholder="Tìm trà sữa, cá viên, chân gà, mì cay..."
+            placeholder="Tìm trà sữa, trà trái cây, cà phê..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-10 pr-16 py-2.5 rounded-2xl bg-white border border-[#EFE6DC] text-sm focus:outline-none focus:border-[#6F4E37] focus:ring-1 focus:ring-[#6F4E37] shadow-sm"
@@ -247,7 +247,7 @@ function MenuContent() {
       </div>
 
       {/* 2. Main High-Level Category Tabs */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-3">
         <button
           onClick={() => handleTabChange("ALL")}
           className={`py-3.5 px-4 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-sm ${
@@ -270,30 +270,6 @@ function MenuContent() {
         >
           <CupSoda className="w-4 h-4 text-[#F7D6D0]" />
           <span>Trà Sữa & Đồ Uống</span>
-        </button>
-
-        <button
-          onClick={() => handleTabChange("FOOD")}
-          className={`py-3.5 px-4 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-sm ${
-            activeTab === "FOOD"
-              ? "bg-[#6F4E37] text-white shadow-md ring-2 ring-[#6F4E37]/30"
-              : "bg-white border border-[#EFE6DC] text-[#2D2522] hover:bg-[#FAF7F2]"
-          }`}
-        >
-          <UtensilsCrossed className="w-4 h-4 text-[#C5A059]" />
-          <span>Đồ Ăn & Ăn Vặt (10 Loại)</span>
-        </button>
-
-        <button
-          onClick={() => handleTabChange("COMBO")}
-          className={`py-3.5 px-4 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-sm ${
-            activeTab === "COMBO"
-              ? "bg-[#6F4E37] text-white shadow-md ring-2 ring-[#6F4E37]/30"
-              : "bg-white border border-[#EFE6DC] text-[#2D2522] hover:bg-[#FAF7F2]"
-          }`}
-        >
-          <Sparkles className="w-4 h-4 text-amber-300" />
-          <span>Combo Ăn + Uống</span>
         </button>
 
         <button

@@ -550,6 +550,8 @@ export interface AIStatusResponse {
   activeMenuCount: number;
   activeToppingCount: number;
   availableToolsCount?: number;
+  isLiveVerified?: boolean;
+  statusNote?: string;
 }
 
 export interface DashboardSummary {

@@ -19,6 +19,12 @@ public class LlmToolResponseItem
     public object ResponseData { get; set; } = new { };
 }
 
+public class LlmToolTurnBatch
+{
+    public string? RawModelContentJson { get; set; }
+    public List<LlmToolResponseItem> Executions { get; set; } = new();
+}
+
 public class LlmChatHistoryTurn
 {
     public string Role { get; set; } = "user"; // "user" or "assistant"
@@ -29,12 +35,14 @@ public class LlmTurnRequest
 {
     public string ApiKey { get; set; } = string.Empty;
     public string Provider { get; set; } = "Google Gemini API";
-    public string Model { get; set; } = "gemini-2.5-flash";
+    public string Model { get; set; } = "gemini-4-hydrogen";
     public string SystemPrompt { get; set; } = string.Empty;
     public string UserMessage { get; set; } = string.Empty;
     public List<LlmChatHistoryTurn> History { get; set; } = new();
     public List<LlmToolResponseItem> PreviousToolExecutions { get; set; } = new();
+    public List<LlmToolTurnBatch> ToolTurnBatches { get; set; } = new();
     public string UserRole { get; set; } = "Customer";
+    public bool DisableTools { get; set; }
 }
 
 public class LlmTurnResponse
@@ -42,7 +50,8 @@ public class LlmTurnResponse
     public bool Success { get; set; } = true;
     public string TextReply { get; set; } = string.Empty;
     public List<LlmFunctionCall> FunctionCalls { get; set; } = new();
-    public string UsedModel { get; set; } = "gemini-2.5-flash";
+    public string UsedModel { get; set; } = "gemini-4-hydrogen";
+    public string? RawModelContentJson { get; set; }
     public string? ErrorMessage { get; set; }
     public bool HasFunctionCalls => FunctionCalls.Count > 0;
 }
@@ -77,9 +86,12 @@ public class GeminiService : IGeminiService
             };
         }
 
+        var cleanKey = request.ApiKey.Trim();
         if (request.Provider.Contains("Groq", StringComparison.OrdinalIgnoreCase) ||
             request.Provider.Contains("OpenAI", StringComparison.OrdinalIgnoreCase) ||
-            request.Provider.Contains("OpenRouter", StringComparison.OrdinalIgnoreCase))
+            request.Provider.Contains("OpenRouter", StringComparison.OrdinalIgnoreCase) ||
+            cleanKey.StartsWith("gsk_", StringComparison.OrdinalIgnoreCase) ||
+            cleanKey.StartsWith("sk-", StringComparison.OrdinalIgnoreCase))
         {
             return await CallOpenAiCompatibleWithToolsAsync(request, cancellationToken);
         }
@@ -87,16 +99,67 @@ public class GeminiService : IGeminiService
         return await CallGeminiWithFunctionCallingAsync(request, cancellationToken);
     }
 
+    private static List<string> BuildCandidateGeminiModels(string? requestedModel)
+    {
+        var defaults = new[]
+        {
+            "gemini-4-hydrogen",
+            "gemini-3.5-flash-lite",
+            "gemini-3.1-flash-lite"
+        };
+
+        var list = new List<string>();
+        if (!string.IsNullOrWhiteSpace(requestedModel) &&
+            !requestedModel.StartsWith("gemini-2.", StringComparison.OrdinalIgnoreCase) &&
+            !requestedModel.StartsWith("gemini-1.", StringComparison.OrdinalIgnoreCase))
+        {
+            list.Add(requestedModel.Trim());
+        }
+
+        foreach (var m in defaults)
+        {
+            if (!list.Contains(m, StringComparer.OrdinalIgnoreCase))
+            {
+                list.Add(m);
+            }
+        }
+
+        return list;
+    }
+
+    private static string FormatFriendlyApiError(string providerLabel, string modelName, int statusCode, string errBody)
+    {
+        if (errBody.Contains("SERVICE_DISABLED", StringComparison.OrdinalIgnoreCase) ||
+            errBody.Contains("aiplatform.googleapis.com", StringComparison.OrdinalIgnoreCase))
+        {
+            return $"API Key Google Cloud Express (AQ.*) hợp lệ nhưng dự án Google Cloud chưa bật Vertex AI / Agent Platform API (HTTP {statusCode}). Hãy bật 'aiplatform.googleapis.com' trong Google Cloud Console hoặc dán API Key Google AI Studio (AIza...) / Groq (gsk_...).";
+        }
+
+        if (errBody.Contains("API_KEY_INVALID", StringComparison.OrdinalIgnoreCase) || statusCode == 401)
+        {
+            return $"{providerLabel} từ chối API Key (HTTP {statusCode} - API_KEY_INVALID). Vui lòng kiểm tra lại key trong Cài đặt AI hoặc .env.local.";
+        }
+
+        var compact = errBody.Length > 260 ? errBody[..260] + "..." : errBody;
+        return $"{providerLabel} ({modelName}) HTTP {statusCode}: {compact}";
+    }
+
     private async Task<LlmTurnResponse> CallGeminiWithFunctionCallingAsync(LlmTurnRequest request, CancellationToken cancellationToken)
     {
-        var candidateModels = new[] { "gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite" };
-        Exception? lastEx = null;
+        var cleanKey = request.ApiKey.Trim();
+        bool isVertexExpress = cleanKey.StartsWith("AQ.", StringComparison.OrdinalIgnoreCase) ||
+                               request.Provider.Contains("Vertex", StringComparison.OrdinalIgnoreCase);
+        string providerLabel = isVertexExpress ? "Google Vertex AI Express" : "Google Gemini API";
+
+        var candidateModels = BuildCandidateGeminiModels(request.Model);
+        string? lastErrorMsg = null;
 
         var contents = new List<object>();
 
         // 1. Conversation history
         foreach (var h in request.History)
         {
+            if (string.IsNullOrWhiteSpace(h.Content)) continue;
             contents.Add(new
             {
                 role = string.Equals(h.Role, "user", StringComparison.OrdinalIgnoreCase) ? "user" : "model",
@@ -112,95 +175,197 @@ public class GeminiService : IGeminiService
         });
 
         // 3. Intermediate Function Calls and Function Responses in the current agent loop
-        foreach (var exec in request.PreviousToolExecutions)
+        if (request.ToolTurnBatches.Count > 0)
         {
-            object parsedArgs;
-            try
+            foreach (var batch in request.ToolTurnBatches)
             {
-                parsedArgs = JsonSerializer.Deserialize<JsonElement>(exec.ArgumentsJson);
-            }
-            catch
-            {
-                parsedArgs = new { };
-            }
-
-            contents.Add(new
-            {
-                role = "model",
-                parts = new[]
+                bool addedRawModelContent = false;
+                if (!string.IsNullOrWhiteSpace(batch.RawModelContentJson))
                 {
-                    new
+                    try
                     {
-                        functionCall = new
-                        {
-                            name = exec.Name,
-                            args = parsedArgs
-                        }
+                        var rawContentElem = JsonSerializer.Deserialize<JsonElement>(batch.RawModelContentJson);
+                        contents.Add(rawContentElem);
+                        addedRawModelContent = true;
+                    }
+                    catch
+                    {
+                        addedRawModelContent = false;
                     }
                 }
-            });
 
-            contents.Add(new
-            {
-                role = "function",
-                parts = new[]
+                if (!addedRawModelContent)
                 {
-                    new
+                    var callParts = batch.Executions.Select(exec =>
                     {
-                        functionResponse = new
+                        object parsedArgs;
+                        try
                         {
-                            name = exec.Name,
-                            response = new
+                            parsedArgs = JsonSerializer.Deserialize<JsonElement>(exec.ArgumentsJson);
+                        }
+                        catch
+                        {
+                            parsedArgs = new { };
+                        }
+
+                        return (object)new
+                        {
+                            functionCall = new
                             {
                                 name = exec.Name,
-                                content = exec.ResponseData
+                                args = parsedArgs
+                            }
+                        };
+                    }).ToArray();
+
+                    contents.Add(new
+                    {
+                        role = "model",
+                        parts = callParts
+                    });
+                }
+
+                var responseParts = batch.Executions.Select(exec => (object)new
+                {
+                    functionResponse = new
+                    {
+                        name = exec.Name,
+                        response = new
+                        {
+                            name = exec.Name,
+                            content = exec.ResponseData
+                        }
+                    }
+                }).ToArray();
+
+                contents.Add(new
+                {
+                    role = isVertexExpress ? "user" : "function",
+                    parts = responseParts
+                });
+            }
+        }
+        else
+        {
+            foreach (var exec in request.PreviousToolExecutions)
+            {
+                object parsedArgs;
+                try
+                {
+                    parsedArgs = JsonSerializer.Deserialize<JsonElement>(exec.ArgumentsJson);
+                }
+                catch
+                {
+                    parsedArgs = new { };
+                }
+
+                contents.Add(new
+                {
+                    role = "model",
+                    parts = new[]
+                    {
+                        new
+                        {
+                            functionCall = new
+                            {
+                                name = exec.Name,
+                                args = parsedArgs
                             }
                         }
                     }
-                }
-            });
+                });
+
+                contents.Add(new
+                {
+                    role = isVertexExpress ? "user" : "function",
+                    parts = new[]
+                    {
+                        new
+                        {
+                            functionResponse = new
+                            {
+                                name = exec.Name,
+                                response = new
+                                {
+                                    name = exec.Name,
+                                    content = exec.ResponseData
+                                }
+                            }
+                        }
+                    }
+                });
+            }
         }
 
-        var toolsPayload = _toolRegistry.BuildGeminiToolsDeclaration(request.UserRole);
+        var toolsPayload = request.DisableTools ? null : _toolRegistry.BuildGeminiToolsDeclaration(request.UserRole);
 
         foreach (var modelName in candidateModels)
         {
             try
             {
-                var endpoint = $"https://generativelanguage.googleapis.com/v1beta/models/{modelName}:generateContent?key={request.ApiKey}";
-                var payload = new
-                {
-                    systemInstruction = new
-                    {
-                        parts = new[] { new { text = request.SystemPrompt } }
-                    },
-                    contents = contents,
-                    tools = toolsPayload,
-                    generationConfig = new
-                    {
-                        temperature = 0.35,
-                        maxOutputTokens = 1500
-                    }
-                };
+                var endpoint = isVertexExpress
+                    ? $"https://aiplatform.googleapis.com/v1beta1/publishers/google/models/{modelName}:generateContent"
+                    : $"https://generativelanguage.googleapis.com/v1beta/models/{modelName}:generateContent";
 
-                var jsonPayload = JsonSerializer.Serialize(payload);
-                using var httpContent = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
-                var httpRes = await _httpClient.PostAsync(endpoint, httpContent, cancellationToken);
+                object payload = toolsPayload != null
+                    ? new
+                    {
+                        systemInstruction = new
+                        {
+                            role = "system",
+                            parts = new[] { new { text = request.SystemPrompt } }
+                        },
+                        contents = contents,
+                        tools = toolsPayload,
+                        generationConfig = new
+                        {
+                            temperature = 0.35,
+                            maxOutputTokens = 1500
+                        }
+                    }
+                    : new
+                    {
+                        systemInstruction = new
+                        {
+                            role = "system",
+                            parts = new[] { new { text = request.SystemPrompt } }
+                        },
+                        contents = contents,
+                        generationConfig = new
+                        {
+                            temperature = 0.2,
+                            maxOutputTokens = 128
+                        }
+                    };
+
+                using var reqMsg = new HttpRequestMessage(HttpMethod.Post, endpoint);
+                reqMsg.Headers.Add("x-goog-api-key", cleanKey);
+                reqMsg.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+
+                var httpRes = await _httpClient.SendAsync(reqMsg, cancellationToken);
 
                 if (!httpRes.IsSuccessStatusCode)
                 {
                     var errBody = await httpRes.Content.ReadAsStringAsync(cancellationToken);
                     var statusCode = (int)httpRes.StatusCode;
-                    // Fail fast on 400/401/403 (e.g. API_KEY_INVALID) instead of retrying 3 models
-                    if (statusCode == 400 || statusCode == 401 || statusCode == 403)
+                    var formattedErr = FormatFriendlyApiError(providerLabel, modelName, statusCode, errBody);
+
+                    // Fail fast only on key/auth/service-disabled errors; allow fallback on 404/429/5xx or model-unsupported 400
+                    if (statusCode == 401 ||
+                        statusCode == 403 ||
+                        errBody.Contains("API_KEY_INVALID", StringComparison.OrdinalIgnoreCase) ||
+                        errBody.Contains("SERVICE_DISABLED", StringComparison.OrdinalIgnoreCase))
                     {
                         return new LlmTurnResponse
                         {
                             Success = false,
-                            ErrorMessage = $"Gemini ({modelName}) HTTP {statusCode}: {errBody}"
+                            ErrorMessage = formattedErr
                         };
                     }
-                    throw new Exception($"Gemini ({modelName}) HTTP {statusCode}: {errBody}");
+
+                    lastErrorMsg = formattedErr;
+                    _logger.LogWarning("{Provider} model {Model} returned HTTP {Status}, trying next fallback model.", providerLabel, modelName, statusCode);
+                    continue;
                 }
 
                 var rawJson = await httpRes.Content.ReadAsStringAsync(cancellationToken);
@@ -215,41 +380,53 @@ public class GeminiService : IGeminiService
                 if (doc.RootElement.TryGetProperty("candidates", out var candidates) && candidates.GetArrayLength() > 0)
                 {
                     var firstCandidate = candidates[0];
-                    if (firstCandidate.TryGetProperty("content", out var contentElem) &&
-                        contentElem.TryGetProperty("parts", out var partsElem))
+                    if (firstCandidate.TryGetProperty("content", out var contentElem))
                     {
-                        var textBuilder = new StringBuilder();
-                        foreach (var part in partsElem.EnumerateArray())
-                        {
-                            if (part.TryGetProperty("functionCall", out var fnCall))
-                            {
-                                var fnName = fnCall.GetProperty("name").GetString() ?? "";
-                                var argsDict = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
-                                string rawArgs = "{}";
+                        result.RawModelContentJson = contentElem.GetRawText();
 
-                                if (fnCall.TryGetProperty("args", out var argsElem) && argsElem.ValueKind == JsonValueKind.Object)
+                        if (contentElem.TryGetProperty("parts", out var partsElem))
+                        {
+                            var textBuilder = new StringBuilder();
+                            foreach (var part in partsElem.EnumerateArray())
+                            {
+                                // Skip internal reasoning/thought text parts so only final user-facing text & function calls are extracted
+                                if (part.TryGetProperty("thought", out var thoughtFlag) &&
+                                    thoughtFlag.ValueKind == JsonValueKind.True &&
+                                    !part.TryGetProperty("functionCall", out _))
                                 {
-                                    rawArgs = argsElem.GetRawText();
-                                    foreach (var prop in argsElem.EnumerateObject())
-                                    {
-                                        argsDict[prop.Name] = prop.Value.Clone();
-                                    }
+                                    continue;
                                 }
 
-                                result.FunctionCalls.Add(new LlmFunctionCall
+                                if (part.TryGetProperty("functionCall", out var fnCall))
                                 {
-                                    Name = fnName,
-                                    Arguments = argsDict,
-                                    RawArgumentsJson = rawArgs
-                                });
-                            }
-                            else if (part.TryGetProperty("text", out var textElem))
-                            {
-                                textBuilder.Append(textElem.GetString());
-                            }
-                        }
+                                    var fnName = fnCall.GetProperty("name").GetString() ?? "";
+                                    var argsDict = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
+                                    string rawArgs = "{}";
 
-                        result.TextReply = textBuilder.ToString().Trim();
+                                    if (fnCall.TryGetProperty("args", out var argsElem) && argsElem.ValueKind == JsonValueKind.Object)
+                                    {
+                                        rawArgs = argsElem.GetRawText();
+                                        foreach (var prop in argsElem.EnumerateObject())
+                                        {
+                                            argsDict[prop.Name] = prop.Value.Clone();
+                                        }
+                                    }
+
+                                    result.FunctionCalls.Add(new LlmFunctionCall
+                                    {
+                                        Name = fnName,
+                                        Arguments = argsDict,
+                                        RawArgumentsJson = rawArgs
+                                    });
+                                }
+                                else if (part.TryGetProperty("text", out var textElem))
+                                {
+                                    textBuilder.Append(textElem.GetString());
+                                }
+                            }
+
+                            result.TextReply = textBuilder.ToString().Trim();
+                        }
                     }
                 }
 
@@ -257,15 +434,15 @@ public class GeminiService : IGeminiService
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Gemini model {Model} call failed, trying next fallback if available.", modelName);
-                lastEx = ex;
+                _logger.LogWarning(ex, "{Provider} model {Model} call failed, trying next fallback if available.", providerLabel, modelName);
+                lastErrorMsg = ex.Message;
             }
         }
 
         return new LlmTurnResponse
         {
             Success = false,
-            ErrorMessage = lastEx?.Message ?? "Không thể kết nối tới Google Gemini API."
+            ErrorMessage = lastErrorMsg ?? $"Không thể kết nối tới {providerLabel}."
         };
     }
 
@@ -273,16 +450,22 @@ public class GeminiService : IGeminiService
     {
         try
         {
-            var endpoint = request.Provider.Contains("Groq", StringComparison.OrdinalIgnoreCase)
+            var cleanKey = request.ApiKey.Trim();
+            bool isGroq = request.Provider.Contains("Groq", StringComparison.OrdinalIgnoreCase) ||
+                          cleanKey.StartsWith("gsk_", StringComparison.OrdinalIgnoreCase);
+            bool isOpenRouter = request.Provider.Contains("OpenRouter", StringComparison.OrdinalIgnoreCase) ||
+                                cleanKey.StartsWith("sk-or-", StringComparison.OrdinalIgnoreCase);
+
+            var endpoint = isGroq
                 ? "https://api.groq.com/openai/v1/chat/completions"
-                : request.Provider.Contains("OpenRouter", StringComparison.OrdinalIgnoreCase)
+                : isOpenRouter
                     ? "https://openrouter.ai/api/v1/chat/completions"
                     : "https://api.openai.com/v1/chat/completions";
 
-            var usedModel = request.Provider.Contains("Groq", StringComparison.OrdinalIgnoreCase)
+            var usedModel = isGroq
                 ? "llama-3.3-70b-versatile"
-                : request.Provider.Contains("OpenRouter", StringComparison.OrdinalIgnoreCase)
-                    ? "google/gemini-2.5-flash"
+                : isOpenRouter
+                    ? "google/gemini-4-hydrogen"
                     : "gpt-4o-mini";
 
             var messagesList = new List<object>
@@ -292,6 +475,7 @@ public class GeminiService : IGeminiService
 
             foreach (var h in request.History)
             {
+                if (string.IsNullOrWhiteSpace(h.Content)) continue;
                 messagesList.Add(new
                 {
                     role = string.Equals(h.Role, "user", StringComparison.OrdinalIgnoreCase) ? "user" : "assistant",
@@ -301,49 +485,102 @@ public class GeminiService : IGeminiService
 
             messagesList.Add(new { role = "user", content = request.UserMessage });
 
-            foreach (var exec in request.PreviousToolExecutions)
+            if (request.ToolTurnBatches.Count > 0)
             {
-                var callId = string.IsNullOrWhiteSpace(exec.CallId) ? "call_" + exec.Name : exec.CallId;
-                messagesList.Add(new
+                foreach (var batch in request.ToolTurnBatches)
                 {
-                    role = "assistant",
-                    content = (string?)null,
-                    tool_calls = new[]
+                    var toolCallsArr = batch.Executions.Select(exec =>
                     {
-                        new
+                        var cid = string.IsNullOrWhiteSpace(exec.CallId) ? "call_" + exec.Name : exec.CallId;
+                        return new
                         {
-                            id = callId,
+                            id = cid,
                             type = "function",
                             function = new
                             {
                                 name = exec.Name,
                                 arguments = exec.ArgumentsJson
                             }
-                        }
-                    }
-                });
+                        };
+                    }).ToArray();
 
-                messagesList.Add(new
+                    messagesList.Add(new
+                    {
+                        role = "assistant",
+                        content = (string?)null,
+                        tool_calls = toolCallsArr
+                    });
+
+                    foreach (var exec in batch.Executions)
+                    {
+                        var cid = string.IsNullOrWhiteSpace(exec.CallId) ? "call_" + exec.Name : exec.CallId;
+                        messagesList.Add(new
+                        {
+                            role = "tool",
+                            tool_call_id = cid,
+                            name = exec.Name,
+                            content = JsonSerializer.Serialize(exec.ResponseData)
+                        });
+                    }
+                }
+            }
+            else
+            {
+                foreach (var exec in request.PreviousToolExecutions)
                 {
-                    role = "tool",
-                    tool_call_id = callId,
-                    name = exec.Name,
-                    content = JsonSerializer.Serialize(exec.ResponseData)
-                });
+                    var callId = string.IsNullOrWhiteSpace(exec.CallId) ? "call_" + exec.Name : exec.CallId;
+                    messagesList.Add(new
+                    {
+                        role = "assistant",
+                        content = (string?)null,
+                        tool_calls = new[]
+                        {
+                            new
+                            {
+                                id = callId,
+                                type = "function",
+                                function = new
+                                {
+                                    name = exec.Name,
+                                    arguments = exec.ArgumentsJson
+                                }
+                            }
+                        }
+                    });
+
+                    messagesList.Add(new
+                    {
+                        role = "tool",
+                        tool_call_id = callId,
+                        name = exec.Name,
+                        content = JsonSerializer.Serialize(exec.ResponseData)
+                    });
+                }
             }
 
-            var toolsPayload = _toolRegistry.BuildOpenAiToolsDeclaration(request.UserRole);
+            var toolsPayload = request.DisableTools ? null : _toolRegistry.BuildOpenAiToolsDeclaration(request.UserRole);
 
             using var reqMsg = new HttpRequestMessage(HttpMethod.Post, endpoint);
-            reqMsg.Headers.Add("Authorization", $"Bearer {request.ApiKey}");
-            reqMsg.Content = new StringContent(JsonSerializer.Serialize(new
-            {
-                model = usedModel,
-                messages = messagesList,
-                tools = toolsPayload,
-                tool_choice = "auto",
-                temperature = 0.35
-            }), Encoding.UTF8, "application/json");
+            reqMsg.Headers.Add("Authorization", $"Bearer {cleanKey}");
+
+            object reqBody = toolsPayload != null
+                ? new
+                {
+                    model = usedModel,
+                    messages = messagesList,
+                    tools = toolsPayload,
+                    tool_choice = "auto",
+                    temperature = 0.35
+                }
+                : new
+                {
+                    model = usedModel,
+                    messages = messagesList,
+                    temperature = 0.2,
+                    max_tokens = 128
+                };
+
+            reqMsg.Content = new StringContent(JsonSerializer.Serialize(reqBody), Encoding.UTF8, "application/json");
 
             var httpRes = await _httpClient.SendAsync(reqMsg, cancellationToken);
             if (!httpRes.IsSuccessStatusCode)

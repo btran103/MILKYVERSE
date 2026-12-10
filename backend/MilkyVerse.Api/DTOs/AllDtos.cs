@@ -706,12 +706,14 @@ public class AIStatusResponse
 {
     public bool IsConfigured { get; set; }
     public string Provider { get; set; } = "Google Gemini API";
-    public string ActiveModel { get; set; } = "gemini-2.5-flash";
+    public string ActiveModel { get; set; } = "gemini-4-hydrogen";
     public string MaskedApiKey { get; set; } = string.Empty;
     public string EndpointUrl { get; set; } = "/api/ai/chat";
     public int ActiveMenuCount { get; set; }
     public int ActiveToppingCount { get; set; }
     public int AvailableToolsCount { get; set; } = 31;
+    public bool IsLiveVerified { get; set; }
+    public string? StatusNote { get; set; }
 }
 
 public class AIToolExecutionLogDto

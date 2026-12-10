@@ -52,6 +52,17 @@ public static class DbInitializer
     public static async Task SeedAsync(MilkyVerseDbContext context)
     {
         await context.Database.EnsureCreatedAsync();
+        if (context.Database.IsSqlite())
+        {
+            try
+            {
+                await context.Database.ExecuteSqlRawAsync("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE;");
+            }
+            catch
+            {
+                // Ignore if currently busy
+            }
+        }
         await EnsureColumnExistsAsync(context, "Users", "AvatarUrl", "TEXT");
         await EnsureColumnExistsAsync(context, "Products", "ImagePlaceholder", "TEXT");
         await EnsureColumnExistsAsync(context, "Orders", "CancelReason", "TEXT");
@@ -195,6 +206,18 @@ public static class DbInitializer
                         TransactionResponse TEXT NOT NULL DEFAULT '',
                         FOREIGN KEY (OrderId) REFERENCES Orders(Id) ON DELETE CASCADE
                     );
+                    CREATE TABLE IF NOT EXISTS ProductReviews (
+                        Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        ProductId INTEGER NOT NULL,
+                        UserId INTEGER NOT NULL,
+                        UserName TEXT NOT NULL,
+                        UserAvatar TEXT NULL,
+                        Rating INTEGER NOT NULL DEFAULT 5,
+                        Verdict TEXT NOT NULL DEFAULT 'Rất ngon',
+                        Comment TEXT NOT NULL,
+                        IsVerifiedPurchase INTEGER NOT NULL DEFAULT 1,
+                        CreatedAt TEXT NOT NULL
+                    );
                 ");
             }
             else
@@ -217,6 +240,18 @@ public static class DbInitializer
                         PaymentExpiresAt DATETIME NOT NULL,
                         PaidAt DATETIME NULL,
                         TransactionResponse LONGTEXT NOT NULL
+                    );
+                    CREATE TABLE IF NOT EXISTS ProductReviews (
+                        Id INT AUTO_INCREMENT PRIMARY KEY,
+                        ProductId INT NOT NULL,
+                        UserId INT NOT NULL,
+                        UserName VARCHAR(100) NOT NULL,
+                        UserAvatar TEXT NULL,
+                        Rating INT NOT NULL DEFAULT 5,
+                        Verdict VARCHAR(50) NOT NULL DEFAULT 'Rất ngon',
+                        Comment VARCHAR(1000) NOT NULL,
+                        IsVerifiedPurchase TINYINT(1) NOT NULL DEFAULT 1,
+                        CreatedAt DATETIME NOT NULL
                     );
                 ");
             }

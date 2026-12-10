@@ -754,6 +754,31 @@ public class AIAgentTests
         Assert.NotNull(authAttr);
         Assert.Equal("Admin", authAttr!.Roles);
     }
+
+    // 12. Vertex AI Express (AQ.*) & Live API Routing Test
+    [Fact]
+    public async Task Orchestrator_VertexExpressAqKey_InvokesLiveLlmToolLoop()
+    {
+        using var db = CreateTestDbContext();
+        var (_, _, _, mockGemini, orchestrator, _) = BuildAgentStack(db);
+
+        mockGemini.EnqueueFunctionCall("search_menu", new { query = "matcha", maxPrice = 45000 });
+        mockGemini.EnqueueTextReply("Milky gợi ý cho bạn món **Trà sữa matcha** thơm béo chuẩn Uji trong tầm giá 42.000đ nhé!");
+
+        var res = await orchestrator.ProcessChatAsync(
+            userId: 1,
+            userRole: "Customer",
+            request: new AIChatRequest { Message = "Có 45k muốn uống gì vị matcha béo nhẹ" },
+            resolvedApiKey: "AQ.MockVertexExpressKey123456",
+            resolvedProvider: "Google Vertex AI Express",
+            resolvedModel: "gemini-4-hydrogen");
+
+        Assert.True(res.IsAiModelLive);
+        Assert.Equal(2, mockGemini.CapturedRequests.Count);
+        Assert.Single(mockGemini.CapturedRequests[1].ToolTurnBatches);
+        Assert.Contains(res.ExecutedTools, t => t.ToolName == "search_menu");
+        Assert.Contains(res.SuggestedDrinks, d => d.ProductId == 2);
+    }
 }
 
 public static class InProcessTestRunner
@@ -792,7 +817,8 @@ public static class InProcessTestRunner
             ("ConversationMemory_EnforcesUserIsolation_AndBlocksPromptInjection", () => agent.ConversationMemory_EnforcesUserIsolation_AndBlocksPromptInjection()),
             ("LocalAgent_HandlesDecomposedUnicodeNfd_MultiProductCart_AndPriceRanges", () => agent.LocalAgent_HandlesDecomposedUnicodeNfd_MultiProductCart_AndPriceRanges()),
             ("ModularAgentTools_ValidateInputs_AndEmitClientActions", () => agent.ModularAgentTools_ValidateInputs_AndEmitClientActions()),
-            ("OrderTools_BlockOtherUserOrders_And_ConfigRequiresAdminRole", () => agent.OrderTools_BlockOtherUserOrders_And_ConfigRequiresAdminRole())
+            ("OrderTools_BlockOtherUserOrders_And_ConfigRequiresAdminRole", () => agent.OrderTools_BlockOtherUserOrders_And_ConfigRequiresAdminRole()),
+            ("Orchestrator_VertexExpressAqKey_InvokesLiveLlmToolLoop", () => agent.Orchestrator_VertexExpressAqKey_InvokesLiveLlmToolLoop())
         };
 
         // 3. Run COD Order & Delivery Workflow Tests
