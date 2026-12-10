@@ -46,6 +46,13 @@ public class AIController : ControllerBase
         return Ok(result);
     }
 
+    [HttpPost("verify")]
+    public async Task<IActionResult> VerifyConnection()
+    {
+        var result = await _aiService.VerifyConnectionAsync();
+        return Ok(result);
+    }
+
     [HttpGet("tools")]
     public IActionResult GetAvailableTools()
     {

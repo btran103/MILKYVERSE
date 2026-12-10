@@ -9,8 +9,8 @@ import { Footer } from "@/components/layout/Footer";
 import { AIBaristaWidget } from "@/components/layout/AIBaristaWidget";
 
 export const metadata: Metadata = {
-  title: "MILKYVERSE — Vũ Trụ Trà Sữa & Đồ Ăn Vặt Tích Hợp AI",
-  description: "Khám phá thế giới trà sữa tươi cao cấp và đồ ăn vặt nóng giòn, tự thiết kế đồ uống với DIY Drink Studio và nhận tư vấn thông minh từ AI Barista.",
+  title: "MILKYVERSE — Vũ Trụ Trà Sữa Tích Hợp AI",
+  description: "Khám phá thế giới trà sữa tươi cao cấp, tự thiết kế đồ uống với DIY Drink Studio và nhận tư vấn thông minh từ AI Barista.",
   icons: {
     icon: [
       { url: "/logo.png?v=5", type: "image/png" },

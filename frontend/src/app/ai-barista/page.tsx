@@ -70,6 +70,61 @@ export default function AIBaristaPage() {
   const [favoriteRecipes, setFavoriteRecipes] = useState<FavoriteRecipe[]>([]);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [aiStatus, setAiStatus] = useState<AIStatusResponse | null>(null);
+  const [verifyingApi, setVerifyingApi] = useState(false);
+  const [showApiConfigModal, setShowApiConfigModal] = useState(false);
+  const [apiKeyInput, setApiKeyInput] = useState("");
+  const [savingApiKey, setSavingApiKey] = useState(false);
+  const [apiConfigFeedback, setApiConfigFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const isAdmin = user?.role === "Admin";
+
+  const handleVerifyApi = async () => {
+    setVerifyingApi(true);
+    try {
+      const verified = await api.verifyAIConnection();
+      setAiStatus(verified);
+      showToast(
+        verified.isLiveVerified
+          ? `✅ ${verified.statusNote || "Kết nối API trực tiếp thành công!"}`
+          : `⚠️ ${verified.statusNote || "Chưa xác thực được kết nối API."}`
+      );
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : "Lỗi kiểm tra kết nối API.");
+    } finally {
+      setVerifyingApi(false);
+    }
+  };
+
+  const handleSaveApiKey = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingApiKey(true);
+    setApiConfigFeedback(null);
+    try {
+      const updated = await api.configureAIApiKey({ apiKey: apiKeyInput.trim() });
+      setAiStatus(updated);
+      setApiKeyInput("");
+      if (!updated.isConfigured) {
+        setApiConfigFeedback({ ok: true, text: "Đã xóa API Key, chuyển về Local Agent Engine." });
+      } else if (updated.isLiveVerified) {
+        setApiConfigFeedback({
+          ok: true,
+          text: updated.statusNote || `Đã kết nối thành công tới ${updated.provider} (${updated.activeModel})!`,
+        });
+      } else {
+        setApiConfigFeedback({
+          ok: false,
+          text: updated.statusNote || "Đã lưu key nhưng kiểm tra kết nối trực tiếp chưa thành công.",
+        });
+      }
+    } catch (err: unknown) {
+      setApiConfigFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : "Không thể lưu API Key.",
+      });
+    } finally {
+      setSavingApiKey(false);
+    }
+  };
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -406,26 +461,68 @@ export default function AIBaristaPage() {
                 <h1 className="text-xl font-black text-[#30251F]">
                   MILKY AI BARISTA — AI Agent
                 </h1>
-                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white flex items-center gap-1">
+                <span
+                  className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 ${
+                    aiStatus?.isConfigured
+                      ? "bg-emerald-600 text-white"
+                      : "bg-amber-600 text-white"
+                  }`}
+                >
                   <Activity className="w-3 h-3" />
                   {aiStatus?.isConfigured
-                    ? `Gemini Function Calling (${aiStatus.activeModel})`
-                    : "Local Agent Engine"}
+                    ? `${aiStatus.provider} (${aiStatus.activeModel})`
+                    : "Local Agent Engine (Chưa nối API Key)"}
                 </span>
                 <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#FFF9F3] border border-[#9B6247]/30 text-[#9B6247] flex items-center gap-1">
                   <Wrench className="w-3 h-3" />
-                  <span>Tool Calling Enabled</span>
+                  <span>{aiStatus?.availableToolsCount ?? 31} Tools Live DB</span>
                 </span>
               </div>
               <p className="text-xs text-[#30251F]/70 mt-0.5">
                 Tích hợp trực tiếp Database ({aiStatus?.activeMenuCount ?? 213} món &{" "}
-                {aiStatus?.activeToppingCount ?? 15} topping) • Tư vấn • DIY Studio • Giỏ hàng •
+                {aiStatus?.activeToppingCount ?? 23} topping) • Tư vấn • DIY Studio • Giỏ hàng •
                 Tra cứu đơn hàng
               </p>
+              {aiStatus?.statusNote && (
+                <p
+                  className={`text-[11px] font-semibold mt-1 flex items-center gap-1 ${
+                    aiStatus.isLiveVerified === false && aiStatus.isConfigured
+                      ? "text-amber-800"
+                      : "text-emerald-800"
+                  }`}
+                >
+                  {aiStatus.isLiveVerified === false && aiStatus.isConfigured ? (
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  ) : (
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  )}
+                  <span>{aiStatus.statusNote}</span>
+                </p>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleVerifyApi}
+              disabled={verifyingApi}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#9B6247]/35 text-xs font-bold text-[#30251F] hover:border-[#9B6247] transition-all cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 text-[#9B6247] ${verifyingApi ? "animate-spin" : ""}`} />
+              <span>{verifyingApi ? "Đang kiểm tra..." : "Kiểm Tra API"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setApiConfigFeedback(null);
+                setShowApiConfigModal(true);
+              }}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#30251F] text-[#FFF9F3] text-xs font-bold hover:bg-[#9B6247] transition-all cursor-pointer"
+            >
+              <KeyRound className="w-3.5 h-3.5" />
+              <span>Kết Nối API Key</span>
+            </button>
             <Link
               href="/diy"
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FFF9F3] border border-[#9B6247] text-xs font-bold text-[#9B6247] hover:bg-[#9B6247] hover:text-[#FFF9F3] transition-all"
@@ -436,6 +533,115 @@ export default function AIBaristaPage() {
           </div>
         </div>
       </div>
+
+      {/* Modal Cấu Hình & Kiểm Tra Kết Nối API Key */}
+      {showApiConfigModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShowApiConfigModal(false)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-lg w-full border border-[#9B6247]/30 shadow-2xl p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#EFE6DC] pb-3">
+              <div className="flex items-center gap-2">
+                <KeyRound className="w-5 h-5 text-[#9B6247]" />
+                <h3 className="font-black text-base text-[#30251F]">
+                  Kết Nối LLM API Cho Milky AI Agent
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowApiConfigModal(false)}
+                className="p-1.5 rounded-xl hover:bg-[#FFF9F3] text-[#786C65]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-[#FFF9F3] border border-[#9B6247]/25 text-xs space-y-1">
+              <p>
+                <strong>Trạng thái hiện tại:</strong>{" "}
+                {aiStatus?.isConfigured ? (
+                  <span className="text-emerald-700 font-bold">
+                    Đã gắn khóa ({aiStatus.maskedApiKey}) — {aiStatus.provider}
+                  </span>
+                ) : (
+                  <span className="text-amber-700 font-bold">Chưa gắn API Key</span>
+                )}
+              </p>
+              <p className="text-[11px] text-[#786C65]">
+                Hỗ trợ tự động nhận diện: <strong>Google AI Studio</strong> (<code>AIza...</code>),{" "}
+                <strong>Google Vertex AI Express</strong> (<code>AQ....</code>),{" "}
+                <strong>Groq</strong> (<code>gsk_...</code>), <strong>OpenRouter</strong> (
+                <code>sk-or-...</code>), <strong>OpenAI</strong> (<code>sk-...</code>).
+              </p>
+            </div>
+
+            {isAdmin ? (
+              <form onSubmit={handleSaveApiKey} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#30251F] mb-1">
+                    Nhập API Key mới (để trống nếu muốn quay về Local Engine):
+                  </label>
+                  <input
+                    type="password"
+                    placeholder="Dán mã AIza..., AQ...., gsk_... hoặc sk-..."
+                    value={apiKeyInput}
+                    onChange={(e) => setApiKeyInput(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#FFF9F3] border border-[#9B6247]/30 text-xs focus:outline-none focus:border-[#9B6247]"
+                  />
+                </div>
+
+                {apiConfigFeedback && (
+                  <div
+                    className={`p-3 rounded-2xl text-xs border ${
+                      apiConfigFeedback.ok
+                        ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                        : "bg-amber-50 border-amber-200 text-amber-900"
+                    }`}
+                  >
+                    {apiConfigFeedback.text}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowApiConfigModal(false)}
+                    className="px-4 py-2 rounded-xl border border-[#EFE6DC] text-xs font-bold text-[#786C65]"
+                  >
+                    Đóng
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingApiKey}
+                    className="px-4 py-2 rounded-xl bg-[#30251F] text-[#FFF9F3] text-xs font-bold hover:bg-[#9B6247] disabled:opacity-50 cursor-pointer"
+                  >
+                    {savingApiKey ? "Đang lưu & kiểm tra..." : "Lưu & Kiểm Tra Kết Nối"}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950 space-y-2">
+                <p>
+                  Để đảm bảo bảo mật hệ thống, chỉ tài khoản <strong>Admin</strong> mới được thay đổi
+                  API Key trên giao diện web (hoặc bạn có thể sửa trực tiếp biến{" "}
+                  <code>GEMINI_API_KEY</code> trong file <code>.env.local</code> /{" "}
+                  <code>appsettings.Local.json</code>).
+                </p>
+                <Link
+                  href="/auth/login?redirect=/ai-barista"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#30251F] text-[#FFF9F3] font-bold text-xs hover:bg-[#9B6247]"
+                >
+                  <span>Đăng nhập quyền Admin</span>
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Main Agent Workspace Grid: Sidebar (Conversation History & Saved Recipes) + Chat Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

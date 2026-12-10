@@ -173,6 +173,7 @@ export const AIBaristaWidget: React.FC = () => {
         executedTools: res.executedTools || [],
         isAiModelLive: res.isAiModelLive,
         modelName: res.modelName,
+        apiError: res.apiError,
         timestamp: new Date().toISOString(),
       };
 

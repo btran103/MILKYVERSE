@@ -32,7 +32,7 @@ public class ProductService : IProductService
     public async Task<ApiResponse<List<CategoryDto>>> GetCategoriesAsync()
     {
         var categories = await _context.Categories
-            .Where(c => c.IsActive)
+            .Where(c => c.IsActive && c.CategoryType == "DRINK")
             .OrderBy(c => c.DisplayOrder)
             .Select(c => new CategoryDto
             {
@@ -59,7 +59,7 @@ public class ProductService : IProductService
     {
         var query = _context.Products
             .Include(p => p.Category)
-            .Where(p => p.IsActive)
+            .Where(p => p.IsActive && p.ProductType == "DRINK")
             .AsQueryable();
 
         if (categoryId.HasValue && categoryId.Value > 0)

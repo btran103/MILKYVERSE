@@ -10,6 +10,34 @@ using MilkyVerse.Api.Data;
 using MilkyVerse.Api.Services;
 using MilkyVerse.Api.Services.AI;
 
+// Load root .env.local if present so GEMINI_API_KEY and local secrets work automatically
+{
+    var dir = new DirectoryInfo(Directory.GetCurrentDirectory());
+    for (int i = 0; i < 4 && dir != null; i++, dir = dir.Parent)
+    {
+        var envFile = Path.Combine(dir.FullName, ".env.local");
+        if (File.Exists(envFile))
+        {
+            foreach (var rawLine in File.ReadAllLines(envFile))
+            {
+                var line = rawLine.Trim();
+                if (string.IsNullOrWhiteSpace(line) || line.StartsWith('#')) continue;
+                var eqIdx = line.IndexOf('=');
+                if (eqIdx <= 0) continue;
+                var k = line[..eqIdx].Trim();
+                var v = line[(eqIdx + 1)..].Trim().Trim('"');
+                if (!string.IsNullOrWhiteSpace(k) &&
+                    !string.IsNullOrWhiteSpace(v) &&
+                    string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(k)))
+                {
+                    Environment.SetEnvironmentVariable(k, v);
+                }
+            }
+            break;
+        }
+    }
+}
+
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
 builder.Configuration.AddEnvironmentVariables();

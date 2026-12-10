@@ -182,6 +182,11 @@ export const api = {
   // AI Barista & Full AI Agent
   getAIStatus: () => request<AIStatusResponse>("/ai/status"),
 
+  verifyAIConnection: () =>
+    request<AIStatusResponse>("/ai/verify", {
+      method: "POST",
+    }),
+
   configureAIApiKey: (payload: { apiKey: string; provider?: string; model?: string }) =>
     request<AIStatusResponse>("/ai/config", {
       method: "POST",
