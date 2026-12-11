@@ -219,7 +219,7 @@ export default function LoginPage() {
         </form>
 
         {/* Quick Role Fillers (Dành cho kiểm thử đồ án / thuyết trình) */}
-        <div className="bg-[#FAF7F2] p-4 rounded-3xl border border-[#EFE6DC] space-y-2.5">
+        <div className="hidden bg-[#FAF7F2] p-4 rounded-3xl border border-[#EFE6DC] space-y-2.5">
           <p className="text-[11px] font-black text-[#6F4E37] uppercase tracking-wider text-center">
             ⚡ Chọn Nhanh Tài Khoản Theo Vai Trò
           </p>
