@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MilkyVerse.Api.DTOs;
+using MilkyVerse.Api.Models;
 using MilkyVerse.Api.Services;
 
 namespace MilkyVerse.Api.Controllers;
@@ -18,7 +19,7 @@ public class DeliveryController : ControllerBase
     }
 
     [HttpGet("dashboard")]
-    [Authorize(Roles = "DeliveryStaff,Manager,Admin")]
+    [Authorize(Roles = Roles.AdminOrStaff)]
     public async Task<IActionResult> GetDashboard()
     {
         var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -32,7 +33,7 @@ public class DeliveryController : ControllerBase
     }
 
     [HttpGet("assigned")]
-    [Authorize(Roles = "DeliveryStaff,Manager,Admin")]
+    [Authorize(Roles = Roles.AdminOrStaff)]
     public async Task<IActionResult> GetAssignedOrders()
     {
         var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -46,7 +47,7 @@ public class DeliveryController : ControllerBase
     }
 
     [HttpGet("available")]
-    [Authorize(Roles = "DeliveryStaff,Manager,Admin")]
+    [Authorize(Roles = Roles.AdminOrStaff)]
     public async Task<IActionResult> GetAvailableOrders()
     {
         var result = await _deliveryService.GetReadyForPickupPoolAsync();
@@ -54,7 +55,7 @@ public class DeliveryController : ControllerBase
     }
 
     [HttpPost("orders/{orderId:int}/claim")]
-    [Authorize(Roles = "DeliveryStaff")]
+    [Authorize(Roles = Roles.AdminOrStaff)]
     public async Task<IActionResult> ClaimOrder(int orderId, [FromBody] UpdateDeliveryStatusRequest? request = null)
     {
         var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -76,7 +77,7 @@ public class DeliveryController : ControllerBase
     }
 
     [HttpPost("assign")]
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [Authorize(Roles = Roles.AdminOrStaff)]
     public async Task<IActionResult> AssignShipper([FromBody] AssignShipperRequest request)
     {
         int? actorId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : null;
@@ -89,7 +90,7 @@ public class DeliveryController : ControllerBase
     }
 
     [HttpPut("orders/{orderId:int}/status")]
-    [Authorize(Roles = "DeliveryStaff")]
+    [Authorize(Roles = Roles.AdminOrStaff)]
     public async Task<IActionResult> UpdateDeliveryStatus(int orderId, [FromBody] UpdateDeliveryStatusRequest request)
     {
         var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -111,7 +112,7 @@ public class DeliveryController : ControllerBase
     }
 
     [HttpPost("reconcile-cod")]
-    [Authorize(Roles = "Admin,Manager,DeliveryStaff")]
+    [Authorize(Roles = Roles.AdminOrStaff)]
     public async Task<IActionResult> ReconcileCod([FromBody] ReconcileCodRequest request)
     {
         var result = await _deliveryService.ReconcileCodAsync(request);

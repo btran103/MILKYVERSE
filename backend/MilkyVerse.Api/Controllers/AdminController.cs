@@ -2,13 +2,18 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MilkyVerse.Api.DTOs;
+using MilkyVerse.Api.Models;
 using MilkyVerse.Api.Services;
 
 namespace MilkyVerse.Api.Controllers;
 
+/// <summary>
+/// Cổng quản trị / vận hành. Mặc định Admin + Staff (dashboard, kho FEFO, khuyến mãi, khách hàng, shipper).
+/// Quản lý tài khoản &amp; phân quyền chỉ dành cho Admin để Staff không thể tự nâng quyền.
+/// </summary>
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "Admin,Manager,Staff,WarehouseStaff")]
+[Authorize(Roles = Roles.AdminOrStaff)]
 public class AdminController : ControllerBase
 {
     private readonly IAdminService _adminService;
@@ -33,7 +38,7 @@ public class AdminController : ControllerBase
     }
 
     [HttpGet("users")]
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = Roles.Admin)]
     public async Task<IActionResult> GetUsers([FromQuery] string? role)
     {
         var result = await _adminService.GetUsersAsync(role);
@@ -41,7 +46,7 @@ public class AdminController : ControllerBase
     }
 
     [HttpPost("users/employee")]
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = Roles.Admin)]
     public async Task<IActionResult> CreateEmployee([FromBody] CreateUserRequest request)
     {
         var result = await _adminService.CreateEmployeeAsync(request);
@@ -50,7 +55,7 @@ public class AdminController : ControllerBase
     }
 
     [HttpPut("users/{userId:int}/role")]
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = Roles.Admin)]
     public async Task<IActionResult> UpdateUserRole(int userId, [FromBody] UpdateUserRoleRequest request)
     {
         var result = await _adminService.UpdateUserRoleAsync(userId, request);
@@ -59,7 +64,7 @@ public class AdminController : ControllerBase
     }
 
     [HttpPut("users/{userId:int}")]
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = Roles.Admin)]
     public async Task<IActionResult> UpdateUserDetails(int userId, [FromBody] UpdateUserDetailsRequest request)
     {
         var result = await _adminService.UpdateUserDetailsAsync(userId, request);
@@ -76,7 +81,7 @@ public class AdminController : ControllerBase
     }
 
     [HttpPost("ingredients")]
-    [Authorize(Roles = "Admin,Manager,WarehouseStaff")]
+    [Authorize(Roles = Roles.AdminOrStaff)]
     public async Task<IActionResult> CreateIngredient([FromBody] IngredientDto dto)
     {
         var result = await _inventoryService.CreateIngredientAsync(dto);
@@ -84,7 +89,7 @@ public class AdminController : ControllerBase
     }
 
     [HttpPut("ingredients/{id:int}")]
-    [Authorize(Roles = "Admin,Manager,WarehouseStaff")]
+    [Authorize(Roles = Roles.AdminOrStaff)]
     public async Task<IActionResult> UpdateIngredient(int id, [FromBody] IngredientDto dto)
     {
         var result = await _inventoryService.UpdateIngredientAsync(id, dto);
@@ -93,7 +98,7 @@ public class AdminController : ControllerBase
     }
 
     [HttpPost("inventory/adjust")]
-    [Authorize(Roles = "Admin,Manager,WarehouseStaff")]
+    [Authorize(Roles = Roles.AdminOrStaff)]
     public async Task<IActionResult> AdjustStock([FromBody] StockAdjustRequest request)
     {
         var result = await _inventoryService.AdjustStockAsync(request);
@@ -125,7 +130,7 @@ public class AdminController : ControllerBase
     }
 
     [HttpPost("inventory/receipts")]
-    [Authorize(Roles = "Admin,Manager,WarehouseStaff")]
+    [Authorize(Roles = Roles.AdminOrStaff)]
     public async Task<IActionResult> CreatePurchaseReceipt([FromBody] CreatePurchaseReceiptRequest request)
     {
         int? userId = null;
@@ -146,7 +151,7 @@ public class AdminController : ControllerBase
     }
 
     [HttpPost("inventory/audits")]
-    [Authorize(Roles = "Admin,Manager,WarehouseStaff")]
+    [Authorize(Roles = Roles.AdminOrStaff)]
     public async Task<IActionResult> CreateStockAudit([FromBody] CreateStockAuditRequest request)
     {
         int? userId = null;
@@ -167,7 +172,7 @@ public class AdminController : ControllerBase
     }
 
     [HttpPost("promotions")]
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = Roles.AdminOrStaff)]
     public async Task<IActionResult> CreatePromotion([FromBody] PromotionDto dto)
     {
         var result = await _adminService.CreatePromotionAsync(dto);
@@ -175,7 +180,7 @@ public class AdminController : ControllerBase
     }
 
     [HttpGet("customers")]
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = Roles.AdminOrStaff)]
     public async Task<IActionResult> GetCustomers()
     {
         var result = await _adminService.GetCustomersAsync();

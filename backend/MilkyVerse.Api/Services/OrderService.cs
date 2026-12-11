@@ -40,7 +40,7 @@ public class OrderService : IOrderService
         if (userId.HasValue)
         {
             var orderUser = await _context.Users.FindAsync(userId.Value);
-            if (orderUser != null && orderUser.Role != "Customer" && orderUser.Role != "Staff")
+            if (orderUser != null && orderUser.Role != Roles.Customer && orderUser.Role != Roles.Staff)
             {
                 return ApiResponse<OrderResponse>.Fail($"Tài khoản vai trò '{orderUser.Role}' không có quyền đặt món. Chỉ tài khoản Khách hàng và Nhân viên mới có quyền đặt món.");
             }
@@ -436,13 +436,8 @@ public class OrderService : IOrderService
                 return ApiResponse<OrderResponse>.Fail("Không tìm thấy đơn hàng.");
             }
 
-            if (string.Equals(actorRole, "DeliveryStaff", StringComparison.OrdinalIgnoreCase))
-            {
-                if (!actorUserId.HasValue || order.DeliveryAssignment == null || order.DeliveryAssignment.ShipperId != actorUserId.Value)
-                {
-                    return ApiResponse<OrderResponse>.Fail("FORBIDDEN: Shipper chỉ được cập nhật đơn hàng đã được phân công cho mình qua quy trình giao hàng.");
-                }
-            }
+            // Staff (đã gộp nghiệp vụ quầy/bếp/kho/giao hàng) và Admin được cập nhật trạng thái đơn – quyền đã kiểm tra ở Controller.
+            // Luồng giao hàng riêng của shipper vẫn đi qua DeliveryService (chỉ người được phân công mới cập nhật được).
 
             var targetStatus = !string.IsNullOrWhiteSpace(request.Status) ? request.Status.Trim() : order.Status;
             if (!OrderWorkflow.CanTransition(order.Status, targetStatus))
@@ -478,7 +473,7 @@ public class OrderService : IOrderService
                             return ApiResponse<OrderResponse>.Fail("Đơn hàng COD giữ nguyên trạng thái Unpaid khi xử lý ở quầy/bếp và chỉ chuyển sang Paid khi đã giao hàng thành công.");
                         }
 
-                        if (order.DeliveryAssignment != null && !order.DeliveryAssignment.IsCodCollected && string.Equals(actorRole, "DeliveryStaff", StringComparison.OrdinalIgnoreCase) == false)
+                        if (order.DeliveryAssignment != null && !order.DeliveryAssignment.IsCodCollected)
                         {
                             // Ensure shipper/delivery collection is tracked even if completed by admin after delivery
                             order.DeliveryAssignment.IsCodCollected = true;
@@ -560,9 +555,7 @@ public class OrderService : IOrderService
                 return ApiResponse<OrderResponse>.Fail("Đơn hàng đã hoàn tất hoặc đã hủy trước đó, không thể hủy.");
             }
 
-            bool isPrivileged = string.Equals(actorRole, "Admin", StringComparison.OrdinalIgnoreCase)
-                             || string.Equals(actorRole, "Manager", StringComparison.OrdinalIgnoreCase)
-                             || string.Equals(actorRole, "Staff", StringComparison.OrdinalIgnoreCase);
+            bool isPrivileged = Roles.IsAdminOrStaff(actorRole);
 
             if (!isPrivileged)
             {
