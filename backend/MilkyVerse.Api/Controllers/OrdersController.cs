@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MilkyVerse.Api.DTOs;
+using MilkyVerse.Api.Models;
 using MilkyVerse.Api.Services;
 
 namespace MilkyVerse.Api.Controllers;
@@ -21,7 +22,7 @@ public class OrdersController : ControllerBase
     public async Task<IActionResult> CreateOrder([FromBody] CreateOrderRequest request)
     {
         var role = User.FindFirstValue(ClaimTypes.Role);
-        if (!string.IsNullOrEmpty(role) && role != "Customer" && role != "Staff")
+        if (!string.IsNullOrEmpty(role) && role != Roles.Customer && role != Roles.Staff)
         {
             return BadRequest(ApiResponse<OrderResponse>.Fail($"Tài khoản vai trò '{role}' không có quyền đặt món. Chỉ tài khoản Khách hàng và Nhân viên mới có quyền đặt món."));
         }
@@ -48,8 +49,8 @@ public class OrdersController : ControllerBase
         var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
         var role = User.FindFirstValue(ClaimTypes.Role);
 
-        // Staff, Manager, Admin, Warehouse, Shipper can view store orders; Customers only view their own
-        bool isStaffOrAdmin = role is "Admin" or "Manager" or "Staff" or "WarehouseStaff" or "DeliveryStaff";
+        // Staff (vận hành, POS, KDS, kho, giao hàng) và Admin xem toàn bộ đơn; Customer chỉ xem đơn của mình
+        bool isStaffOrAdmin = Roles.IsAdminOrStaff(role);
 
         if (!isStaffOrAdmin)
         {
@@ -74,7 +75,7 @@ public class OrdersController : ControllerBase
         var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
         var role = User.FindFirstValue(ClaimTypes.Role);
 
-        bool isStaffOrAdmin = role is "Admin" or "Manager" or "Staff" or "WarehouseStaff" or "DeliveryStaff";
+        bool isStaffOrAdmin = Roles.IsAdminOrStaff(role);
 
         if (!isStaffOrAdmin)
         {
@@ -90,7 +91,7 @@ public class OrdersController : ControllerBase
     }
 
     [HttpPut("{id:int}/status")]
-    [Authorize(Roles = "Admin,Manager,Staff,DeliveryStaff")]
+    [Authorize(Roles = Roles.AdminOrStaff)]
     public async Task<IActionResult> UpdateStatus(int id, [FromBody] UpdateOrderStatusRequest request)
     {
         int? actorId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : null;

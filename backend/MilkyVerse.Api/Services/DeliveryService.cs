@@ -93,7 +93,7 @@ public class DeliveryService : IDeliveryService
         using var transaction = await _context.Database.BeginTransactionAsync();
         try
         {
-            var shipper = await _context.Users.FirstOrDefaultAsync(u => u.Id == shipperId && u.Role == "DeliveryStaff" && u.IsActive);
+            var shipper = await _context.Users.FirstOrDefaultAsync(u => u.Id == shipperId && (u.Role == Roles.Staff || u.Role == Roles.Admin) && u.IsActive);
             if (shipper == null)
             {
                 return ApiResponse<bool>.Fail("Không tìm thấy tài khoản shipper đang hoạt động.");
@@ -152,7 +152,7 @@ public class DeliveryService : IDeliveryService
                 Note = $"Shipper {shipper.FullName} ({shipper.PhoneNumber}) đã nhận đơn và bắt đầu giao hàng.",
                 ChangedByUserId = shipper.Id,
                 ChangedByName = shipper.FullName,
-                ChangedByRole = "DeliveryStaff",
+                ChangedByRole = Roles.Staff,
                 CreatedAt = now
             });
 
@@ -218,7 +218,7 @@ public class DeliveryService : IDeliveryService
                 return ApiResponse<bool>.Fail($"Đơn hàng phải được xác nhận / chuẩn bị xong trước khi phân công shipper (trạng thái hiện tại: {order.Status}).");
             }
 
-            var shipper = await _context.Users.FirstOrDefaultAsync(u => u.Id == request.ShipperId && u.Role == "DeliveryStaff" && u.IsActive);
+            var shipper = await _context.Users.FirstOrDefaultAsync(u => u.Id == request.ShipperId && (u.Role == Roles.Staff || u.Role == Roles.Admin) && u.IsActive);
             if (shipper == null)
             {
                 return ApiResponse<bool>.Fail("Không tìm thấy tài khoản nhân viên giao hàng (Shipper) đang hoạt động.");
@@ -338,7 +338,7 @@ public class DeliveryService : IDeliveryService
                     Note = $"Shipper {assignment.Shipper?.FullName ?? ""} đang giao hàng tới khách. {request.Notes}".Trim(),
                     ChangedByUserId = shipperId,
                     ChangedByName = assignment.Shipper?.FullName,
-                    ChangedByRole = "DeliveryStaff",
+                    ChangedByRole = Roles.Staff,
                     CreatedAt = now
                 });
             }
@@ -410,7 +410,7 @@ public class DeliveryService : IDeliveryService
                         : $"Shipper {assignment.Shipper?.FullName ?? ""} đã giao hàng thành công tới khách hàng.",
                     ChangedByUserId = shipperId,
                     ChangedByName = assignment.Shipper?.FullName,
-                    ChangedByRole = "DeliveryStaff",
+                    ChangedByRole = Roles.Staff,
                     CreatedAt = now
                 });
             }
@@ -447,7 +447,7 @@ public class DeliveryService : IDeliveryService
                     Note = $"{(isRejected ? "Khách từ chối nhận hàng" : "Giao hàng thất bại")}: {assignment.FailureReason}",
                     ChangedByUserId = shipperId,
                     ChangedByName = assignment.Shipper?.FullName,
-                    ChangedByRole = "DeliveryStaff",
+                    ChangedByRole = Roles.Staff,
                     CreatedAt = now
                 });
             }
@@ -495,7 +495,7 @@ public class DeliveryService : IDeliveryService
     public async Task<ApiResponse<List<UserProfileDto>>> GetAvailableShippersAsync()
     {
         var shippers = await _context.Users
-            .Where(u => u.Role == "DeliveryStaff" && u.IsActive)
+            .Where(u => u.Role == Roles.Staff && u.IsActive)
             .Select(u => new UserProfileDto
             {
                 Id = u.Id,

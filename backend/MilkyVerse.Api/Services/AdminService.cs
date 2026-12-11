@@ -225,6 +225,13 @@ public class AdminService : IAdminService
             return ApiResponse<UserProfileDto>.Fail("Email này đã được sử dụng trong hệ thống.");
         }
 
+        // Tài khoản nội bộ chỉ có thể là Staff hoặc Admin (không còn Manager/WarehouseStaff/DeliveryStaff)
+        var employeeRole = string.IsNullOrWhiteSpace(request.Role) ? Roles.Staff : Roles.Normalize(request.Role);
+        if (employeeRole is not (Roles.Staff or Roles.Admin))
+        {
+            return ApiResponse<UserProfileDto>.Fail($"Vai trò nhân sự '{request.Role}' không hợp lệ. Chỉ chấp nhận: {Roles.Staff}, {Roles.Admin}.");
+        }
+
         var user = new User
         {
             FullName = request.FullName,
@@ -232,7 +239,7 @@ public class AdminService : IAdminService
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
             PhoneNumber = request.PhoneNumber ?? "",
             Address = request.Address ?? "",
-            Role = string.IsNullOrWhiteSpace(request.Role) ? "Staff" : request.Role,
+            Role = employeeRole,
             IsActive = true,
             IsEmailVerified = true,
             CreatedAt = DateTime.UtcNow
@@ -264,7 +271,12 @@ public class AdminService : IAdminService
 
         if (!string.IsNullOrWhiteSpace(request.Role))
         {
-            user.Role = request.Role;
+            var normalizedRole = Roles.Normalize(request.Role);
+            if (normalizedRole == null)
+            {
+                return ApiResponse<UserProfileDto>.Fail($"Vai trò '{request.Role}' không hợp lệ. Hệ thống chỉ hỗ trợ: {string.Join(", ", Roles.All)}.");
+            }
+            user.Role = normalizedRole;
         }
 
         user.IsActive = request.IsActive;
@@ -326,7 +338,12 @@ public class AdminService : IAdminService
 
         if (!string.IsNullOrWhiteSpace(request.Role))
         {
-            user.Role = request.Role;
+            var normalizedRole = Roles.Normalize(request.Role);
+            if (normalizedRole == null)
+            {
+                return ApiResponse<UserProfileDto>.Fail($"Vai trò '{request.Role}' không hợp lệ. Hệ thống chỉ hỗ trợ: {string.Join(", ", Roles.All)}.");
+            }
+            user.Role = normalizedRole;
         }
 
         if (request.IsActive.HasValue)

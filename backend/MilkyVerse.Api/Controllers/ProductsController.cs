@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MilkyVerse.Api.DTOs;
+using MilkyVerse.Api.Models;
 using MilkyVerse.Api.Services;
 
 namespace MilkyVerse.Api.Controllers;
@@ -68,7 +69,7 @@ public class ProductsController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [Authorize(Roles = Roles.AdminOrStaff)]
     public async Task<IActionResult> Create([FromBody] CreateProductRequest request)
     {
         var result = await _productService.CreateProductAsync(request);
@@ -76,7 +77,7 @@ public class ProductsController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [Authorize(Roles = Roles.AdminOrStaff)]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateProductRequest request)
     {
         var result = await _productService.UpdateProductAsync(id, request);
@@ -85,7 +86,7 @@ public class ProductsController : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [Authorize(Roles = Roles.AdminOrStaff)]
     public async Task<IActionResult> Delete(int id)
     {
         var result = await _productService.DeleteProductAsync(id);
