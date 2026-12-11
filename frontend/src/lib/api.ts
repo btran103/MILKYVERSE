@@ -74,6 +74,12 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   }
 }
 
+// Bộ nhớ hội thoại phía client cho lượt chat hiện tại (gửi kèm để chatbot hiểu ngữ cảnh nối tiếp).
+let baristaMemory: {
+  history: { role: "user" | "assistant"; content: string }[];
+  lastRoute?: "agent" | "rag";
+} = { history: [] };
+
 export const api = {
   // Auth
   sendOtp: (email: string, purpose?: "register" | "forgot-password") =>
@@ -193,11 +199,32 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  sendAIChat: (message: string, sessionId?: number, clientCart?: CartItem[]) =>
-    request<AIChatResponsePayload>("/ai/chat", {
+  // Chat đi qua Next.js API Route (/api/barista/chat): RAG cho câu hỏi tri thức, chuyển Agent .NET cho giỏ hàng/đơn hàng.
+  sendAIChat: async (message: string, sessionId?: number, clientCart?: CartItem[]) => {
+    if (sessionId === undefined) baristaMemory = { history: [], lastRoute: undefined }; // hội thoại mới
+    const token = typeof window !== "undefined" ? localStorage.getItem("milky_token") : null;
+    const res = await fetch("/api/barista/chat", {
       method: "POST",
-      body: JSON.stringify({ message, sessionId, clientCart }),
-    }),
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({
+        message,
+        sessionId,
+        clientCart,
+        history: baristaMemory.history.slice(-10),
+        lastRoute: baristaMemory.lastRoute,
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.message || `Yêu cầu thất bại với mã ${res.status}`);
+    const data = (json.data ?? json) as AIChatResponsePayload & { route?: "agent" | "rag" };
+    baristaMemory.history.push({ role: "user", content: message }, { role: "assistant", content: data.reply });
+    baristaMemory.history = baristaMemory.history.slice(-12);
+    baristaMemory.lastRoute = data.route;
+    return data as AIChatResponsePayload;
+  },
 
   getAIConversations: () => request<AIConversationSummary[]>("/ai/conversations"),
 

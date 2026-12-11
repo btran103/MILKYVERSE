@@ -138,12 +138,14 @@ import {
       setCurrentIndex((prev) => (prev + 1) % totalSlides);
     };
 
-    // Tự động chạy qua lại các món sau mỗi 4.5 giây (dừng khi rê chuột vào)
+    // Đã tắt tự động đổi ảnh: chỉ đổi khi người dùng bấm nút trái/phải.
+    // Đặt AUTO_PLAY_MS > 0 (ví dụ 8000) nếu muốn bật lại.
+    const AUTO_PLAY_MS = 0;
     useEffect(() => {
-      if (isPaused || totalSlides <= 1) return;
+      if (AUTO_PLAY_MS <= 0 || isPaused || totalSlides <= 1) return;
       const timer = setInterval(() => {
         setCurrentIndex((prev) => (prev + 1) % totalSlides);
-      }, 4500);
+      }, AUTO_PLAY_MS);
       return () => clearInterval(timer);
     }, [isPaused, totalSlides]);
 

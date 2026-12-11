@@ -29,6 +29,10 @@ import {
   Wrench,
   Bookmark,
   Trash2,
+  AlertTriangle,
+  RefreshCw,
+  KeyRound,
+  X,
 } from "lucide-react";
 
 const DEFAULT_PROMPTS = [
