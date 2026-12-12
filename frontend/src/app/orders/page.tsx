@@ -418,7 +418,7 @@ export default function OrdersListPage() {
                         {statusMeta.label}
                       </span>
 
-                      {/* COD shows cash-on-delivery notice; Online payment shows countdown strictly for MOMO/SEPAY */}
+                      {/* COD shows cash-on-delivery notice; Online payment shows countdown strictly for SEPAY */}
                       {isCod ? (
                         <span className="flex items-center gap-1 text-[11px] font-bold text-[#6F4E37] bg-[#FAF7F2] border border-[#EFE6DC] px-2.5 py-0.5 rounded-full">
                           <span>Thanh toán tiền mặt khi nhận hàng</span>

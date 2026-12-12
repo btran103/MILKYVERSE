@@ -826,15 +826,15 @@ public static class InProcessTestRunner
         var codTests = new (string Name, Func<Task> Run)[]
         {
             ("T01_CreateCodOrder_StartsPendingConfirmationUnpaid_AndNeverSetsExpiry", () => cod.T01_CreateCodOrder_StartsPendingConfirmationUnpaid_AndNeverSetsExpiry()),
-            ("T02_CodOrder_NotAffectedByMomo2MinuteExpirationOrBackgroundSweep", () => cod.T02_CodOrder_NotAffectedByMomo2MinuteExpirationOrBackgroundSweep()),
+            ("T02_CodOrder_NotAffectedByOnlineExpirationOrBackgroundSweep", () => cod.T02_CodOrder_NotAffectedByOnlineExpirationOrBackgroundSweep()),
             ("T03_StaffConfirmCodOrder_UpdatesOrderStatus_KeepsPaymentUnpaid", () => cod.T03_StaffConfirmCodOrder_UpdatesOrderStatus_KeepsPaymentUnpaid()),
             ("T04_T05_OrderMovesToDelivering_AndCustomerSeesDeliveringWithShipperInfo", () => cod.T04_T05_OrderMovesToDelivering_AndCustomerSeesDeliveringWithShipperInfo()),
             ("T06_T07_T08_ShipperConfirmsDeliveryAndCodCollection_UpdatesDeliveredAndPaidWithAudit", () => cod.T06_T07_T08_ShipperConfirmsDeliveryAndCodCollection_UpdatesDeliveredAndPaidWithAudit()),
             ("T09_DeliveryFailed_DoesNotMarkPaid_AndRecordsReason", () => cod.T09_DeliveryFailed_DoesNotMarkPaid_AndRecordsReason()),
             ("T10_UnassignedShipper_ForbiddenFromUpdatingAnotherShippersOrder", () => cod.T10_UnassignedShipper_ForbiddenFromUpdatingAnotherShippersOrder()),
-            ("T11_MomoOrder_ExpiresAfter2Minutes_IndependentlyFromCod", () => cod.T11_MomoOrder_ExpiresAfter2Minutes_IndependentlyFromCod()),
+            ("T11_SePayOrder_ExpiresAfter15Minutes_IndependentlyFromCod", () => cod.T11_SePayOrder_ExpiresAfter15Minutes_IndependentlyFromCod()),
             ("T12_PreventsInvalidTransitions_AndDuplicatePaymentConfirmation", () => cod.T12_PreventsInvalidTransitions_AndDuplicatePaymentConfirmation()),
-            ("T13_MomoOrder_ValidIpnWithin2Minutes_ConfirmsPaymentSuccessfully", () => cod.T13_MomoOrder_ValidIpnWithin2Minutes_ConfirmsPaymentSuccessfully()),
+            ("T13_SePayOrder_ValidWebhook_ConfirmsPaymentSuccessfully", () => cod.T13_SePayOrder_ValidWebhook_ConfirmsPaymentSuccessfully()),
             ("T14_ShipperSeesAndClaimsReadyForPickupOrder_SyncsDeliveringToCustomer", () => cod.T14_ShipperSeesAndClaimsReadyForPickupOrder_SyncsDeliveringToCustomer())
         };
 

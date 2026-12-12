@@ -408,7 +408,7 @@ public class Order
 
     [Required]
     [MaxLength(30)]
-    public string PaymentMethod { get; set; } = "COD"; // COD, VIETQR, VNPAY, MOMO
+    public string PaymentMethod { get; set; } = "COD"; // COD, SEPAY
 
     [Required]
     [MaxLength(100)]
@@ -473,7 +473,7 @@ public class PaymentTransaction
 
     [Required]
     [MaxLength(30)]
-    public string PaymentMethod { get; set; } = "MOMO";
+    public string PaymentMethod { get; set; } = "SEPAY";
 
     [Column(TypeName = "decimal(14,2)")]
     public decimal Amount { get; set; }

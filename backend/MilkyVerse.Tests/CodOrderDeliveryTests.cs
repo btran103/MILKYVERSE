@@ -6,7 +6,6 @@ using MilkyVerse.Api.Data;
 using MilkyVerse.Api.DTOs;
 using MilkyVerse.Api.Models;
 using MilkyVerse.Api.Services;
-using Moq;
 using Xunit;
 
 namespace MilkyVerse.Tests;
@@ -122,9 +121,9 @@ public class CodOrderDeliveryTests
         Assert.True(res.Data.CanCancel);
     }
 
-    // Test 2: COD không bị ảnh hưởng bởi bộ đếm 2 phút MoMo hoặc job hết hạn online
+    // Test 2: COD không bị ảnh hưởng bởi job hết hạn thanh toán online
     [Fact]
-    public async Task T02_CodOrder_NotAffectedByMomo2MinuteExpirationOrBackgroundSweep()
+    public async Task T02_CodOrder_NotAffectedByOnlineExpirationOrBackgroundSweep()
     {
         using var db = CreateDb();
         var (customer, _, _, _, product) = await SeedActorsAndProductAsync(db);
@@ -336,50 +335,48 @@ public class CodOrderDeliveryTests
         Assert.StartsWith("FORBIDDEN:", hijackOrderApi.Message);
     }
 
-    // Test 11: Đơn MoMo hết hạn vẫn được xử lý theo cơ chế hết hạn riêng
+    // Test 11: Đơn SePay online hết hạn vẫn được xử lý theo cơ chế hết hạn riêng, không ảnh hưởng COD
     [Fact]
-    public async Task T11_MomoOrder_ExpiresAfter2Minutes_IndependentlyFromCod()
+    public async Task T11_SePayOrder_ExpiresAfter15Minutes_IndependentlyFromCod()
     {
         using var db = CreateDb();
         var (customer, _, _, _, product) = await SeedActorsAndProductAsync(db);
         var orderService = new OrderService(db);
 
-        var momoOrderRes = await orderService.CreateOrderAsync(customer.Id, MakeOrderRequest(product.Id, product.Name, "MOMO"));
+        var sepayOrderRes = await orderService.CreateOrderAsync(customer.Id, MakeOrderRequest(product.Id, product.Name, "SEPAY"));
         var codOrderRes = await orderService.CreateOrderAsync(customer.Id, MakeOrderRequest(product.Id, product.Name, "COD"));
 
-        Assert.NotNull(momoOrderRes.Data!.PaymentExpiresAt);
+        Assert.NotNull(sepayOrderRes.Data!.PaymentExpiresAt);
         Assert.Null(codOrderRes.Data!.PaymentExpiresAt);
 
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["Momo:PartnerCode"] = "MOMO",
-                ["Momo:AccessKey"] = "test-access",
-                ["Momo:SecretKey"] = "test-secret"
+                ["SePay:Bank"] = "TPBank",
+                ["SePay:AccountNumber"] = "00000107071",
+                ["SePay:AccountName"] = "HA BAO TRAN"
             })
             .Build();
-        var httpFactoryMock = new Mock<IHttpClientFactory>();
-        httpFactoryMock.Setup(f => f.CreateClient(It.IsAny<string>())).Returns(new HttpClient());
 
-        var momoService = new MomoPaymentService(db, config, httpFactoryMock.Object, NullLogger<MomoPaymentService>.Instance);
-        var createTx = await momoService.CreateMomoPaymentAsync(customer.Id, new CreateMomoPaymentRequest { OrderId = momoOrderRes.Data.Id });
-        Assert.True(createTx.Success);
+        var sePayService = new SePayService(db, config, NullLogger<SePayService>.Instance);
+        var createQr = await sePayService.GetOrCreateSePayQrAsync(sepayOrderRes.Data.Id, customer.Id);
+        Assert.True(createQr.Success);
 
-        // Expire MoMo transaction past 120s AND backdate both orders > 3 minutes
-        var momoEntity = await db.Orders.FindAsync(momoOrderRes.Data.Id);
-        var txEntity = await db.PaymentTransactions.FirstAsync(pt => pt.OrderId == momoOrderRes.Data.Id);
-        momoEntity!.PaymentExpiresAt = DateTime.UtcNow.AddSeconds(-10);
+        // Expire SePay transaction past 15m AND backdate COD order
+        var sepayEntity = await db.Orders.FindAsync(sepayOrderRes.Data.Id);
+        var txEntity = await db.PaymentTransactions.FirstAsync(pt => pt.OrderId == sepayOrderRes.Data.Id);
+        sepayEntity!.PaymentExpiresAt = DateTime.UtcNow.AddSeconds(-10);
         txEntity.PaymentExpiresAt = DateTime.UtcNow.AddSeconds(-10);
         var codEntity = await db.Orders.FindAsync(codOrderRes.Data.Id);
-        codEntity!.CreatedAt = DateTime.UtcNow.AddMinutes(-5);
+        codEntity!.CreatedAt = DateTime.UtcNow.AddMinutes(-20);
         await db.SaveChangesAsync();
 
         // Sweep online overdue payments
-        await orderService.ExpireOverdueOnlinePaymentsAsync();
+        int expiredCount = await orderService.ExpireOverdueOnlinePaymentsAsync();
+        Assert.Equal(1, expiredCount);
 
-        var refreshedMomo = await momoService.GetPaymentStatusAsync(momoOrderRes.Data.Id, customer.Id);
-        Assert.True(refreshedMomo.Data!.IsExpired);
-        Assert.Equal("Expired", refreshedMomo.Data.PaymentStatus);
+        var refreshedSepay = await orderService.GetOrderByIdAsync(sepayOrderRes.Data.Id, customer.Id);
+        Assert.Equal(OrderWorkflow.PaymentExpired, refreshedSepay.Data!.PaymentStatus);
 
         var refreshedCod = await orderService.GetOrderByIdAsync(codOrderRes.Data.Id, customer.Id);
         Assert.Equal(OrderWorkflow.StatusPendingConfirmation, refreshedCod.Data!.Status);
@@ -425,60 +422,48 @@ public class CodOrderDeliveryTests
         Assert.Equal(1, txCount);
     }
 
-    // Test 13: Đơn MoMo thanh toán hợp lệ trong 2 phút được xác nhận thành công, không ảnh hưởng COD
+    // Test 13: Đơn SePay thanh toán hợp lệ qua Webhook được xác nhận thành công, không ảnh hưởng COD
     [Fact]
-    public async Task T13_MomoOrder_ValidIpnWithin2Minutes_ConfirmsPaymentSuccessfully()
+    public async Task T13_SePayOrder_ValidWebhook_ConfirmsPaymentSuccessfully()
     {
         using var db = CreateDb();
         var (customer, _, _, _, product) = await SeedActorsAndProductAsync(db);
         var orderService = new OrderService(db);
 
-        var momoOrderRes = await orderService.CreateOrderAsync(customer.Id, MakeOrderRequest(product.Id, product.Name, "MOMO"));
-        Assert.True(momoOrderRes.Success);
-        Assert.Equal(OrderWorkflow.StatusPending, momoOrderRes.Data!.Status);
-        Assert.InRange(momoOrderRes.Data.RemainingPaymentSeconds, 1, 120);
+        var sepayOrderRes = await orderService.CreateOrderAsync(customer.Id, MakeOrderRequest(product.Id, product.Name, "SEPAY"));
+        Assert.True(sepayOrderRes.Success);
+        Assert.Equal(OrderWorkflow.StatusPending, sepayOrderRes.Data!.Status);
+        Assert.InRange(sepayOrderRes.Data.RemainingPaymentSeconds, 1, 900);
 
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["Momo:PartnerCode"] = "MOMO",
-                ["Momo:AccessKey"] = "test-access",
-                ["Momo:SecretKey"] = "test-secret"
+                ["SePay:Bank"] = "TPBank",
+                ["SePay:AccountNumber"] = "00000107071",
+                ["SePay:AccountName"] = "HA BAO TRAN"
             })
             .Build();
-        var httpFactoryMock = new Mock<IHttpClientFactory>();
-        httpFactoryMock.Setup(f => f.CreateClient(It.IsAny<string>())).Returns(new HttpClient());
 
-        var momoService = new MomoPaymentService(db, config, httpFactoryMock.Object, NullLogger<MomoPaymentService>.Instance);
-        var txRes = await momoService.CreateMomoPaymentAsync(customer.Id, new CreateMomoPaymentRequest { OrderId = momoOrderRes.Data.Id });
-        Assert.True(txRes.Success);
-        Assert.False(txRes.Data!.IsExpired);
-        Assert.InRange(txRes.Data.RemainingSeconds, 1, 120);
+        var sePayService = new SePayService(db, config, NullLogger<SePayService>.Instance);
+        var qrRes = await sePayService.GetOrCreateSePayQrAsync(sepayOrderRes.Data.Id, customer.Id);
+        Assert.True(qrRes.Success);
 
-        var ipn = new MomoIpnCallbackRequest
+        var webhook = new SePayWebhookRequest
         {
-            PartnerCode = "MOMO",
-            OrderId = txRes.Data.MomoOrderId,
-            RequestId = txRes.Data.RequestId,
-            Amount = (long)Math.Round(momoOrderRes.Data.TotalAmount),
-            OrderInfo = $"Thanh toan {momoOrderRes.Data.OrderCode}",
-            OrderType = "momo_wallet",
-            TransId = 99887766,
-            ResultCode = 0,
-            Message = "Thành công.",
-            PayType = "qr",
-            ResponseTime = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-            ExtraData = ""
+            Id = 99887766,
+            Gateway = "TPBank",
+            TransferType = "in",
+            TransferAmount = sepayOrderRes.Data.TotalAmount,
+            Content = $"MILKY {sepayOrderRes.Data.OrderCode}",
+            ReferenceCode = "FT260123456"
         };
-        ipn.Signature = momoService.ComputeHmacSha256(momoService.BuildIpnSignatureRawData(ipn, "test-access"), "test-secret");
 
-        var ipnRes = await momoService.ProcessIpnCallbackAsync(ipn, skipSignatureCheck: false);
-        Assert.True(ipnRes.Success);
-        Assert.Equal("Success", ipnRes.Data!.PaymentStatus);
+        var webhookRes = await sePayService.ProcessSePayWebhookAsync(webhook, null);
+        Assert.True(webhookRes.Success);
 
-        var updatedOrder = await orderService.GetOrderByIdAsync(momoOrderRes.Data.Id, customer.Id);
+        var updatedOrder = await orderService.GetOrderByIdAsync(sepayOrderRes.Data.Id, customer.Id);
         Assert.Equal("Confirmed", updatedOrder.Data!.Status);
-        Assert.Equal("Success", updatedOrder.Data.PaymentStatus);
+        Assert.Equal("Paid", updatedOrder.Data.PaymentStatus);
     }
 
     // Test 14: Đơn ReadyForPickup (từ khách hoặc AI) hiện ngay trong danh sách chờ nhận của Shipper và đồng bộ với khách khi Shipper nhận giao

@@ -445,7 +445,7 @@ public class ToolRegistry : IToolRegistry
                 ["customerName"] = new() { Type = "string", Description = "Họ tên người nhận hàng" },
                 ["customerPhone"] = new() { Type = "string", Description = "Số điện thoại người nhận" },
                 ["shippingAddress"] = new() { Type = "string", Description = "Địa chỉ giao hàng chi tiết" },
-                ["paymentMethod"] = new() { Type = "string", Description = "Phương thức thanh toán: COD, SEPAY, MOMO", EnumValues = new() { "COD", "SEPAY", "MOMO" } },
+                ["paymentMethod"] = new() { Type = "string", Description = "Phương thức thanh toán: COD, SEPAY", EnumValues = new() { "COD", "SEPAY" } },
                 ["promotionCode"] = new() { Type = "string", Description = "Mã giảm giá nếu khách cung cấp (VD: MILKYNEW, FREESHIP, AIBARISTA)" },
                 ["note"] = new() { Type = "string", Description = "Ghi chú giao hàng" },
                 ["confirmedByCustomer"] = new() { Type = "boolean", Description = "Bắt buộc phải là true khi khách đã xác nhận đồng ý đặt đơn" }
@@ -499,11 +499,11 @@ public class ToolRegistry : IToolRegistry
         {
             Name = "GetPaymentGuidance",
             Category = "Payment",
-            Description = "Tư vấn các phương thức thanh toán (SePay VietQR TPBank tự động, MoMo, COD) và tạo thông tin/mã QR thanh toán thật từ backend cho đơn hàng.",
+            Description = "Tư vấn các phương thức thanh toán (SePay VietQR TPBank tự động, COD) và tạo thông tin/mã QR thanh toán thật từ backend cho đơn hàng.",
             AllowedRoles = new HashSet<string>(AllRoles, StringComparer.OrdinalIgnoreCase),
             Parameters = new()
             {
-                ["paymentMethod"] = new() { Type = "string", Description = "Phương thức: SEPAY, MOMO, COD" },
+                ["paymentMethod"] = new() { Type = "string", Description = "Phương thức: SEPAY, COD" },
                 ["orderId"] = new() { Type = "integer", Description = "ID đơn hàng nếu cần lấy mã QR hoặc link thanh toán thật" },
                 ["orderCode"] = new() { Type = "string", Description = "Mã đơn hàng nếu có" }
             }
@@ -513,12 +513,12 @@ public class ToolRegistry : IToolRegistry
         {
             Name = "CreatePaymentTransaction",
             Category = "Payment",
-            Description = "Yêu cầu backend khởi tạo phiên thanh toán VietQR SePay hoặc MoMo cho đơn hàng và trả về URL/QR thanh toán thật.",
+            Description = "Yêu cầu backend khởi tạo phiên thanh toán VietQR SePay cho đơn hàng và trả về URL/QR thanh toán thật.",
             AllowedRoles = new HashSet<string>(AllRoles, StringComparer.OrdinalIgnoreCase),
             Parameters = new()
             {
                 ["orderId"] = new() { Type = "integer", Description = "ID đơn hàng cần thanh toán" },
-                ["paymentMethod"] = new() { Type = "string", Description = "SEPAY hoặc MOMO" }
+                ["paymentMethod"] = new() { Type = "string", Description = "SEPAY" }
             },
             RequiredParameters = new() { "orderId" }
         });

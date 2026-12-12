@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace MilkyVerse.Api.Services;
 
 /// <summary>
-/// Background job dedicated strictly to expiring overdue ONLINE payment sessions (e.g. MoMo/SePay).
+/// Background job dedicated strictly to expiring overdue ONLINE payment sessions (e.g. SePay).
 /// Explicitly excludes COD orders so cash-on-delivery orders never expire or auto-cancel.
 /// </summary>
 public class OnlinePaymentExpirationService : BackgroundService

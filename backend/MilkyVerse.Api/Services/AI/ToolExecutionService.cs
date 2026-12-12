@@ -1980,8 +1980,7 @@ public class ToolExecutionService : IToolExecutionService
                 supportedMethods = new[]
                 {
                     new { code = "SEPAY", name = "Chuyển khoản VietQR TPBank tự động (SePay)", description = "Quét mã VietQR chuẩn Napas247, hệ thống Webhook SePay tự động xác nhận đơn ngay khi nhận tiền (Hiệu lực QR 15 phút)." },
-                    new { code = "COD", name = "Thanh toán tiền mặt khi nhận hàng (COD)", description = "Thanh toán trực tiếp cho Shipper MilkyVerse khi nhận đồ uống." },
-                    new { code = "MOMO", name = "Ví điện tử MoMo", description = "Thanh toán qua cổng MoMo QR / App." }
+                    new { code = "COD", name = "Thanh toán tiền mặt khi nhận hàng (COD)", description = "Thanh toán trực tiếp cho Shipper MilkyVerse khi nhận đồ uống." }
                 },
                 recommendedMethod = method
             }

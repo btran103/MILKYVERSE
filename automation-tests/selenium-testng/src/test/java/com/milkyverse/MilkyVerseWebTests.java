@@ -637,7 +637,7 @@ public class MilkyVerseWebTests extends BaseTest {
     }
 
     // =========================================================================
-    // PHẦN XI: KIỂM THỬ NÂNG CAO — AI AGENT, QUY TRÌNH COD ĐA VAI TRÒ & MOMO
+    // PHẦN XI: KIỂM THỬ NÂNG CAO — AI AGENT, QUY TRÌNH COD ĐA VAI TRÒ
     // =========================================================================
 
     private String placeOrderAsLoggedCustomer(String paymentMethodButtonText) {
@@ -880,21 +880,6 @@ public class MilkyVerseWebTests extends BaseTest {
         Assert.assertTrue(failedStatus.isDisplayed(), "Không hiển thị trạng thái Giao hàng thất bại");
         Assert.assertTrue(unpaidBadge.isDisplayed(), "Đơn giao thất bại không được giữ trạng thái Chưa thanh toán");
         System.out.println("  ✓ Giao thất bại hiển thị đúng lý do và giữ nguyên Chưa thanh toán.");
-    }
-
-    @Test(priority = 36, description = "36. Thanh toán MoMo: Giữ nguyên cơ chế đếm ngược 2 phút độc lập với COD")
-    public void test36_MomoOrder_RetainsTwoMinuteCountdown() {
-        System.out.println("\n--- [TEST 36] Thanh Toán MoMo: Kiểm tra bộ đếm 2 phút hoạt động bình thường ---");
-        loginWithAccount("khachhang@milkyverse.com", "Customer@123");
-
-        String momoUrl = placeOrderAsLoggedCustomer("Thanh toán Ví MoMo");
-        System.out.println("  ✓ Đã đặt đơn MoMo: " + momoUrl);
-
-        WebElement momoTimer = wait.until(ExpectedConditions.visibilityOfElementLocated(
-                By.xpath("//*[contains(text(), 'MoMo còn hiệu lực:') or contains(text(), 'Cổng Thanh Toán Ví MoMo')]")));
-        Assert.assertTrue(momoTimer.isDisplayed(), "Không hiển thị đồng hồ đếm ngược 2 phút cho đơn MoMo");
-
-        System.out.println("  ✓ MoMo giữ nguyên bộ đếm ngược 2 phút độc lập hoàn toàn với COD.");
     }
 
     @Test(priority = 37, description = "37. AI Chatbot: Tự phối công thức DIY & Thêm 2 ly trà sữa matcha vào giỏ hàng qua chat")

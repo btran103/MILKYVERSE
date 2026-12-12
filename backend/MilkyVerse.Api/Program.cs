@@ -110,7 +110,6 @@ builder.Services.AddScoped<IAgentTool, GetOrderStatusTool>();
 builder.Services.AddScoped<IAgentTool, AddToCartTool>();
 builder.Services.AddScoped<IAdminService, AdminService>();
 builder.Services.AddScoped<IDeliveryService, DeliveryService>();
-builder.Services.AddScoped<IMomoPaymentService, MomoPaymentService>();
 builder.Services.AddScoped<ISePayService, SePayService>();
 builder.Services.AddHostedService<OnlinePaymentExpirationService>();
 builder.Services.AddHttpClient();
