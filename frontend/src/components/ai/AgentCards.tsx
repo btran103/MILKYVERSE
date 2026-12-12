@@ -160,7 +160,7 @@ export const ProductRecommendation: React.FC<{
             onError={(e) => {
               const target = e.currentTarget;
               if (!target.src.includes("tra-sua-tran-chau-den")) {
-                target.src = "/images/products/tra-sua-tran-chau-den.png";
+                target.src = "/images/products/tra-sua-tran-chau-den.jpeg";
               }
             }}
           />

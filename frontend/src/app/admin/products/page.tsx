@@ -64,7 +64,7 @@ export default function AdminProductsPage() {
       name: "",
       categoryId: categories[0]?.Id ?? categories[0]?.id ?? 1,
       basePrice: 45000,
-      imageUrl: "https://images.unsplash.com/photo-1558857563-b37cf5311487?w=800&auto=format&fit=crop&q=80",
+      imageUrl: "/images/products/tra-sua-truyen-thong.jpeg",
       description: "",
       isBestSeller: false,
       isNew: true,
@@ -354,13 +354,27 @@ export default function AdminProductsPage() {
               </div>
 
               <div>
-                <label className="font-bold text-[#2D2522] block mb-1">URL Hình ảnh</label>
-                <input
-                  type="text"
-                  value={formData.imageUrl}
-                  onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] focus:outline-none focus:border-[#6F4E37]"
-                />
+                <label className="font-bold text-[#2D2522] block mb-1">
+                  URL Hình ảnh (cột ImageUrl trong Database)
+                </label>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="text"
+                    value={formData.imageUrl}
+                    onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
+                    placeholder="/images/products/ten-mon.jpeg"
+                    className="flex-1 px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] focus:outline-none focus:border-[#6F4E37]"
+                  />
+                  {formData.imageUrl && (
+                    <div className="w-10 h-10 rounded-xl overflow-hidden bg-[#FAF7F2] border border-[#EFE6DC] shrink-0">
+                      <img
+                        src={formData.imageUrl}
+                        alt="Preview"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div>
