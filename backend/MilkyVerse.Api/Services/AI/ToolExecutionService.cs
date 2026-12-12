@@ -1102,10 +1102,11 @@ public class ToolExecutionService : IToolExecutionService
             };
         }
 
+        var diyImageUrl = await ResolveDefaultDrinkImageUrlAsync(teaBaseId);
         var diyCard = new AIDrinkCustomizationCardDto
         {
             ProductName = quoteRes.Data.RecipeName,
-            ImageUrl = "/images/products/tra-o-long-kem-cheese.png",
+            ImageUrl = diyImageUrl,
             IsCustomDIY = true,
             TeaBaseId = teaBaseId,
             MilkId = milkId,
@@ -1318,11 +1319,12 @@ public class ToolExecutionService : IToolExecutionService
                 };
             }
 
+            var diyImageUrl = await ResolveDefaultDrinkImageUrlAsync(teaBaseId);
             cartItem = new AIClientCartItemDto
             {
                 Id = "item_diy_" + Guid.NewGuid().ToString("N")[..8],
                 Name = quoteRes.Data.RecipeName,
-                ImageUrl = "/images/products/tra-o-long-kem-cheese.png",
+                ImageUrl = diyImageUrl,
                 ItemType = "DRINK",
                 Size = size,
                 SugarLevel = sugar,
@@ -2493,6 +2495,35 @@ public class ToolExecutionService : IToolExecutionService
                 topVipCustomers = topCustomers
             }
         };
+    }
+
+    private async Task<string> ResolveDefaultDrinkImageUrlAsync(string? teaBaseHint = null)
+    {
+        var slugHint = teaBaseHint?.ToLowerInvariant() switch
+        {
+            "matcha_base" => "matcha",
+            "oolong_tea" => "o-long",
+            "green_tea" => "tra-lai",
+            _ => "tra-o-long-kem-cheese"
+        };
+
+        var matched = await _db.Products
+            .Where(p => p.IsActive && p.ProductType == "DRINK" && p.ImageUrl != "" && p.Slug.Contains(slugHint))
+            .OrderByDescending(p => p.IsBestSeller)
+            .ThenBy(p => p.Id)
+            .Select(p => p.ImageUrl)
+            .FirstOrDefaultAsync();
+
+        if (!string.IsNullOrWhiteSpace(matched))
+        {
+            return matched;
+        }
+
+        return await _db.Products
+            .Where(p => p.IsActive && p.ProductType == "DRINK" && p.ImageUrl != "")
+            .OrderBy(p => p.Id)
+            .Select(p => p.ImageUrl)
+            .FirstOrDefaultAsync() ?? "/images/products/tra-sua-truyen-thong.jpeg";
     }
 }
 

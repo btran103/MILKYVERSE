@@ -226,7 +226,7 @@ export const AIBaristaWidget: React.FC = () => {
     addItem(
       {
         name: recipe.recipeName,
-        imageUrl: "/images/products/tra-o-long-kem-cheese.png",
+        imageUrl: "/images/products/tra-o-long-kem-cheese.jpeg",
         itemType: "DRINK",
         size: recipe.size || "M",
         sugarLevel: recipe.sugarLevel || "50%",
@@ -252,7 +252,7 @@ export const AIBaristaWidget: React.FC = () => {
       {
         productId: custom.productId,
         name: custom.productName,
-        imageUrl: custom.imageUrl || "/images/products/tra-sua-tran-chau-den.png",
+        imageUrl: custom.imageUrl || "/images/products/tra-sua-tran-chau-den.jpeg",
         itemType: "DRINK",
         size: custom.size || "M",
         sugarLevel: custom.sugarLevel || "50%",

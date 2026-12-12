@@ -32,18 +32,18 @@ import {
       name: "Trà Sữa Trân Châu Đường Đen",
       slug: "tra-sua-tran-chau-duong-den",
       description: "Sữa tươi Đà Lạt thanh trùng kết hợp trân châu đường đen nấu chậm 2 giờ thơm lừng",
-      price: 49000,
-      imageUrl: "https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=800&auto=format&fit=crop&q=80",
+      price: 50000,
+      imageUrl: "/images/products/tra-sua-tran-chau-duong-den.jpeg",
       badge: "SIGNATURE MÓN BÁN CHẠY #1",
       href: "/menu?type=DRINK",
     },
     {
       id: "sig-2",
-      name: "Matcha Uji Kem Phô Mai",
-      slug: "matcha-uji-kem-pho-mai",
+      name: "Matcha Latte Kem Cheese",
+      slug: "matcha-latte-kem-cheese",
       description: "Bột Matcha Uji Nhật Bản thượng hạng hòa quyện lớp kem phô mai mặn béo tan chảy",
       price: 55000,
-      imageUrl: "https://images.unsplash.com/photo-1536256263959-770b48d82b0a?w=800&auto=format&fit=crop&q=80",
+      imageUrl: "/images/products/matcha-latte-kem-cheese.jpeg",
       badge: "BEST SELLER MATCHA",
       href: "/menu?type=DRINK",
     },
@@ -52,35 +52,34 @@ import {
       name: "Trà Trái Cây Nhiệt Đới",
       slug: "tra-trai-cay-nhiet-doi",
       description: "Cốt trà lài ủ lạnh kết hợp cam vàng, dâu tây, chanh dây tươi mát giải nhiệt tức thì",
-      price: 45000,
-      imageUrl: "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=800&auto=format&fit=crop&q=80",
+      price: 50000,
+      imageUrl: "/images/products/tra-trai-cay-nhiet-doi.jpeg",
       badge: "THANH MÁT MỖI NGÀY",
       href: "/menu?type=DRINK",
     },
     {
       id: "sig-4",
-      name: "Combo Trà Sữa & Ăn Vặt Giòn",
-      slug: "combo-an-uong",
-      description: "Sự kết hợp hoàn hảo giữa trà sữa béo ngậy và đồ ăn vặt nóng giòn siêu tiết kiệm",
-      price: 79000,
-      imageUrl: "https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=800&auto=format&fit=crop&q=80",
-      badge: "COMBO TIẾT KIỆM",
-      href: "/menu?type=COMBO",
+      name: "Trà Đào Cam Sả",
+      slug: "tra-dao-cam-sa",
+      description: "Đào miếng giòn ngọt, cam vàng mọng nước và hương sả ấm nồng thanh mát",
+      price: 45000,
+      imageUrl: "/images/products/tra-dao-cam-sa.jpeg",
+      badge: "ĐƯỢC YÊU THÍCH",
+      href: "/menu?type=DRINK",
     },
     {
       id: "sig-5",
-      name: "Cà Phê Muối Kem Béo",
-      slug: "ca-phe-muoi-kem-beo",
+      name: "Cà Phê Muối",
+      slug: "ca-phe-muoi-hue",
       description: "Cà phê phin đậm đà phủ lớp kem muối biển mịn màng đánh thức mọi giác quan",
-      price: 42000,
-      imageUrl: "https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=800&auto=format&fit=crop&q=80",
+      price: 38000,
+      imageUrl: "/images/products/ca-phe-muoi.jpeg",
       badge: "TRENDING 2026",
       href: "/menu?type=DRINK",
     },
   ];
 
-  const RELIABLE_FALLBACK_IMG =
-    "https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=800&auto=format&fit=crop&q=80";
+  const RELIABLE_FALLBACK_IMG = "/images/products/tra-sua-truyen-thong.jpeg";
 
   interface HeroSectionProps {
     featuredProducts?: Product[];
@@ -103,10 +102,7 @@ import {
             "Hương vị độc bản được pha chế tỉ mỉ từ nguyên liệu tuyển chọn MilkyVerse";
           const price = p.BasePrice ?? p.basePrice ?? 45000;
           const rawImg = p.ImageUrl ?? p.imageUrl ?? "";
-          const img =
-            rawImg && !rawImg.includes("photo-1558857563")
-              ? rawImg
-              : FALLBACK_SLIDES[idx % FALLBACK_SLIDES.length].imageUrl;
+          const img = rawImg || FALLBACK_SLIDES[idx % FALLBACK_SLIDES.length].imageUrl;
           const catName = p.CategoryName ?? p.categoryName;
 
           return {

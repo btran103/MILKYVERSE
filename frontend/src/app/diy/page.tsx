@@ -110,12 +110,28 @@ export default function DIYDrinkStudioPage() {
   const [quote, setQuote] = useState<DIYQuoteResponse | null>(null);
   const [quoting, setQuoting] = useState(false);
   const [added, setAdded] = useState(false);
+  const [dbDrinkImages, setDbDrinkImages] = useState<Record<string, string>>({});
 
-  // Load catalog on mount
+  // Load catalog and representative drink images from DB on mount
   useEffect(() => {
     async function loadCatalog() {
       try {
-        const data = await api.getDIYCatalog();
+        const [data, drinks] = await Promise.all([
+          api.getDIYCatalog(),
+          api.getProducts({ productType: "DRINK" }).catch(() => []),
+        ]);
+        if (Array.isArray(drinks) && drinks.length > 0) {
+          const map: Record<string, string> = {};
+          const findImg = (slugPart: string) => {
+            const found = drinks.find((d) => (d.Slug ?? d.slug ?? "").includes(slugPart));
+            return found?.ImageUrl ?? found?.imageUrl;
+          };
+          map.black_tea = findImg("tra-sua-truyen-thong") || drinks[0].ImageUrl || drinks[0].imageUrl;
+          map.green_tea = findImg("tra-lai") || findImg("tra-xanh") || map.black_tea;
+          map.oolong_tea = findImg("o-long") || map.black_tea;
+          map.matcha_base = findImg("matcha") || map.black_tea;
+          setDbDrinkImages(map);
+        }
         if (data && data.teaBases && data.teaBases.length > 0) {
           setCatalog(data);
           setIsBackendOffline(false);
@@ -206,10 +222,12 @@ export default function DIYDrinkStudioPage() {
     );
 
     const drinkName = `DIY: ${currentTea?.name || "Trà"} x ${currentMilk?.name || "Sữa"}`;
+    const resolvedImage =
+      dbDrinkImages[selectedTea] || "/images/products/tra-sua-truyen-thong.jpeg";
 
     const success = addItem({
       name: drinkName,
-      imageUrl: "https://images.unsplash.com/photo-1558857563-b37cf5311487?w=800&auto=format&fit=crop&q=80",
+      imageUrl: resolvedImage,
       size: selectedSize,
       sugarLevel: selectedSugar,
       iceLevel: selectedIce,

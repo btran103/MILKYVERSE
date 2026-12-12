@@ -2,22 +2,22 @@
 // Ensures no two items in the same order or list display duplicate images
 
 const DRINK_IMAGES = [
-  "/images/products/tra-sua-tran-chau-den.png", // Trà sữa truyền thống trân châu
-  "/images/products/tra-dao-cam-sa.png", // Trà đào cam sả
-  "/images/products/tra-o-long-kem-cheese.png", // Trà ô long nướng kem cheese
-  "/images/products/tra-sua-matcha.png", // Matcha Latte / Trà sữa Matcha
-  "/images/products/tra-sua-kem-cheese.png", // Trà kem cheese Macchiato
-  "/images/products/tra-sua-truyen-thong.png", // Trà sữa truyền thống
-  "/images/products/tra-sua-khoai-mon.png", // Trà khoai môn béo ngậy
-  "/images/products/tra-sua-dau.png", // Trà dâu tây hoa hồng
-  "/images/products/ca-phe-muoi.png", // Cà phê muối béo ngậy
-  "/images/products/cacao-da-xay.png", // Cacao đá xay
-  "/images/products/sua-tuoi-tran-chau-duong-den.png", // Sữa tươi trân châu đường đen
-  "/images/products/nuoc-ep-xoai.png", // Sinh tố nhiệt đới
-  "/images/products/nuoc-ep-cam.png", // Nước ép hoa quả tươi
-  "/images/products/tra-sua-thai-xanh.png", // Trà xanh Thái
-  "/images/products/ca-phe-sua.png", // Cà phê sữa
-  "/images/products/tra-sua-duong-den.png", // Sữa tươi đường đen
+  "/images/products/tra-sua-tran-chau-den.jpeg", // Trà sữa truyền thống trân châu
+  "/images/products/tra-dao-cam-sa.jpeg", // Trà đào cam sả
+  "/images/products/tra-o-long-kem-cheese.jpeg", // Trà ô long nướng kem cheese
+  "/images/products/tra-sua-matcha.jpeg", // Matcha Latte / Trà sữa Matcha
+  "/images/products/tra-sua-kem-cheese.jpeg", // Trà kem cheese Macchiato
+  "/images/products/tra-sua-truyen-thong.jpeg", // Trà sữa truyền thống
+  "/images/products/tra-sua-khoai-mon.jpeg", // Trà khoai môn béo ngậy
+  "/images/products/tra-sua-dau.jpeg", // Trà dâu tây hoa hồng
+  "/images/products/ca-phe-muoi.jpeg", // Cà phê muối béo ngậy
+  "/images/products/cacao-da-xay.jpeg", // Cacao đá xay
+  "/images/products/sua-tuoi-tran-chau-duong-den.jpeg", // Sữa tươi trân châu đường đen
+  "/images/products/nuoc-ep-xoai.jpeg", // Sinh tố nhiệt đới
+  "/images/products/nuoc-ep-cam.jpeg", // Nước ép hoa quả tươi
+  "/images/products/tra-sua-thai-xanh.jpeg", // Trà xanh Thái
+  "/images/products/ca-phe-sua.jpeg", // Cà phê sữa
+  "/images/products/tra-sua-duong-den.jpeg", // Sữa tươi đường đen
 ];
 
 const FOOD_IMAGES = [
