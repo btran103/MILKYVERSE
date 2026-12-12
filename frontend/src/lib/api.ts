@@ -14,7 +14,6 @@ import {
   FavoriteRecipe,
   Ingredient,
   OrderResponse,
-  PaymentTransaction,
   Product,
   ProductDetail,
   ProductReview,
@@ -162,27 +161,6 @@ export const api = {
     request<{ isValid: boolean; code: string; discountAmount: number; message: string }>("/orders/validate-promo", {
       method: "POST",
       body: JSON.stringify({ code, orderSubtotal: subtotal }),
-    }),
-
-  // MoMo Real-Time Online Payment (2-Minute Strict Validity)
-  createMomoPayment: (payload: { orderId: number; returnUrl?: string; forceNewSession?: boolean }) =>
-    request<PaymentTransaction>("/payments/momo/create", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    }),
-
-  getMomoPaymentStatus: (orderId: number) =>
-    request<PaymentTransaction>(`/payments/momo/status/${orderId}`),
-
-  verifyMomoReturn: (queryParams: Record<string, string>) => {
-    const q = new URLSearchParams(queryParams).toString();
-    return request<PaymentTransaction>(`/payments/momo/return?${q}`);
-  },
-
-  executeMomoAction: (payload: { requestId: string; action: "pay" | "cancel" | "fail" }) =>
-    request<PaymentTransaction>("/payments/momo/sandbox-execute", {
-      method: "POST",
-      body: JSON.stringify(payload),
     }),
 
   // AI Barista & Full AI Agent

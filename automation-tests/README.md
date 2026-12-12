@@ -1,8 +1,8 @@
 # MilkyVerse - Automation Test Suite
 
 Bộ kiểm thử tự động chính thức cho nền tảng Thương Mại Điện Tử MilkyVerse:
-1. **Selenium Java + TestNG (`36` E2E Test Cases)**: E2E Web UI Testing trên Chrome (Trang chủ, Menu 213 món, DIY Studio, AI Barista Agent, Quy trình COD đa vai trò & Shipper, Giao thất bại, Thanh toán MoMo 2 phút, POS/KDS/Kho FEFO/Admin).
-2. **Postman / Newman (`23` API Integration Requests)**: Kiểm thử tích hợp Backend REST API đầy đủ cho Auth, Catalog, DIY, AI Barista Agent + Security, Luồng COD & Shipper + Chống trùng thanh toán, và Phiên MoMo 2 phút.
+1. **Selenium Java + TestNG (`35` E2E Test Cases)**: E2E Web UI Testing trên Chrome (Trang chủ, Menu 213 món, DIY Studio, AI Barista Agent, Quy trình COD đa vai trò & Shipper, Giao thất bại, POS/KDS/Kho FEFO/Admin).
+2. **Postman / Newman (`21` API Integration Requests)**: Kiểm thử tích hợp Backend REST API đầy đủ cho Auth, Catalog, DIY, AI Barista Agent + Security, Luồng COD & Shipper + Chống trùng thanh toán.
 
 ---
 

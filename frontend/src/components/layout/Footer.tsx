@@ -57,7 +57,7 @@ const POLICIES: Record<string, PolicyContent> = {
       },
       {
         heading: "2. Hủy đơn & Thanh toán COD / Online",
-        body: "Khách hàng có thể hủy đơn trước khi quầy bắt đầu pha chế. Đơn thanh toán tiền mặt (COD) không bị tự hủy sau 2 phút và chỉ thanh toán khi nhận hàng; thanh toán MoMo áp dụng phiên giao dịch 2 phút.",
+        body: "Khách hàng có thể hủy đơn trước khi quầy bắt đầu pha chế. Đơn thanh toán tiền mặt (COD) không bị tự hủy và chỉ thanh toán khi nhận hàng; thanh toán trực tuyến qua SePay (VietQR TPBank) áp dụng phiên giao dịch 15 phút.",
       },
       {
         heading: "3. Hotline hỗ trợ 24/7",

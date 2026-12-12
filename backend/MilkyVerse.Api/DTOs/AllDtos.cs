@@ -422,7 +422,7 @@ public class PaymentTransactionDto
     public string MomoOrderId { get; set; } = string.Empty;
     public string RequestId { get; set; } = string.Empty;
     public string TransactionId { get; set; } = string.Empty;
-    public string PaymentMethod { get; set; } = "MOMO";
+    public string PaymentMethod { get; set; } = "SEPAY";
     public decimal Amount { get; set; }
     public string PaymentStatus { get; set; } = "Pending"; // Pending, Success, Failed, Cancelled, Expired, Refunded
     public string PayUrl { get; set; } = string.Empty;
@@ -435,30 +435,6 @@ public class PaymentTransactionDto
     public DateTime ServerTimeUtc { get; set; } = DateTime.UtcNow;
     public bool IsExpired { get; set; }
     public string Message { get; set; } = string.Empty;
-}
-
-public class CreateMomoPaymentRequest
-{
-    public int OrderId { get; set; }
-    public string? ReturnUrl { get; set; }
-    public bool ForceNewSession { get; set; } = false;
-}
-
-public class MomoIpnCallbackRequest
-{
-    public string PartnerCode { get; set; } = string.Empty;
-    public string OrderId { get; set; } = string.Empty;
-    public string RequestId { get; set; } = string.Empty;
-    public long Amount { get; set; }
-    public string OrderInfo { get; set; } = string.Empty;
-    public string OrderType { get; set; } = string.Empty;
-    public long TransId { get; set; }
-    public int ResultCode { get; set; }
-    public string Message { get; set; } = string.Empty;
-    public string PayType { get; set; } = string.Empty;
-    public long ResponseTime { get; set; }
-    public string ExtraData { get; set; } = string.Empty;
-    public string Signature { get; set; } = string.Empty;
 }
 
 public class CancelOrderRequest

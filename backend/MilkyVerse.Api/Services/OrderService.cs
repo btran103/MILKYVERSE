@@ -190,12 +190,15 @@ public class OrderService : IOrderService
             var orderCode = "MV" + DateTime.UtcNow.ToString("yyyyMMdd") + Guid.NewGuid().ToString("N")[..6].ToUpper();
             var nowUtc = DateTime.UtcNow;
             var paymentMethodNormalized = string.IsNullOrWhiteSpace(request.PaymentMethod) ? "COD" : request.PaymentMethod.Trim().ToUpper();
+            if (paymentMethodNormalized == "MOMO")
+            {
+                await transaction.RollbackAsync();
+                return ApiResponse<OrderResponse>.Fail("Phương thức thanh toán MoMo đã ngừng hỗ trợ. Vui lòng chọn SePay (VietQR) hoặc COD.");
+            }
             bool isCod = OrderWorkflow.IsCod(paymentMethodNormalized);
 
             // COD never has an online payment expiry timer and starts with PendingConfirmation + Unpaid.
-            DateTime? paymentExpiresAt = isCod
-                ? null
-                : (paymentMethodNormalized == "SEPAY" ? nowUtc.AddMinutes(15) : nowUtc.AddSeconds(120));
+            DateTime? paymentExpiresAt = isCod ? null : nowUtc.AddMinutes(15);
 
             var initialStatus = isCod ? OrderWorkflow.StatusPendingConfirmation : OrderWorkflow.StatusPending;
             var initialPaymentStatus = isCod ? OrderWorkflow.PaymentUnpaid : OrderWorkflow.PaymentPending;
@@ -231,7 +234,7 @@ public class OrderService : IOrderService
                 Status = initialStatus,
                 Note = isCod
                     ? "Đặt hàng COD thành công. Chờ cửa hàng xác nhận (thanh toán tiền mặt khi nhận hàng)."
-                    : $"Đơn hàng mới được tạo thành công ({paymentMethodNormalized}). Thời hạn thanh toán {(paymentMethodNormalized == "SEPAY" ? "15:00" : "02:00")} (hết hạn lúc {paymentExpiresAt!.Value:HH:mm:ss} UTC).",
+                    : $"Đơn hàng mới được tạo thành công ({paymentMethodNormalized}). Thời hạn thanh toán 15:00 (hết hạn lúc {paymentExpiresAt!.Value:HH:mm:ss} UTC).",
                 ChangedByUserId = userId,
                 ChangedByName = request.CustomerName.Trim(),
                 ChangedByRole = userId.HasValue ? "Customer" : "Guest",

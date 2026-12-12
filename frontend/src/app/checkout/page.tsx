@@ -16,7 +16,6 @@ import {
   ArrowLeft,
   AlertCircle,
   Loader2,
-  Sparkles,
   Clock,
   ShieldCheck,
   Ticket,
@@ -27,7 +26,6 @@ import {
   CheckCircle2,
   Copy,
   QrCode,
-  ExternalLink,
 } from "lucide-react";
 import { getSavedAddresses, SavedAddress } from "@/lib/addresses";
 import { getLoyaltyOverview, saveLoyaltyPoints } from "@/lib/loyalty";
@@ -309,23 +307,7 @@ export default function CheckoutPage() {
         return;
       }
 
-      // MoMo payment: Tạo phiên giao dịch 2 phút trên Backend rồi mở trang chi tiết đơn hàng
-      if (paymentMethod === "MOMO") {
-        try {
-          await api.createMomoPayment({
-            orderId: orderRes.id,
-            returnUrl: `${window.location.origin}/orders/${orderRes.id}`,
-          });
-        } catch (momoErr) {
-          console.warn("Khởi tạo phiên MoMo trên trang đơn hàng:", momoErr);
-        }
-        clearCart();
-        sessionStorage.removeItem("milky_promo_code");
-        router.push(`/orders/${orderRes.id}`);
-        return;
-      }
-
-      // COD payment: Xác nhận đơn ngay với tiền mặt khi nhận hàng (không có thời hạn 2 phút)
+      // COD payment: Xác nhận đơn ngay với tiền mặt khi nhận hàng (không có thời hạn hết hạn online)
       confetti({
         particleCount: 120,
         spread: 70,
@@ -516,7 +498,7 @@ export default function CheckoutPage() {
               <span>2. Phương Thức Thanh Toán</span>
             </h3>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setPaymentMethod("SEPAY")}
@@ -540,27 +522,6 @@ export default function CheckoutPage() {
 
               <button
                 type="button"
-                onClick={() => setPaymentMethod("MOMO")}
-                className={`p-4 rounded-2xl border text-left transition-all flex flex-col gap-2 ${
-                  paymentMethod === "MOMO"
-                    ? "border-[#A50064] bg-pink-50/50 shadow-sm ring-2 ring-[#A50064]"
-                    : "border-[#EFE6DC] bg-white hover:bg-[#FAF7F2]"
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-[#A50064] shrink-0" />
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#A50064] text-white">Phiên 02:00</span>
-                </div>
-                <div>
-                  <h4 className="font-bold text-xs text-[#2D2522]">Thanh toán Ví MoMo</h4>
-                  <p className="text-[10px] text-[#786C65] mt-0.5">
-                    Cổng MoMo với bộ đếm ngược 2 phút và xử lý hết hạn tự động.
-                  </p>
-                </div>
-              </button>
-
-              <button
-                type="button"
                 onClick={() => setPaymentMethod("COD")}
                 className={`p-4 rounded-2xl border text-left transition-all flex flex-col gap-2 ${
                   paymentMethod === "COD"
@@ -577,54 +538,6 @@ export default function CheckoutPage() {
                 </div>
               </button>
             </div>
-
-            {paymentMethod === "MOMO" && (
-              <div className="p-4 rounded-3xl bg-[#FAF7F2] border border-[#EFE6DC] space-y-3 text-xs">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-[#A50064] font-bold">
-                    <Sparkles className="w-4 h-4 text-[#A50064]" />
-                    <span>Thanh Toán Trực Tuyến MoMo (Phiên hiệu lực 02:00):</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-50 text-red-700 font-mono font-bold text-xs border border-red-200">
-                    <Clock className="w-3.5 h-3.5" />
-                    <span>02:00</span>
-                  </div>
-                </div>
-
-                <div className="flex flex-col sm:flex-row items-center gap-4 bg-white p-4 rounded-2xl border border-[#EFE6DC]">
-                  <div className="w-24 h-24 bg-white p-1 rounded-2xl border border-[#A50064]/30 shrink-0 flex items-center justify-center overflow-hidden shadow-xs">
-                    <img
-                      src="/images/qr-momo.jpg"
-                      alt="Mã QR MoMo Hà Bảo Trân"
-                      className="w-full h-full object-cover rounded-xl"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5 text-[11px] w-full">
-                    <div>
-                      <span className="text-[#786C65] block text-[10px]">Cổng thanh toán tích hợp:</span>
-                      <strong className="text-[#2D2522]">
-                        MoMo Payment Gateway (Chữ ký HMAC SHA256 &amp; IPN Webhook Real-Time)
-                      </strong>
-                    </div>
-                    <div>
-                      <span className="text-[#786C65] block text-[10px]">Thời gian hiệu lực bắt buộc:</span>
-                      <strong className="text-red-600 font-mono text-xs">02:00 (120 giây kể từ lúc tạo phiên trên Backend)</strong>
-                    </div>
-                    <div>
-                      <span className="text-[#786C65] block text-[10px]">Số tiền thanh toán:</span>
-                      <strong className="text-base font-black text-[#A50064]">
-                        {finalTotal.toLocaleString("vi-VN")}đ
-                      </strong>
-                    </div>
-                  </div>
-                </div>
-
-                <p className="text-[10px] text-[#786C65] italic leading-tight">
-                  * Sau khi bấm <strong>Xác Nhận Đặt Hàng</strong>, hệ thống Backend sẽ khởi tạo phiên giao dịch MoMo duy nhất (`OrderId` & `RequestId`), lưu `PaymentExpiresAt` (120 giây) vào Database và bắt đầu đếm ngược thời gian thực `02:00`.
-                </p>
-              </div>
-            )}
           </div>
         </div>
 
@@ -769,11 +682,6 @@ export default function CheckoutPage() {
                 <>
                   <QrCode className="w-4 h-4" />
                   <span>Thanh Toán Qua SePay (VietQR TPBank) — {finalTotal.toLocaleString("vi-VN")}đ</span>
-                </>
-              ) : paymentMethod === "MOMO" ? (
-                <>
-                  <Sparkles className="w-4 h-4" />
-                  <span>Thanh Toán Ví MoMo (Phiên 02:00) — {finalTotal.toLocaleString("vi-VN")}đ</span>
                 </>
               ) : (
                 <>

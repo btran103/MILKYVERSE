@@ -573,7 +573,6 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
                 replyBuilder.AppendLine("💳 **Các phương thức thanh toán chính thức tại MilkyVerse:**\n");
                 replyBuilder.AppendLine("1. **VietQR TPBank tự động (SePay):** Quét mã QR ngân hàng, hệ thống Webhook tự động xác nhận đơn ngay khi nhận tiền.");
                 replyBuilder.AppendLine("2. **Tiền mặt khi nhận hàng (COD):** Thanh toán trực tiếp cho Shipper khi nhận đồ uống.");
-                replyBuilder.AppendLine("3. **Ví điện tử MoMo:** Thanh toán nhanh qua cổng MoMo.");
                 return BuildFinalChatResponse(execContext, replyBuilder.ToString().Trim(), !isFallback, "MilkyVerse Local Agent Engine (31 Tools)", apiError);
             }
 

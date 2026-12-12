@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "a9b1c2d3-4e5f-6a7b-8c9d-0e1f2a3b4c5d",
     "name": "MilkyVerse API Automation Test Suite",
-    "description": "Bộ kiểm thử tự động API toàn diện cho hệ thống MilkyVerse (Auth, Products, DIY Studio, AI Barista Agent, COD Order & Delivery Lifecycle, MoMo 2-Minute Session)",
+    "description": "Bộ kiểm thử tự động API toàn diện cho hệ thống MilkyVerse (Auth, Products, DIY Studio, AI Barista Agent, COD Order & Delivery Lifecycle)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -13,8 +13,7 @@
     { "key": "sampleProductId", "value": "1" },
     { "key": "sampleProductName", "value": "Trà Sữa Trân Châu Đen" },
     { "key": "codOrderId", "value": "" },
-    { "key": "codOrderCode", "value": "" },
-    { "key": "momoOrderId", "value": "" }
+    { "key": "codOrderCode", "value": "" }
   ],
   "item": [
     {
@@ -520,69 +519,6 @@
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
             "url": { "raw": "{{baseUrl}}/orders/{{codOrderId}}", "host": ["{{baseUrl}}"], "path": ["orders", "{{codOrderId}}"] }
-          }
-        }
-      ]
-    },
-    {
-      "name": "04. MoMo Online 2-Minute Payment Flow",
-      "item": [
-        {
-          "name": "4.1 Customer tạo đơn MOMO (Pending + có bộ đếm 120 giây)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test(\"Tạo đơn MoMo 200 OK\", function () { pm.response.to.have.status(200); });",
-                  "var order = pm.response.json().data;",
-                  "pm.expect(order.paymentMethod).to.eql('MOMO');",
-                  "pm.expect(order.status).to.eql('Pending');",
-                  "pm.expect(order.paymentExpiresAt).to.not.be.null;",
-                  "pm.expect(order.remainingPaymentSeconds).to.be.above(0);",
-                  "pm.collectionVariables.set('momoOrderId', String(order.id));"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{customerToken}}" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"customerName\": \"Trần Bảo Ngọc\",\n  \"customerPhone\": \"0988776655\",\n  \"shippingAddress\": \"123 Đường Sữa Tươi, Q1, TP.HCM\",\n  \"note\": \"Automation test MoMo\",\n  \"paymentMethod\": \"MOMO\",\n  \"items\": [\n    {\n      \"productId\": {{sampleProductId}},\n      \"productName\": \"{{sampleProductName}}\",\n      \"itemType\": \"DRINK\",\n      \"size\": \"M\",\n      \"quantity\": 1,\n      \"isCustomDIY\": false,\n      \"toppings\": []\n    }\n  ]\n}"
-            },
-            "url": { "raw": "{{baseUrl}}/orders", "host": ["{{baseUrl}}"], "path": ["orders"] }
-          }
-        },
-        {
-          "name": "4.2 Tạo/Lấy phiên thanh toán MoMo 2 phút (POST /api/payments/momo/create)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test(\"Status code 200 OK\", function () { pm.response.to.have.status(200); });",
-                  "var tx = pm.response.json().data;",
-                  "pm.expect(tx.paymentMethod).to.eql('MOMO');",
-                  "pm.expect(tx.remainingSeconds).to.be.within(1, 120);"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{customerToken}}" }
-            ],
-            "body": { "mode": "raw", "raw": "{\n  \"orderId\": {{momoOrderId}}\n}" },
-            "url": { "raw": "{{baseUrl}}/payments/momo/create", "host": ["{{baseUrl}}"], "path": ["payments", "momo", "create"] }
           }
         }
       ]

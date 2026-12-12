@@ -239,7 +239,7 @@ public class SePayService : ISePayService
 
             var tx = order.PaymentTransactions
                 .OrderByDescending(p => p.CreatedAt)
-                .FirstOrDefault(p => p.PaymentMethod == "SEPAY" || p.PaymentMethod == "MOMO");
+                .FirstOrDefault(p => p.PaymentMethod == "SEPAY");
 
             if (tx != null)
             {
