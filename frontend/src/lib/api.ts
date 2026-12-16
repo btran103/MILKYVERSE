@@ -279,4 +279,8 @@ export const api = {
     request<SePayQrResponse>(`/payments/sepay/qr/${orderId}`),
   getSePayStatus: (orderId: number) =>
     request<SePayQrResponse>(`/payments/sepay/status/${orderId}`),
+  confirmSePayPayment: (orderId: number) =>
+    request<SePayQrResponse>(`/payments/sepay/confirm/${orderId}`, {
+      method: "POST",
+    }),
 };

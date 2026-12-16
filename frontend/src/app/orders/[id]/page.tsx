@@ -46,6 +46,34 @@ export default function OrderDetailPage({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [confirmingSePay, setConfirmingSePay] = useState(false);
+  const [sePayCheckMsg, setSePayCheckMsg] = useState<string | null>(null);
+
+  const handleConfirmSePay = async () => {
+    if (!order || confirmingSePay) return;
+    setConfirmingSePay(true);
+    setSePayCheckMsg(null);
+    try {
+      await api.confirmSePayPayment(order.id);
+      const latestOrder = await api.getOrderById(order.id);
+      setOrder(latestOrder);
+      if (latestOrder.paymentStatus === "Paid" || latestOrder.paymentStatus === "Success") {
+        setSePaySession(null);
+        confetti({
+          particleCount: 150,
+          spread: 80,
+          origin: { y: 0.6 },
+          colors: ["#2563EB", "#4E7D55", "#6F4E37", "#C5A059"],
+        });
+      }
+    } catch (err: unknown) {
+      setSePayCheckMsg(
+        err instanceof Error ? err.message : "Chưa xác nhận được giao dịch. Vui lòng thử lại sau vài giây."
+      );
+    } finally {
+      setConfirmingSePay(false);
+    }
+  };
 
   // Cancel order modal state
   const [showCancelModal, setShowCancelModal] = useState(false);
@@ -172,9 +200,22 @@ export default function OrderDetailPage({
 
     const pollInterval = setInterval(async () => {
       try {
+        if (order.paymentMethod === "SEPAY" && order.paymentStatus !== "Paid" && order.paymentStatus !== "Success") {
+          try {
+            await api.getSePayStatus(order.id);
+          } catch {
+            // fallback to order fetch
+          }
+        }
         const latestOrder = await api.getOrderById(order.id);
         setOrder(latestOrder);
-        if (latestOrder.paymentMethod === "SEPAY" && (latestOrder.paymentStatus === "Paid" || latestOrder.status === "Confirmed") && order.paymentStatus !== "Paid") {
+        if (
+          latestOrder.paymentMethod === "SEPAY" &&
+          (latestOrder.paymentStatus === "Paid" || latestOrder.paymentStatus === "Success" || latestOrder.status === "Confirmed") &&
+          order.paymentStatus !== "Paid" &&
+          order.paymentStatus !== "Success"
+        ) {
+          setSePaySession(null);
           confetti({
             particleCount: 150,
             spread: 80,
@@ -810,6 +851,24 @@ export default function OrderDetailPage({
                 <span className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-ping shrink-0" />
                 <span>Đang tự động lắng nghe giao dịch TPBank qua SePay...</span>
               </div>
+
+              {sePayCheckMsg && (
+                <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 font-medium">
+                  {sePayCheckMsg}
+                </p>
+              )}
+
+              <button
+                type="button"
+                disabled={confirmingSePay}
+                onClick={handleConfirmSePay}
+                className="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-extrabold transition-colors shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>
+                  {confirmingSePay ? "Đang kiểm tra giao dịch..." : "Tôi đã chuyển khoản — Xác nhận ngay"}
+                </span>
+              </button>
             </div>
           )}
 

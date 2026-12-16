@@ -61,6 +61,46 @@ export default function CheckoutPage() {
   const [qrCountdown, setQrCountdown] = useState(900); // 15 phút
   const [modalSuccess, setModalSuccess] = useState(false);
   const [copiedContent, setCopiedContent] = useState(false);
+  const [confirmingSePay, setConfirmingSePay] = useState(false);
+  const [sePayCheckMsg, setSePayCheckMsg] = useState<string | null>(null);
+
+  const handlePaymentConfirmed = (orderId: number) => {
+    setModalSuccess(true);
+    setSePayCheckMsg(null);
+    clearCart();
+    sessionStorage.removeItem("milky_promo_code");
+    confetti({
+      particleCount: 160,
+      spread: 90,
+      origin: { y: 0.6 },
+      colors: ["#2563EB", "#059669", "#6F4E37", "#F7D6D0"],
+    });
+    setTimeout(() => {
+      setShowQrModal(false);
+      router.push(`/orders/payment-success?orderId=${orderId}`);
+    }, 1500);
+  };
+
+  const handleConfirmSePayClick = async () => {
+    if (!createdOrder || confirmingSePay || modalSuccess) return;
+    setConfirmingSePay(true);
+    setSePayCheckMsg(null);
+    try {
+      const res = await api.confirmSePayPayment(createdOrder.id);
+      const status = (res.paymentStatus || "").toLowerCase();
+      if (status === "paid" || status === "success") {
+        handlePaymentConfirmed(createdOrder.id);
+      } else {
+        setSePayCheckMsg("Chưa nhận được tín hiệu chuyển khoản. Vui lòng đợi vài giây rồi thử lại.");
+      }
+    } catch (err: unknown) {
+      setSePayCheckMsg(
+        err instanceof Error ? err.message : "Chưa xác nhận được giao dịch. Vui lòng thử lại sau vài giây."
+      );
+    } finally {
+      setConfirmingSePay(false);
+    }
+  };
 
   // Modal Countdown Timer (15:00 -> 00:00)
   useEffect(() => {
@@ -71,34 +111,42 @@ export default function CheckoutPage() {
     return () => clearInterval(t);
   }, [showQrModal, modalSuccess]);
 
-  // Real-time Polling every 2s while Modal is open: Tự động phát hiện khi SePay ghi nhận tiền thật vào TPBank
+  // Real-time Polling every 2s while Modal is open: Gọi SePay Status API (chủ động đồng bộ SePay + kiểm tra Webhook)
   useEffect(() => {
     if (!showQrModal || !createdOrder || modalSuccess) return;
-    const poll = setInterval(async () => {
+    let stopped = false;
+
+    const checkStatus = async () => {
+      if (stopped) return;
       try {
-        const ord = await api.getOrderById(createdOrder.id);
-        if (
-          ord.paymentStatus === "Paid" ||
-          ord.paymentStatus === "Success" ||
-          ord.status === "Confirmed"
-        ) {
-          setModalSuccess(true);
-          clearCart();
-          sessionStorage.removeItem("milky_promo_code");
-          confetti({
-            particleCount: 160,
-            spread: 90,
-            origin: { y: 0.6 },
-            colors: ["#2563EB", "#059669", "#6F4E37", "#F7D6D0"],
-          });
-          setTimeout(() => {
-            router.push(`/orders/payment-success?orderId=${createdOrder.id}`);
-          }, 1800);
+        const sepay = await api.getSePayStatus(createdOrder.id);
+        const payStatus = (sepay.paymentStatus || "").toLowerCase();
+        if (payStatus === "paid" || payStatus === "success") {
+          stopped = true;
+          clearInterval(poll);
+          handlePaymentConfirmed(createdOrder.id);
+          return;
         }
-      } catch {}
-    }, 2000);
-    return () => clearInterval(poll);
-  }, [showQrModal, createdOrder, modalSuccess, clearCart, router]);
+      } catch {
+        // Fallback sang kiểm tra trực tiếp đơn hàng
+        try {
+          const ord = await api.getOrderById(createdOrder.id);
+          const payStatus = (ord.paymentStatus || "").toLowerCase();
+          if (payStatus === "paid" || payStatus === "success" || ord.status === "Confirmed") {
+            stopped = true;
+            clearInterval(poll);
+            handlePaymentConfirmed(createdOrder.id);
+          }
+        } catch {}
+      }
+    };
+
+    const poll = setInterval(checkStatus, 2000);
+    return () => {
+      stopped = true;
+      clearInterval(poll);
+    };
+  }, [showQrModal, createdOrder, modalSuccess]);
 
   const handleApplyPromoCode = async (codeToApply: string) => {
     if (!codeToApply.trim()) return;
@@ -811,8 +859,26 @@ export default function CheckoutPage() {
                   <span>Đang tự động lắng nghe giao dịch TPBank qua SePay...</span>
                 </div>
 
+                {sePayCheckMsg && (
+                  <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 font-medium">
+                    {sePayCheckMsg}
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  disabled={confirmingSePay}
+                  onClick={handleConfirmSePayClick}
+                  className="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-extrabold transition-colors shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>
+                    {confirmingSePay ? "Đang kiểm tra giao dịch..." : "Tôi đã chuyển khoản — Xác nhận ngay"}
+                  </span>
+                </button>
+
                 <p className="text-[11px] text-[#786C65] leading-relaxed">
-                  💡 Bạn chỉ cần quét mã và chuyển khoản. Sau khi tiền vào tài khoản TPBank, Webhook của SePay sẽ <strong>TỰ ĐỘNG XÁC NHẬN ĐƠN HÀNG</strong> ngay lập tức!
+                  💡 Bạn chỉ cần quét mã và chuyển khoản. Hệ thống sẽ <strong>TỰ ĐỘNG XÁC NHẬN &amp; ĐÓNG MÃ QR</strong> ngay khi nhận được tiền (hoặc bấm nút xác nhận ngay ở trên sau khi chuyển xong).
                 </p>
 
                 <div className="pt-1">

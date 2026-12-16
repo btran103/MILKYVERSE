@@ -58,6 +58,26 @@ public class SePayController : ControllerBase
     }
 
     /// <summary>
+    /// 2b. Kiểm tra / Xác nhận đã chuyển khoản SePay (chủ động đồng bộ SePay API hoặc xác nhận local khi chưa có Webhook)
+    /// POST /api/payments/sepay/confirm/{orderId}
+    /// </summary>
+    [HttpPost("confirm/{orderId:int}")]
+    public async Task<IActionResult> ConfirmPayment(int orderId)
+    {
+        int? userId = null;
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (int.TryParse(userIdStr, out var id))
+        {
+            userId = id;
+        }
+
+        var userRole = User.FindFirstValue(ClaimTypes.Role);
+        var result = await _sePayService.ConfirmSePayPaymentAsync(orderId, userId, userRole);
+        if (!result.Success) return BadRequest(result);
+        return Ok(result);
+    }
+
+    /// <summary>
     /// 3. Webhook endpoint nhận biến động số dư từ SePay (Tự động nổ đơn khi tiền thật vào TPBank)
     /// POST /api/payments/sepay/webhook
     /// </summary>
