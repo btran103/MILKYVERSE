@@ -1,0 +1,200 @@
+@if (loading) {
+  <div class="space-y-6">
+    <div class="h-8 bg-white rounded-xl w-48 animate-pulse"></div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      @for (i of skeletons; track i) {
+        <div class="h-32 bg-white rounded-3xl animate-pulse border border-[#EFE6DC]"></div>
+      }
+    </div>
+  </div>
+} @else {
+  <div class="space-y-8">
+    <!-- Title -->
+    <div>
+      <h1 class="text-2xl sm:text-3xl font-black text-[#2D2522]">
+        Tổng Quan Hoạt Động (Dashboard)
+      </h1>
+      <p class="text-xs text-[#786C65] mt-1">
+        Số liệu thời gian thực được tính toán chuẩn xác từ database MilkyVerse
+      </p>
+    </div>
+
+    <!-- KPI Stats Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <!-- Revenue -->
+      <div class="bg-white p-6 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-[#786C65] uppercase">Doanh Thu Đã Thu</span>
+          <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+            <lucide-icon name="dollar-sign" class="w-5 h-5"></lucide-icon>
+          </div>
+        </div>
+        <div>
+          <h3 class="text-2xl font-black text-[#2D2522]">
+            {{ formatVnd(revenue) }}
+          </h3>
+          <p class="text-[11px] text-[#4E7D55] font-semibold mt-0.5">
+            Chỉ tính các đơn hoàn tất/đã thanh toán
+          </p>
+        </div>
+      </div>
+
+      <!-- Total Orders -->
+      <div class="bg-white p-6 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-[#786C65] uppercase">Tổng Đơn Hàng</span>
+          <div class="w-9 h-9 rounded-xl bg-[#F7D6D0] text-[#6F4E37] flex items-center justify-center">
+            <lucide-icon name="shopping-bag" class="w-5 h-5"></lucide-icon>
+          </div>
+        </div>
+        <div>
+          <h3 class="text-2xl font-black text-[#2D2522]">{{ ordersCount }}</h3>
+          <p class="text-[11px] text-[#786C65] mt-0.5">Toàn bộ lịch sử đặt hàng</p>
+        </div>
+      </div>
+
+      <!-- Processing Orders -->
+      <div class="bg-white p-6 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-[#786C65] uppercase">Đơn Đang Xử Lý</span>
+          <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+            <lucide-icon name="clock" class="w-5 h-5"></lucide-icon>
+          </div>
+        </div>
+        <div>
+          <h3 class="text-2xl font-black text-[#2D2522]">{{ processingCount }}</h3>
+          <p class="text-[11px] text-amber-700 font-semibold mt-0.5">Cần pha chế &amp; giao</p>
+        </div>
+      </div>
+
+      <!-- Total Customers -->
+      <div class="bg-white p-6 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-[#786C65] uppercase">Khách Hàng</span>
+          <div class="w-9 h-9 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center">
+            <lucide-icon name="users" class="w-5 h-5"></lucide-icon>
+          </div>
+        </div>
+        <div>
+          <h3 class="text-2xl font-black text-[#2D2522]">{{ customersCount }}</h3>
+          <p class="text-[11px] text-[#786C65] mt-0.5">Tài khoản thành viên</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Low Stock Warning Banner if any -->
+    @if (lowStock.length > 0) {
+      <div class="bg-amber-50 border border-amber-200 p-5 rounded-3xl flex items-start justify-between gap-4">
+        <div class="flex items-start gap-3">
+          <lucide-icon name="alert-triangle" class="w-5 h-5 text-amber-700 shrink-0 mt-0.5"></lucide-icon>
+          <div>
+            <h4 class="font-extrabold text-sm text-amber-900">
+              Cảnh Báo Tồn Kho: Có {{ lowStock.length }} nguyên liệu chạm ngưỡng tối thiểu!
+            </h4>
+            <p class="text-xs text-amber-800 mt-1">
+              Các nguyên liệu cần nhập thêm ngay:
+              <strong>{{ lowStockText }}</strong>
+            </p>
+          </div>
+        </div>
+        <a
+          routerLink="/admin/inventory"
+          class="px-4 py-2 bg-amber-700 text-white rounded-xl text-xs font-bold shrink-0 hover:bg-amber-800 transition-colors"
+        >
+          Nhập kho ngay
+        </a>
+      </div>
+    }
+
+    <!-- Two Columns: Recent Orders & Top Products -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <!-- Recent Orders -->
+      <div class="lg:col-span-8 bg-white p-6 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="font-extrabold text-[#2D2522] text-sm uppercase tracking-wider">
+            Đơn Hàng Gần Đây
+          </h3>
+          <a
+            routerLink="/admin/orders"
+            class="text-xs font-bold text-[#6F4E37] hover:underline flex items-center gap-1"
+          >
+            <span>Xem tất cả</span>
+            <lucide-icon name="arrow-right" class="w-3.5 h-3.5"></lucide-icon>
+          </a>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-[#FAF7F2] text-[#786C65] font-bold">
+                <th class="pb-3">Mã đơn</th>
+                <th class="pb-3">Khách hàng</th>
+                <th class="pb-3">Tổng tiền</th>
+                <th class="pb-3">Trạng thái</th>
+                <th class="pb-3">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#FAF7F2]">
+              @for (o of recentOrders; track o.id) {
+                <tr class="hover:bg-[#FAF7F2] transition-colors">
+                  <td class="py-3 font-bold text-[#2D2522]">#{{ o.orderCode }}</td>
+                  <td class="py-3">{{ o.customerName }}</td>
+                  <td class="py-3 font-black text-[#6F4E37]">
+                    {{ formatVnd(o.totalAmount) }}
+                  </td>
+                  <td class="py-3">
+                    <span
+                      class="px-2 py-0.5 rounded-full font-bold text-[10px]"
+                      [ngClass]="o.status === 'Completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'"
+                    >
+                      {{ o.status }}
+                    </span>
+                  </td>
+                  <td class="py-3">
+                    <a
+                      [routerLink]="['/orders', o.id]"
+                      class="text-[#6F4E37] font-bold hover:underline"
+                    >
+                      Xem
+                    </a>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Top Products -->
+      <div class="lg:col-span-4 bg-white p-6 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="font-extrabold text-[#2D2522] text-sm uppercase tracking-wider">
+            Món Bán Chạy
+          </h3>
+          <a
+            routerLink="/admin/products"
+            class="text-xs font-bold text-[#6F4E37] hover:underline"
+          >
+            Quản lý
+          </a>
+        </div>
+
+        <div class="space-y-3">
+          @for (p of topProducts; track getProductId(p)) {
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-xl overflow-hidden bg-[#FAF7F2] shrink-0 border border-[#EFE6DC]">
+                <img [src]="getProductImg(p)" [alt]="getProductName(p)" class="w-full h-full object-cover" />
+              </div>
+              <div class="flex-1 min-w-0">
+                <h4 class="font-bold text-xs text-[#2D2522] truncate">{{ getProductName(p) }}</h4>
+                <span class="text-xs font-black text-[#6F4E37]">
+                  {{ formatVnd(getProductPrice(p)) }}
+                </span>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+}

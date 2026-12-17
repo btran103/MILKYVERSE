@@ -1,0 +1,799 @@
+@if (loading()) {
+  <div class="max-w-4xl mx-auto px-4 py-20 text-center space-y-4">
+    <div
+      class="w-10 h-10 border-4 border-[#6F4E37] border-t-transparent rounded-full animate-spin mx-auto"
+    ></div>
+    <p class="text-sm font-bold text-[#786C65]">Đang tải hành trình đơn hàng...</p>
+  </div>
+} @else if (error() || !order()) {
+  <div class="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
+    <h2 class="text-xl font-bold text-[#2D2522]">Không tìm thấy thông tin đơn hàng</h2>
+    <p class="text-sm text-[#786C65]">{{ error() }}</p>
+    <a
+      routerLink="/orders"
+      class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#6F4E37] text-white text-xs font-bold"
+    >
+      <lucide-icon name="arrow-left" class="w-4 h-4"></lucide-icon>
+      <span>Danh sách đơn hàng</span>
+    </a>
+  </div>
+} @else {
+  @if (order(); as ord) {
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+      <!-- Top Bar -->
+      <div
+        class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#EFE6DC]"
+      >
+        <div>
+          <a
+            routerLink="/orders"
+            class="inline-flex items-center gap-1.5 text-xs font-bold text-[#6F4E37] mb-2 hover:underline"
+          >
+            <lucide-icon name="arrow-left" class="w-3.5 h-3.5"></lucide-icon>
+            <span>Tất cả đơn hàng</span>
+          </a>
+          <h1 class="text-2xl sm:text-3xl font-black text-[#2D2522] flex flex-wrap items-center gap-3">
+            <span>Mã Đơn: #{{ ord.orderCode }}</span>
+            <span
+              class="text-xs font-bold px-3 py-1 rounded-full"
+              [ngClass]="statusMeta().badgeClass"
+            >
+              {{ statusMeta().label }}
+            </span>
+          </h1>
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#786C65] mt-1.5">
+            <span>Đặt lúc: <strong>{{ formatDateTime(ord.createdAt) }}</strong></span>
+            <span>Cập nhật gần nhất: <strong>{{ formatDateTime(lastUpdatedAt()) }}</strong></span>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          @if (isCod()) {
+            <div class="flex flex-wrap items-center gap-2">
+              <span
+                class="inline-flex items-center gap-1.5 text-xs font-bold text-[#6F4E37] bg-[#FAF7F2] border border-[#EFE6DC] px-3 py-1.5 rounded-xl"
+              >
+                <lucide-icon name="banknote" class="w-3.5 h-3.5 text-[#6F4E37]"></lucide-icon>
+                <span>Thanh toán tiền mặt khi nhận hàng</span>
+              </span>
+              <span
+                class="text-xs font-bold px-3 py-1.5 rounded-xl"
+                [ngClass]="paymentMeta().badgeClass"
+              >
+                {{ paymentMeta().label }}
+              </span>
+            </div>
+          }
+
+          @if (canCancelNow()) {
+            <button
+              type="button"
+              (click)="showCancelModal.set(true)"
+              class="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-bold hover:bg-red-700 transition-colors shadow-sm cursor-pointer"
+            >
+              Hủy Đơn Hàng
+            </button>
+          }
+
+          <button
+            type="button"
+            (click)="handleReorder()"
+            class="px-4 py-2 rounded-xl bg-[#6F4E37] text-white text-xs font-bold hover:bg-[#4A3324] transition-colors shadow-sm flex items-center gap-1.5 cursor-pointer"
+            title="Thêm lại tất cả món trong đơn này vào giỏ hàng"
+          >
+            <lucide-icon name="rotate-ccw" class="w-3.5 h-3.5"></lucide-icon>
+            <span>Đặt Lại Đơn Này</span>
+          </button>
+
+          <button
+            type="button"
+            (click)="openChatModal()"
+            class="px-4 py-2 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 text-xs font-bold hover:bg-purple-100 transition-colors flex items-center gap-1.5 cursor-pointer"
+          >
+            <span>Chat vs Quản Lý</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Delivery Banner when Shipper is delivering -->
+      @if (isDelivering()) {
+        <div
+          class="p-5 rounded-3xl bg-cyan-50 border-2 border-cyan-300 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs"
+        >
+          <div class="flex items-start gap-3">
+            <div
+              class="w-11 h-11 rounded-2xl bg-cyan-600 text-white flex items-center justify-center shrink-0 animate-bounce"
+            >
+              <lucide-icon name="truck" class="w-6 h-6"></lucide-icon>
+            </div>
+            <div>
+              <h3 class="font-black text-sm text-cyan-950">
+                Đơn hàng đang trên đường giao đến bạn (Đang giao hàng)!
+              </h3>
+              <p class="text-xs text-cyan-800 mt-0.5">
+                @if (ord.shipperName) {
+                  Shipper {{ ord.shipperName }} ({{ ord.shipperPhone }}) đang vận chuyển đơn hàng
+                  tới địa chỉ {{ ord.shippingAddress }}.
+                } @else {
+                  Shipper đang vận chuyển đơn hàng đến địa chỉ nhận của bạn.
+                }
+                @if (isCod() && !paymentMeta().isPaid) {
+                  <span>
+                    Vui lòng chuẩn bị sẵn {{ formatVnd(ord.totalAmount) }} tiền mặt khi nhận hàng.
+                  </span>
+                }
+              </p>
+            </div>
+          </div>
+          @if (ord.shipperPhone) {
+            <a
+              [href]="'tel:' + ord.shipperPhone"
+              class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-cyan-700 text-white text-xs font-bold hover:bg-cyan-800 shrink-0"
+            >
+              <lucide-icon name="phone" class="w-3.5 h-3.5"></lucide-icon>
+              <span>Gọi Shipper ({{ ord.shipperPhone }})</span>
+            </a>
+          }
+        </div>
+      }
+
+      <!-- 7-Step Visual Timeline -->
+      <div class="bg-white p-6 sm:p-8 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-6">
+        <div class="flex items-center justify-between">
+          <h2 class="font-black text-sm uppercase tracking-wider text-[#2D2522]">
+            Hành Trình Đơn Hàng (7 Bước Trực Quan)
+          </h2>
+          @if (isCod()) {
+            <span
+              class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200"
+            >
+              Quy trình COD • Không tự hủy theo thời gian
+            </span>
+          }
+        </div>
+
+        @if (isException()) {
+          <div
+            class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-red-700 bg-red-50 p-5 rounded-2xl border border-red-200"
+          >
+            <div class="flex items-start gap-3">
+              <lucide-icon name="x-circle" class="w-6 h-6 shrink-0 mt-0.5"></lucide-icon>
+              <div>
+                <h4 class="font-black text-sm">
+                  @if (isDeliveryFailed()) {
+                    Giao hàng không thành công
+                  } @else if (isRejected()) {
+                    Đơn hàng bị từ chối nhận
+                  } @else {
+                    Đơn hàng đã bị hủy
+                  }
+                </h4>
+                <p class="text-xs text-red-600 mt-0.5">
+                  <span class="font-bold">Nguyên nhân:</span>
+                  {{
+                    ord.deliveryFailureReason ||
+                      ord.cancelReason ||
+                      ord.note ||
+                      'Đơn hàng gặp sự cố hoặc đã được hủy.'
+                  }}
+                </p>
+                @if (isCod() && !paymentMeta().isPaid) {
+                  <p class="text-[11px] text-amber-800 font-semibold mt-1">
+                    Trạng thái thanh toán COD vẫn giữ nguyên là Chưa thanh toán (Unpaid).
+                  </p>
+                }
+              </div>
+            </div>
+            <button
+              type="button"
+              (click)="openChatModal()"
+              class="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-bold hover:bg-red-700 shadow-sm transition-colors cursor-pointer"
+            >
+              Liên hệ Quản lý
+            </button>
+          </div>
+        } @else {
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+            @for (st of timelineSteps(); track st.key) {
+              <div
+                class="p-3 rounded-2xl border flex flex-col items-center text-center space-y-2 transition-all"
+                [ngClass]="
+                  isStepCurrent($index)
+                    ? 'bg-[#FAF7F2] border-[#6F4E37] ring-2 ring-[#F7D6D0]'
+                    : isStepCompleted($index)
+                      ? 'bg-emerald-50/70 border-emerald-200'
+                      : 'bg-gray-50/60 border-[#EFE6DC] opacity-65'
+                "
+              >
+                <div
+                  class="w-10 h-10 rounded-xl flex items-center justify-center font-bold shadow-xs"
+                  [ngClass]="
+                    isStepCurrent($index)
+                      ? 'bg-[#6F4E37] text-white'
+                      : isStepCompleted($index)
+                        ? 'bg-[#4E7D55] text-white'
+                        : 'bg-white text-[#786C65] border border-[#EFE6DC]'
+                  "
+                >
+                  <lucide-icon [name]="st.icon" class="w-4 h-4"></lucide-icon>
+                </div>
+                <span
+                  class="text-[11px] font-bold leading-snug"
+                  [ngClass]="
+                    isStepCurrent($index)
+                      ? 'text-[#6F4E37]'
+                      : isStepCompleted($index)
+                        ? 'text-emerald-800'
+                        : 'text-[#786C65]'
+                  "
+                >
+                  {{ st.label }}
+                </span>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Details Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
+        <!-- Left: Items Snapshot + Status History Log -->
+        <div class="md:col-span-7 space-y-6">
+          <div class="bg-white p-6 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-4">
+            <h3 class="font-extrabold text-[#2D2522] text-sm uppercase tracking-wider">
+              Danh sách món trong đơn ({{ ord.items.length }})
+            </h3>
+
+            <div class="space-y-4">
+              @for (item of ord.items; track item.id || $index) {
+                <div
+                  class="p-4 rounded-2xl bg-[#FAF7F2] border border-[#EFE6DC] flex items-start gap-4 hover:border-[#6F4E37]/30 transition-all"
+                >
+                  <div
+                    class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-white border border-[#EFE6DC] shadow-sm shrink-0"
+                  >
+                    <img
+                      [src]="getItemImage(item, $index)"
+                      [alt]="item.productName"
+                      class="w-full h-full object-cover"
+                      loading="lazy"
+                      (error)="onImageError($event)"
+                    />
+                    <span
+                      class="absolute bottom-1 right-1 bg-[#6F4E37] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-md shadow-sm"
+                    >
+                      x{{ item.quantity }}
+                    </span>
+                  </div>
+
+                  <div class="flex-1 min-w-0 space-y-1.5">
+                    <div class="flex justify-between items-start gap-2">
+                      <h4 class="font-extrabold text-sm sm:text-base text-[#2D2522]">
+                        {{ item.productName }}
+                      </h4>
+                      <span class="font-black text-[#6F4E37] text-sm sm:text-base shrink-0">
+                        {{ formatVnd(item.totalPrice) }}
+                      </span>
+                    </div>
+
+                    <div class="text-xs text-[#786C65] space-y-0.5">
+                      <p>
+                        <strong>Cấu hình:</strong> Size {{ item.size }}
+                        @if (item.sugarLevel) {
+                          <span> • {{ item.sugarLevel }} đường</span>
+                        }
+                        @if (item.iceLevel) {
+                          <span> • {{ item.iceLevel }} đá</span>
+                        }
+                        @if (item.spicyLevel) {
+                          <span> • {{ item.spicyLevel }}</span>
+                        }
+                        @if (item.dippingSauce) {
+                          <span> • Sốt: {{ item.dippingSauce }}</span>
+                        }
+                        @if (item.portionSize) {
+                          <span> • {{ item.portionSize }}</span>
+                        }
+                      </p>
+                      @if (item.toppings && item.toppings.length > 0) {
+                        <p class="text-[#6F4E37] font-semibold">
+                          Topping: {{ getItemToppingsText(item) }}
+                        </p>
+                      }
+                      @if (item.customNotes) {
+                        <p class="italic text-[11px] text-[#786C65]">
+                          Ghi chú: {{ item.customNotes }}
+                        </p>
+                      }
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+
+          <!-- Full Status Transition History -->
+          <div class="bg-white p-6 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-4">
+            <h3
+              class="font-extrabold text-[#2D2522] text-sm uppercase tracking-wider flex items-center gap-2"
+            >
+              <lucide-icon name="history" class="w-4 h-4 text-[#6F4E37]"></lucide-icon>
+              <span>Lịch Sử Di Chuyển Trạng Thái</span>
+            </h3>
+
+            @if (ord.statusHistories && ord.statusHistories.length > 0) {
+              <div class="space-y-3 border-l-2 border-[#EFE6DC] ml-2 pl-4">
+                @for (h of ord.statusHistories; track h.id) {
+                  <div class="relative text-xs space-y-0.5">
+                    <span
+                      class="w-2.5 h-2.5 rounded-full bg-[#6F4E37] absolute -left-[21px] top-1 ring-2 ring-white"
+                    ></span>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span
+                        class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                        [ngClass]="getHistoryStatusMeta(h.status).badgeClass"
+                      >
+                        {{ getHistoryStatusMeta(h.status).label }}
+                      </span>
+                      <span class="text-[11px] font-mono text-[#786C65]">
+                        {{ formatDateTime(h.createdAt) }}
+                      </span>
+                      @if (h.changedByName) {
+                        <span class="text-[10px] text-[#6F4E37] font-semibold">
+                          • {{ h.changedByName }}
+                          @if (h.changedByRole) {
+                            <span>({{ h.changedByRole }})</span>
+                          }
+                        </span>
+                      }
+                    </div>
+                    <p class="text-[#2D2522] font-medium">{{ h.note }}</p>
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="text-xs text-[#786C65]">Chưa có nhật ký thay đổi trạng thái.</p>
+            }
+          </div>
+        </div>
+
+        <!-- Right: Customer, Shipper & Financial Recap -->
+        <div class="md:col-span-5 space-y-6">
+          <!-- Shipping & Recipient -->
+          <div class="bg-white p-6 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-3 text-xs">
+            <h3 class="font-extrabold text-[#2D2522] text-sm uppercase tracking-wider mb-2">
+              Thông Tin Nhận Hàng
+            </h3>
+            <div class="flex items-center gap-2 text-[#2D2522]">
+              <lucide-icon name="user" class="w-4 h-4 text-[#6F4E37] shrink-0"></lucide-icon>
+              <span class="font-bold">{{ ord.customerName }}</span>
+            </div>
+            <div class="flex items-center gap-2 text-[#2D2522]">
+              <lucide-icon name="phone" class="w-4 h-4 text-[#6F4E37] shrink-0"></lucide-icon>
+              <span>{{ ord.customerPhone }}</span>
+            </div>
+            <div class="flex items-start gap-2 text-[#2D2522]">
+              <lucide-icon
+                name="map-pin"
+                class="w-4 h-4 text-[#6F4E37] shrink-0 mt-0.5"
+              ></lucide-icon>
+              <span>{{ ord.shippingAddress }}</span>
+            </div>
+            @if (ord.note) {
+              <p class="italic text-[#786C65] pt-1 border-t border-[#FAF7F2]">
+                &ldquo;{{ ord.note }}&rdquo;
+              </p>
+            }
+          </div>
+
+          <!-- Assigned Shipper Info Card -->
+          <div
+            class="bg-white p-6 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-2.5 text-xs"
+          >
+            <h3
+              class="font-extrabold text-[#2D2522] text-sm uppercase tracking-wider flex items-center gap-1.5"
+            >
+              <lucide-icon name="truck" class="w-4 h-4 text-[#6F4E37]"></lucide-icon>
+              <span>Thông Tin Giao Hàng (Shipper)</span>
+            </h3>
+            @if (ord.shipperName) {
+              <div class="space-y-1.5 pt-1">
+                <div class="flex justify-between">
+                  <span class="text-[#786C65]">Shipper phụ trách:</span>
+                  <span class="font-bold text-[#2D2522]">{{ ord.shipperName }}</span>
+                </div>
+                @if (ord.shipperPhone) {
+                  <div class="flex justify-between">
+                    <span class="text-[#786C65]">Số điện thoại:</span>
+                    <a
+                      [href]="'tel:' + ord.shipperPhone"
+                      class="font-bold text-[#6F4E37] hover:underline"
+                    >
+                      {{ ord.shipperPhone }}
+                    </a>
+                  </div>
+                }
+                @if (ord.deliveryStatus) {
+                  <div class="flex justify-between">
+                    <span class="text-[#786C65]">Tiến độ giao hàng:</span>
+                    <span class="font-bold text-blue-700">{{ ord.deliveryStatus }}</span>
+                  </div>
+                }
+                @if (ord.pickedUpAt) {
+                  <div class="flex justify-between">
+                    <span class="text-[#786C65]">Bắt đầu đi giao:</span>
+                    <span>{{ formatDateTime(ord.pickedUpAt) }}</span>
+                  </div>
+                }
+                @if (ord.deliveredAt) {
+                  <div class="flex justify-between">
+                    <span class="text-[#786C65]">Giao thành công lúc:</span>
+                    <span class="font-bold text-emerald-700">
+                      {{ formatDateTime(ord.deliveredAt) }}
+                    </span>
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="text-[#786C65]">Đơn hàng đang chờ cửa hàng phân công shipper.</p>
+            }
+          </div>
+
+          <!-- Payment & Total -->
+          <div class="bg-white p-6 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-3 text-xs">
+            <h3 class="font-extrabold text-[#2D2522] text-sm uppercase tracking-wider mb-2">
+              Thanh Toán
+            </h3>
+            <div class="flex justify-between text-[#786C65]">
+              <span>Phương thức:</span>
+              <span class="font-bold text-[#2D2522]">
+                {{ isCod() ? 'Tiền mặt khi nhận hàng (COD)' : ord.paymentMethod }}
+              </span>
+            </div>
+            <div class="flex justify-between items-center text-[#786C65]">
+              <span>Trạng thái thanh toán:</span>
+              <span class="font-bold px-2 py-0.5 rounded-md" [ngClass]="paymentMeta().badgeClass">
+                {{ paymentMeta().label }}
+              </span>
+            </div>
+            @if (ord.paidAt) {
+              <div class="flex justify-between text-[#786C65]">
+                <span>Thời gian thanh toán:</span>
+                <span class="font-mono font-bold text-emerald-700">
+                  {{ formatDateTime(ord.paidAt) }}
+                </span>
+              </div>
+            }
+            @if (ord.paymentConfirmedByName) {
+              <div class="flex justify-between text-[#786C65]">
+                <span>Người xác nhận thu tiền:</span>
+                <span class="font-bold text-[#2D2522]">{{ ord.paymentConfirmedByName }}</span>
+              </div>
+            }
+            <div class="flex justify-between text-[#786C65]">
+              <span>Tạm tính:</span>
+              <span class="font-bold text-[#2D2522]">{{ formatVnd(ord.subtotal) }}</span>
+            </div>
+            @if (ord.discountAmount > 0) {
+              <div class="flex justify-between text-[#4E7D55] font-semibold">
+                <span>Giảm giá:</span>
+                <span>-{{ formatVnd(ord.discountAmount) }}</span>
+              </div>
+            }
+            <div class="flex justify-between text-[#786C65]">
+              <span>Phí giao hàng:</span>
+              <span class="font-bold text-[#2D2522]">
+                {{ ord.shippingFee === 0 ? 'Miễn phí' : formatVnd(ord.shippingFee) }}
+              </span>
+            </div>
+
+            <div class="pt-2 border-t border-[#EFE6DC] flex justify-between items-baseline">
+              <span class="font-bold text-sm text-[#2D2522]">Tổng tiền:</span>
+              <span class="text-xl font-black text-[#6F4E37]">
+                {{ formatVnd(ord.totalAmount) }}
+              </span>
+            </div>
+          </div>
+
+          <!-- SePay VietQR TPBank Card -->
+          @if (!paymentMeta().isPaid && ord.paymentMethod === 'SEPAY' && !isCancelled() && sePaySession(); as sp) {
+            <div
+              class="bg-white p-6 rounded-3xl border-2 border-[#2563EB] shadow-lg space-y-4 text-center"
+            >
+              <div class="flex items-center justify-between pb-2 border-b border-[#FAF7F2]">
+                <div class="flex items-center gap-2 text-xs font-black text-[#2D2522]">
+                  <lucide-icon
+                    name="radio"
+                    class="w-4 h-4"
+                    [ngClass]="
+                      paymentMeta().isExpired ? 'text-red-600' : 'text-blue-600 animate-pulse'
+                    "
+                  ></lucide-icon>
+                  <span>Thanh Toán SePay • VietQR TPBank</span>
+                </div>
+                <div
+                  class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 font-mono font-bold text-xs border border-blue-200"
+                >
+                  <lucide-icon name="clock" class="w-3.5 h-3.5 text-blue-600"></lucide-icon>
+                  <span>{{ formatTime(remainingPaymentSecs()) }}</span>
+                </div>
+              </div>
+
+              <div
+                class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs text-left space-y-1"
+              >
+                <div class="flex items-center gap-1.5 font-bold text-amber-800">
+                  <lucide-icon
+                    name="alert-triangle"
+                    class="w-4 h-4 text-amber-600 shrink-0"
+                  ></lucide-icon>
+                  <span>Trạng thái: CHỜ CHUYỂN KHOẢN (Hiệu lực 15 phút)</span>
+                </div>
+                <p class="text-[11px] text-amber-700 leading-normal">
+                  Quét mã VietQR bằng app ngân hàng của bạn. Tiền vào TPBank là SePay
+                  <strong>tự động duyệt đơn ngay lập tức</strong>!
+                </p>
+              </div>
+
+              <div class="space-y-1.5">
+                <div
+                  class="relative mx-auto max-w-[220px] bg-white p-2 rounded-2xl border-2 border-[#2563EB] shadow-md"
+                >
+                  <img
+                    [src]="sp.qrUrl"
+                    alt="Mã VietQR SePay TPBank"
+                    class="w-full h-auto object-contain rounded-xl"
+                  />
+                </div>
+                <p class="text-[11px] font-bold text-[#2563EB]">TPBank • {{ sp.accountName }}</p>
+              </div>
+
+              <div
+                class="bg-[#FAF7F2] p-3 rounded-2xl border border-[#EFE6DC] text-left text-xs space-y-2"
+              >
+                <div class="flex justify-between items-center text-[#786C65]">
+                  <span>Số tài khoản TPBank:</span>
+                  <strong class="font-mono font-bold text-[#2D2522]">{{ sp.accountNumber }}</strong>
+                </div>
+                <div class="flex justify-between items-center text-[#786C65]">
+                  <span>Số tiền cần chuyển:</span>
+                  <strong class="text-base font-black text-emerald-700">
+                    {{ formatVnd(sp.amount) }}
+                  </strong>
+                </div>
+                <div class="flex justify-between items-center text-[#786C65]">
+                  <span>Nội dung chuyển khoản:</span>
+                  <div class="flex items-center gap-1.5">
+                    <strong
+                      class="font-mono font-bold text-[#2D2522] bg-white px-2 py-0.5 rounded border border-[#EFE6DC]"
+                    >
+                      {{ sp.description }}
+                    </strong>
+                    <button
+                      type="button"
+                      (click)="handleCopy(sp.description, 'des')"
+                      class="p-1 rounded hover:bg-white text-[#786C65] cursor-pointer"
+                      title="Sao chép nội dung"
+                    >
+                      @if (copiedField() === 'des') {
+                        <lucide-icon name="check" class="w-3.5 h-3.5 text-emerald-600"></lucide-icon>
+                      } @else {
+                        <lucide-icon name="copy" class="w-3.5 h-3.5"></lucide-icon>
+                      }
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div
+                class="p-3.5 rounded-2xl bg-blue-50 border border-blue-200 text-blue-900 text-xs flex items-center justify-center gap-2.5 font-bold"
+              >
+                <span class="w-2.5 h-2.5 rounded-full bg-blue-500 animate-ping shrink-0"></span>
+                <span>Đang tự động lắng nghe giao dịch TPBank qua SePay...</span>
+              </div>
+
+              @if (sePayCheckMsg(); as msg) {
+                <p
+                  class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 font-medium"
+                >
+                  {{ msg }}
+                </p>
+              }
+
+              <button
+                type="button"
+                [disabled]="confirmingSePay()"
+                (click)="handleConfirmSePay()"
+                class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-extrabold transition-colors shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <lucide-icon name="check-circle-2" class="w-4 h-4"></lucide-icon>
+                <span>
+                  {{
+                    confirmingSePay()
+                      ? 'Đang kiểm tra giao dịch...'
+                      : 'Tôi đã chuyển khoản — Xác nhận ngay'
+                  }}
+                </span>
+              </button>
+            </div>
+          }
+
+          <!-- Confirmed Payment Receipt Card -->
+          @if (paymentMeta().isPaid && ord.paymentMethod === 'SEPAY') {
+            <div
+              class="bg-emerald-50 p-5 rounded-3xl border border-emerald-200 space-y-2 text-xs text-emerald-950"
+            >
+              <div class="flex items-center gap-2 font-black text-sm text-emerald-800">
+                <lucide-icon name="shield-check" class="w-5 h-5 text-emerald-600"></lucide-icon>
+                <span>Đã Xác Thực Thanh Toán SePay (TPBank) Thành Công</span>
+              </div>
+              @if (ord.paidAt) {
+                <div class="flex justify-between">
+                  <span class="text-emerald-700">Thời điểm thanh toán:</span>
+                  <span class="font-mono">{{ formatDateTime(ord.paidAt) }}</span>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Modal Hủy Đơn -->
+      @if (showCancelModal()) {
+        <div
+          class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            class="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full border border-[#EFE6DC] shadow-2xl space-y-4"
+          >
+            <div class="flex items-center justify-between pb-2 border-b">
+              <div class="flex items-center gap-2 text-red-600 font-bold">
+                <lucide-icon name="x-circle" class="w-5 h-5"></lucide-icon>
+                <h3 class="text-base text-[#2D2522]">Hủy Đơn Hàng #{{ ord.orderCode }}</h3>
+              </div>
+              <button
+                type="button"
+                (click)="showCancelModal.set(false)"
+                class="text-gray-400 hover:text-gray-600 font-bold text-xs cursor-pointer"
+              >
+                [Đóng]
+              </button>
+            </div>
+
+            <p class="text-xs text-[#786C65]">
+              Đơn hàng chưa bước vào giai đoạn pha chế. Vui lòng chọn lý do nếu bạn muốn hủy đơn:
+            </p>
+
+            <div class="space-y-2">
+              @for (reason of cancelReasons; track reason) {
+                <label
+                  class="flex items-center gap-2.5 p-3 rounded-2xl border text-xs font-semibold cursor-pointer transition-colors"
+                  [ngClass]="
+                    cancelReason === reason
+                      ? 'border-[#6F4E37] bg-[#FAF7F2] text-[#6F4E37]'
+                      : 'border-[#EFE6DC] hover:bg-[#FAF7F2] text-[#2D2522]'
+                  "
+                >
+                  <input
+                    type="radio"
+                    name="modalCancelReason"
+                    [value]="reason"
+                    [(ngModel)]="cancelReason"
+                    class="text-[#6F4E37]"
+                  />
+                  <span>{{ reason }}</span>
+                </label>
+              }
+
+              @if (cancelReason === 'Khác') {
+                <textarea
+                  rows="2"
+                  name="detailCustomReason"
+                  placeholder="Nhập lý do của bạn..."
+                  [(ngModel)]="customReason"
+                  class="w-full p-3 rounded-xl border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+                ></textarea>
+              }
+            </div>
+
+            <div class="pt-2 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                (click)="showCancelModal.set(false)"
+                class="px-4 py-2.5 rounded-xl border border-[#EFE6DC] text-xs font-bold text-[#786C65] cursor-pointer"
+              >
+                Không, giữ đơn
+              </button>
+              <button
+                type="button"
+                [disabled]="cancelLoading()"
+                (click)="handleConfirmCancel()"
+                class="px-5 py-2.5 rounded-xl bg-red-600 text-white text-xs font-bold hover:bg-red-700 shadow-sm disabled:opacity-50 cursor-pointer"
+              >
+                {{ cancelLoading() ? 'Đang hủy...' : 'Xác nhận Hủy Đơn' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- Modal Box Chat với Quản Lý -->
+      @if (showChatModal()) {
+        <div
+          class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            class="bg-white rounded-3xl max-w-lg w-full border border-[#EFE6DC] shadow-2xl flex flex-col h-[520px] overflow-hidden"
+          >
+            <div
+              class="p-4 border-b border-[#EFE6DC] flex items-center justify-between bg-[#FAF7F2]"
+            >
+              <div class="flex items-center gap-2.5">
+                <div
+                  class="w-9 h-9 rounded-full bg-[#6F4E37] text-white flex items-center justify-center font-bold text-xs"
+                >
+                  QL
+                </div>
+                <div>
+                  <h3 class="font-extrabold text-sm text-[#2D2522]">
+                    Quản Lý Đơn Hàng MilkyVerse
+                  </h3>
+                  <p class="text-[11px] text-[#786C65]">
+                    Hỗ trợ trực tiếp cho đơn #{{ ord.orderCode }}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                (click)="showChatModal.set(false)"
+                class="text-gray-400 hover:text-gray-600 text-xs font-bold cursor-pointer"
+              >
+                Đóng [X]
+              </button>
+            </div>
+
+            <div class="flex-1 p-4 overflow-y-auto space-y-3 bg-[#FAF7F2]/40">
+              @for (msg of chatMessages(); track $index) {
+                <div
+                  class="flex flex-col"
+                  [ngClass]="msg.sender === 'customer' ? 'items-end' : 'items-start'"
+                >
+                  <div
+                    class="max-w-[80%] p-3 rounded-2xl text-xs"
+                    [ngClass]="
+                      msg.sender === 'customer'
+                        ? 'bg-[#6F4E37] text-white rounded-br-none'
+                        : 'bg-white border border-[#EFE6DC] text-[#2D2522] rounded-bl-none shadow-sm'
+                    "
+                  >
+                    {{ msg.text }}
+                  </div>
+                  <span class="text-[10px] text-[#786C65] mt-1 px-1">{{ msg.time }}</span>
+                </div>
+              }
+            </div>
+
+            <form
+              (submit)="handleSendChat($event)"
+              class="p-3 border-t border-[#EFE6DC] bg-white flex items-center gap-2"
+            >
+              <input
+                type="text"
+                name="detailChatInput"
+                placeholder="Nhắn tin cho Quản lý đơn hàng..."
+                [(ngModel)]="chatInput"
+                class="flex-1 px-4 py-2.5 rounded-2xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+              />
+              <button
+                type="submit"
+                class="p-2.5 rounded-2xl bg-[#6F4E37] text-white hover:bg-[#4A3324] transition-colors shadow-sm text-xs font-bold cursor-pointer"
+              >
+                Gửi
+              </button>
+            </form>
+          </div>
+        </div>
+      }
+    </div>
+  }
+}

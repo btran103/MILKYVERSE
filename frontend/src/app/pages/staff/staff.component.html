@@ -1,0 +1,423 @@
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+  <!-- 1. Header & Kitchen Role Separation Banner -->
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-[#EFE6DC]">
+    <div>
+      <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#6F4E37]">
+        <lucide-icon name="chef-hat" class="w-4 h-4 text-orange-600"></lucide-icon>
+        <span>Khu Vực Bếp Nấu &amp; Pha Chế Barista (Tách Biệt Với Quầy)</span>
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-black text-[#2D2522] mt-1">
+        Bảng Chế Biến Món &amp; Phiếu Bếp
+      </h1>
+      <p class="text-xs text-[#786C65] mt-1">
+        Chỉ hiển thị cấp độ cay cho Mì Cay. Bếp nhận đơn, xem công thức nguyên liệu chuẩn bị và xác nhận xong món bàn giao.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3">
+      <!-- Quick Recipe Library Shortcuts -->
+      <button
+        type="button"
+        (click)="activeRecipe = recipes['pearl']"
+        class="px-3.5 py-2 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold hover:bg-amber-100 transition-colors flex items-center gap-1.5 shadow-sm"
+      >
+        <lucide-icon name="book-open" class="w-3.5 h-3.5 text-amber-700"></lucide-icon>
+        <span>Công thức Trân Châu Đen</span>
+      </button>
+
+      <button
+        type="button"
+        (click)="activeRecipe = recipes['spicynoodle']"
+        class="px-3.5 py-2 rounded-2xl bg-red-50 border border-red-200 text-red-900 text-xs font-bold hover:bg-red-100 transition-colors flex items-center gap-1.5 shadow-sm"
+      >
+        <lucide-icon name="flame" class="w-3.5 h-3.5 text-red-600"></lucide-icon>
+        <span>Công thức Mì Cay</span>
+      </button>
+
+      <a
+        routerLink="/counter"
+        class="px-3.5 py-2 rounded-2xl bg-white border border-[#EFE6DC] text-xs font-bold text-[#6F4E37] hover:bg-[#FAF7F2] transition-colors"
+      >
+        <span>Sang Phục Vụ Quầy POS &rarr;</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- 2. Filter Tabs & Search -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#EFE6DC] pb-3">
+    <div class="flex items-center gap-2 overflow-x-auto scrollbar-none">
+      @for (tab of filterTabs; track tab.key) {
+        <button
+          type="button"
+          (click)="setTab(tab.key)"
+          class="px-4 py-2 rounded-2xl text-xs font-bold whitespace-nowrap transition-all shadow-sm"
+          [ngClass]="activeTab === tab.key ? 'bg-[#6F4E37] text-white' : 'bg-white border border-[#EFE6DC] text-[#2D2522] hover:bg-[#FAF7F2]'"
+        >
+          {{ tab.label }}
+        </button>
+      }
+    </div>
+
+    <div class="relative w-full sm:w-72">
+      <input
+        type="text"
+        placeholder="Tìm mã đơn, tên món, khách..."
+        [(ngModel)]="searchQuery"
+        (ngModelChange)="onSearchChange()"
+        class="w-full pl-9 pr-4 py-2 rounded-xl bg-white border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+      />
+      <lucide-icon name="search" class="w-4 h-4 text-[#786C65] absolute left-3 top-2.5"></lucide-icon>
+    </div>
+  </div>
+
+  <!-- 3. Kitchen Orders Grid -->
+  @if (filteredOrders.length === 0) {
+    <div class="bg-white rounded-3xl p-12 text-center border border-[#EFE6DC] space-y-3">
+      <lucide-icon name="chef-hat" class="w-12 h-12 text-[#786C65] mx-auto opacity-50"></lucide-icon>
+      <h3 class="font-extrabold text-base text-[#2D2522]">Không có đơn hàng nào cần nấu trong mục này</h3>
+      <p class="text-xs text-[#786C65]">Đơn hàng mới từ khách hoặc quầy sẽ tự động hiển thị tại đây.</p>
+    </div>
+  } @else {
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      @for (o of paginatedOrders; track o.id) {
+        <div class="bg-white rounded-3xl p-5 border border-[#EFE6DC] shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-4">
+          <!-- Header card -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="font-mono font-black text-sm text-[#6F4E37] bg-[#FAF7F2] px-2.5 py-1 rounded-lg">
+                #{{ o.orderCode }}
+              </span>
+              @switch (o.status) {
+                @case ('PendingConfirmation') {
+                  <span class="bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-1 rounded-full">Chờ xác nhận</span>
+                }
+                @case ('Pending') {
+                  <span class="bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-1 rounded-full">Chờ xác nhận</span>
+                }
+                @case ('Confirmed') {
+                  <span class="bg-blue-100 text-blue-800 text-[11px] font-bold px-2.5 py-1 rounded-full">Đã nhận đơn</span>
+                }
+                @case ('Preparing') {
+                  <span class="bg-orange-100 text-orange-800 text-[11px] font-bold px-2.5 py-1 rounded-full animate-pulse">Đang nấu / pha</span>
+                }
+                @case ('ReadyForPickup') {
+                  <span class="bg-purple-100 text-purple-800 text-[11px] font-bold px-2.5 py-1 rounded-full">Xong món (Bàn giao)</span>
+                }
+                @default {
+                  <span class="bg-gray-100 text-gray-800 text-[11px] font-bold px-2.5 py-1 rounded-full">{{ o.status }}</span>
+                }
+              }
+            </div>
+
+            <div class="flex items-center justify-between text-xs text-[#786C65]">
+              <span class="font-extrabold text-[#2D2522]">Khách: {{ o.customerName }}</span>
+              <span>{{ formatTime(o.createdAt) }}</span>
+            </div>
+
+            @if (o.note) {
+              <div class="p-2 rounded-xl bg-amber-50 text-amber-900 text-[11px] font-semibold border border-amber-200">
+                Ghi chú khách: {{ o.note }}
+              </div>
+            }
+
+            <div class="h-px bg-[#FAF7F2]"></div>
+
+            <!-- Order Items list -->
+            <div class="space-y-2.5 max-h-56 overflow-y-auto pr-1">
+              @for (item of o.items; track $index) {
+                <div class="p-3 rounded-2xl bg-[#FAF7F2] text-xs space-y-1.5">
+                  <div class="flex items-center justify-between font-bold text-[#2D2522]">
+                    <span class="flex items-center gap-1.5">
+                      @if (item.itemType === 'FOOD') {
+                        <lucide-icon name="utensils-crossed" class="w-3.5 h-3.5 text-orange-600"></lucide-icon>
+                      } @else {
+                        <lucide-icon name="cup-soda" class="w-3.5 h-3.5 text-[#6F4E37]"></lucide-icon>
+                      }
+                      <span>{{ item.productName }}</span>
+                    </span>
+                    <span class="text-[#6F4E37] font-black text-sm">x{{ item.quantity }}</span>
+                  </div>
+
+                  <!-- Food specs: ONLY show spicy level for Mì cay! -->
+                  @if (item.itemType === 'FOOD') {
+                    <div class="text-[11px] text-[#786C65] space-y-0.5">
+                      @if (item.portionSize) {
+                        <p class="font-semibold text-[#6F4E37]">Khẩu phần: {{ item.portionSize }}</p>
+                      }
+                      @if (isSpicyNoodle(item) && item.spicyLevel) {
+                        <p class="flex items-center gap-1 text-red-600 font-bold bg-red-50 border border-red-200 px-2 py-0.5 rounded-lg w-fit">
+                          <lucide-icon name="flame" class="w-3 h-3"></lucide-icon> MỨC CAY: {{ item.spicyLevel }}
+                        </p>
+                      }
+                      @if (item.dippingSauce) {
+                        <p class="text-gray-700">Chấm: {{ item.dippingSauce }}</p>
+                      }
+                    </div>
+                  }
+
+                  <!-- Drink specs -->
+                  @if (item.itemType === 'DRINK') {
+                    <div class="text-[11px] text-[#786C65] font-medium">
+                      Size {{ item.size }} • {{ item.sugarLevel || '50%' }} đường • {{ item.iceLevel || '70%' }} đá
+                    </div>
+                  }
+
+                  @if (item.toppings && item.toppings.length > 0) {
+                    <div class="text-[10px] text-[#6F4E37] font-bold">
+                      Topping: {{ formatToppings(item, true) }}
+                    </div>
+                  }
+
+                  <!-- Recipe Quick Button for this dish -->
+                  <div class="pt-1 flex items-center justify-end">
+                    <button
+                      type="button"
+                      (click)="openRecipeForItem(item)"
+                      class="text-[10px] text-[#6F4E37] hover:underline flex items-center gap-1 font-bold"
+                    >
+                      <lucide-icon name="book-open" class="w-3 h-3"></lucide-icon>
+                      <span>Xem nguyên liệu nấu món này</span>
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+
+          <!-- Workflow Buttons: Kitchen Only! -->
+          <div class="space-y-2 pt-2 border-t border-[#FAF7F2]">
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                (click)="selectedTicket = o"
+                class="py-2.5 px-3 rounded-xl border border-[#EFE6DC] text-xs font-bold text-[#6F4E37] hover:bg-[#FAF7F2] flex items-center justify-center gap-1"
+              >
+                <lucide-icon name="printer" class="w-3.5 h-3.5"></lucide-icon>
+                <span>Phiếu Bếp</span>
+              </button>
+
+              @if (o.status === 'Pending' || o.status === 'PendingConfirmation') {
+                <button
+                  type="button"
+                  (click)="handleUpdateStatus(o.id, 'Confirmed', 'Cửa hàng / Bếp đã xác nhận đơn hàng')"
+                  [disabled]="actionLoading"
+                  class="py-2.5 px-3 rounded-xl bg-[#6F4E37] text-white text-xs font-bold hover:bg-[#4A3324] shadow-sm flex items-center justify-center gap-1"
+                >
+                  <lucide-icon name="check-circle" class="w-3.5 h-3.5"></lucide-icon>
+                  <span>Xác nhận đơn</span>
+                </button>
+              }
+
+              @if (o.status === 'Confirmed') {
+                <button
+                  type="button"
+                  (click)="handleUpdateStatus(o.id, 'Preparing', 'Bếp bắt đầu chế biến / pha chế')"
+                  [disabled]="actionLoading"
+                  class="py-2.5 px-3 rounded-xl bg-orange-600 text-white text-xs font-bold hover:bg-orange-700 shadow-sm flex items-center justify-center gap-1"
+                >
+                  <lucide-icon name="chef-hat" class="w-3.5 h-3.5"></lucide-icon>
+                  <span>Bắt đầu nấu</span>
+                </button>
+              }
+
+              @if (o.status === 'Preparing') {
+                <button
+                  type="button"
+                  (click)="handleUpdateStatus(o.id, 'ReadyForPickup', 'Đã nấu xong - Sẵn sàng giao')"
+                  [disabled]="actionLoading"
+                  class="py-2.5 px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 shadow-sm flex items-center justify-center gap-1"
+                >
+                  <lucide-icon name="check-circle" class="w-3.5 h-3.5"></lucide-icon>
+                  <span>Xong món (Bàn giao)</span>
+                </button>
+              }
+
+              @if (o.status === 'ReadyForPickup') {
+                <div class="py-2.5 px-3 rounded-xl bg-purple-50 text-purple-800 text-xs font-bold text-center flex items-center justify-center gap-1 border border-purple-200">
+                  <lucide-icon name="sparkles" class="w-3.5 h-3.5"></lucide-icon>
+                  <span>Đã giao Quầy</span>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- 4. Kitchen Pagination -->
+  @if (totalPages > 1) {
+    <div class="flex items-center justify-between pt-4 border-t border-[#EFE6DC]">
+      <span class="text-xs text-[#786C65] font-semibold">
+        Hiển thị trang {{ currentPage }} / {{ totalPages }} ({{ filteredOrders.length }} đơn bếp)
+      </span>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          [disabled]="currentPage <= 1"
+          (click)="prevPage()"
+          class="p-2 rounded-xl bg-white border border-[#EFE6DC] text-[#2D2522] hover:bg-[#FAF7F2] disabled:opacity-40"
+        >
+          <lucide-icon name="chevron-left" class="w-4 h-4"></lucide-icon>
+        </button>
+        @for (pg of pageNumbers; track pg) {
+          <button
+            type="button"
+            (click)="currentPage = pg"
+            class="w-8 h-8 rounded-xl text-xs font-bold transition-all"
+            [ngClass]="currentPage === pg ? 'bg-[#6F4E37] text-white' : 'bg-white border border-[#EFE6DC] text-[#2D2522] hover:bg-[#FAF7F2]'"
+          >
+            {{ pg }}
+          </button>
+        }
+        <button
+          type="button"
+          [disabled]="currentPage >= totalPages"
+          (click)="nextPage()"
+          class="p-2 rounded-xl bg-white border border-[#EFE6DC] text-[#2D2522] hover:bg-[#FAF7F2] disabled:opacity-40"
+        >
+          <lucide-icon name="chevron-right" class="w-4 h-4"></lucide-icon>
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- 5. Modal Kitchen Ticket View -->
+  @if (selectedTicket) {
+    <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full border border-[#EFE6DC] shadow-2xl space-y-4">
+        <div class="flex items-center justify-between border-b pb-3">
+          <div class="flex items-center gap-2">
+            <lucide-icon name="chef-hat" class="w-6 h-6 text-[#6F4E37]"></lucide-icon>
+            <h3 class="font-black text-base text-[#2D2522]">PHIẾU IN ORDER BẾP NẤU</h3>
+          </div>
+          <button type="button" (click)="selectedTicket = null" class="p-1 hover:opacity-70 text-xs font-bold">
+            Đóng [X]
+          </button>
+        </div>
+
+        <div class="space-y-3 font-mono text-xs">
+          <div class="text-center pb-2 border-b border-dashed">
+            <h4 class="font-black text-sm">MILKYVERSE GALAXY STORE</h4>
+            <p class="text-[10px] text-gray-500">Mã đơn: #{{ selectedTicket.orderCode }}</p>
+            <p class="text-[10px] text-gray-500">{{ formatDateTime(selectedTicket.createdAt) }}</p>
+            <p class="font-bold text-xs mt-1">Khách: {{ selectedTicket.customerName }}</p>
+          </div>
+
+          <div class="space-y-2.5 py-2 border-b border-dashed">
+            @for (it of selectedTicket.items; track $index) {
+              <div class="space-y-0.5">
+                <div class="flex justify-between font-black text-sm">
+                  <span>{{ $index + 1 }}. {{ it.productName }}</span>
+                  <span>x{{ it.quantity }}</span>
+                </div>
+                @if (it.portionSize) {
+                  <p class="text-xs text-gray-600 pl-3">Khẩu phần: {{ it.portionSize }}</p>
+                }
+                @if (isSpicyNoodle(it) && it.spicyLevel) {
+                  <p class="text-xs text-red-600 font-bold pl-3">*** MỨC CAY: {{ it.spicyLevel }} ***</p>
+                }
+                @if (it.dippingSauce) {
+                  <p class="text-xs text-gray-700 pl-3">Nước chấm: {{ it.dippingSauce }}</p>
+                }
+                @if (it.size && it.itemType === 'DRINK') {
+                  <p class="text-xs text-gray-600 pl-3">
+                    Size {{ it.size }} | {{ it.sugarLevel || '50%' }} ĐƯỜNG | {{ it.iceLevel || '70%' }} ĐÁ
+                  </p>
+                }
+                @if (it.toppings && it.toppings.length > 0) {
+                  <p class="text-xs font-bold text-amber-900 pl-3">
+                    Topping: {{ formatToppings(it, false) }}
+                  </p>
+                }
+                @if (it.customNotes) {
+                  <p class="text-xs italic pl-3 text-gray-600">Lưu ý: {{ it.customNotes }}</p>
+                }
+              </div>
+            }
+          </div>
+
+          @if (selectedTicket.note) {
+            <div class="py-2 border-b border-dashed font-bold text-amber-900">
+              Ghi chú khách: {{ selectedTicket.note }}
+            </div>
+          }
+        </div>
+
+        <div class="pt-2">
+          <button
+            type="button"
+            (click)="printTicket()"
+            class="w-full py-3 rounded-2xl bg-[#6F4E37] text-white font-black text-xs hover:bg-[#4A3324] shadow-md flex items-center justify-center gap-2"
+          >
+            <lucide-icon name="printer" class="w-4 h-4"></lucide-icon>
+            <span>In Phiếu Order Bếp</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- 6. Modal Xem Công Thức & Danh Sách Nguyên Liệu Nấu -->
+  @if (activeRecipe) {
+    <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white rounded-3xl max-w-xl w-full border border-[#EFE6DC] shadow-2xl p-6 sm:p-8 space-y-6 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between pb-3 border-b">
+          <div class="flex items-center gap-2">
+            <lucide-icon name="book-open" class="w-5 h-5 text-[#6F4E37]"></lucide-icon>
+            <div>
+              <h3 class="font-black text-base text-[#2D2522]">{{ activeRecipe.title }}</h3>
+              <span class="text-[10px] font-bold text-[#6F4E37] bg-[#FAF7F2] px-2 py-0.5 rounded-full">
+                {{ activeRecipe.category }} • {{ activeRecipe.yieldInfo }}
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            (click)="activeRecipe = null"
+            class="text-gray-400 hover:text-gray-600 font-bold text-xs"
+          >
+            Đóng [X]
+          </button>
+        </div>
+
+        <!-- Nguyên liệu chuẩn bị -->
+        <div class="bg-[#FAF7F2] p-4 rounded-2xl border border-[#EFE6DC] space-y-2">
+          <h4 class="font-extrabold text-xs text-[#6F4E37] uppercase tracking-wider">
+            Nguyên Liệu Chuẩn Bị ({{ activeRecipe.yieldInfo }})
+          </h4>
+          <ul class="space-y-1 text-xs text-[#2D2522]">
+            @for (ing of activeRecipe.ingredients; track $index) {
+              <li class="flex items-start gap-2">
+                <span class="text-[#6F4E37] font-bold">•</span>
+                <span>{{ ing }}</span>
+              </li>
+            }
+          </ul>
+        </div>
+
+        <!-- Các bước thực hiện -->
+        <div class="space-y-4">
+          <h4 class="font-extrabold text-xs text-[#2D2522] uppercase tracking-wider">
+            Các Bước Thực Hiện Nấu Chuẩn Vị
+          </h4>
+          <div class="space-y-3">
+            @for (st of activeRecipe.steps; track st.stepNumber) {
+              <div class="p-4 rounded-2xl border border-[#EFE6DC] bg-white space-y-1.5">
+                <div class="flex items-center gap-2 font-black text-xs text-[#6F4E37]">
+                  <span class="w-5 h-5 rounded-full bg-[#6F4E37] text-white flex items-center justify-center text-[10px]">
+                    {{ st.stepNumber }}
+                  </span>
+                  <span>{{ st.title }}</span>
+                </div>
+                <p class="text-xs text-[#786C65] whitespace-pre-line leading-relaxed pl-7">
+                  {{ st.detail }}
+                </p>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</div>

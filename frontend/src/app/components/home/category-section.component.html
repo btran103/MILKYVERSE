@@ -1,0 +1,40 @@
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+  <div>
+    <h2 class="text-2xl sm:text-3xl font-extrabold text-[#2D2522]">
+      Danh Mục Trà Sữa Đa Dạng
+    </h2>
+    <p class="text-sm text-[#786C65] mt-1">
+      Mỗi bộ sưu tập mang một phong cách hương vị riêng biệt được ủ thủ công mỗi ngày.
+    </p>
+  </div>
+
+  @if (visibleCategories.length === 0) {
+    <div class="p-8 text-center text-[#786C65] bg-white rounded-3xl border border-[#EFE6DC]">
+      Đang tải danh mục thực đơn...
+    </div>
+  } @else {
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      @for (cat of visibleCategories; track getCatId(cat)) {
+        <a
+          routerLink="/menu"
+          [queryParams]="{ category: getCatId(cat) }"
+          class="group relative rounded-3xl overflow-hidden aspect-[4/3] border border-[#EFE6DC] shadow-sm hover:shadow-xl transition-all"
+        >
+          <img
+            [src]="getCatImage(cat)"
+            [alt]="getCatName(cat)"
+            class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          />
+          <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-5 text-white">
+            <h3 class="font-bold text-lg leading-tight group-hover:text-[#F7D6D0] transition-colors">
+              {{ getCatName(cat) }}
+            </h3>
+            <p class="text-xs text-white/80 line-clamp-1 mt-1">
+              {{ getCatDesc(cat) }}
+            </p>
+          </div>
+        </a>
+      }
+    </div>
+  }
+</section>

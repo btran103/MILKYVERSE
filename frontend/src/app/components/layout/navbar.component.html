@@ -1,0 +1,385 @@
+<header class="sticky top-0 z-50 bg-[#FAF7F2]/95 backdrop-blur-md border-b border-[#EFE6DC] transition-all">
+  <div class="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="flex items-center justify-between h-20 gap-2 sm:gap-4 lg:gap-6">
+      <!-- 1. Brand Logo -->
+      <div class="flex items-center justify-start shrink-0">
+        <a routerLink="/" class="flex items-center gap-2.5 sm:gap-3 group shrink-0">
+          <div class="relative w-10 h-10 lg:w-11 lg:h-11 rounded-full overflow-hidden bg-white border border-[#EFE6DC] shadow-md shadow-[#6F4E37]/15 group-hover:scale-105 transition-transform flex items-center justify-center p-0.5 shrink-0">
+            <img
+              src="/logo.png"
+              alt="MilkyVerse Logo"
+              width="44"
+              height="44"
+              class="w-full h-full object-cover rounded-full"
+            />
+          </div>
+          <div class="shrink-0 flex flex-col justify-center leading-tight">
+            <span class="font-extrabold text-xl lg:text-2xl tracking-wider bg-gradient-to-r from-[#4A3324] via-[#6F4E37] to-[#8B5A2B] bg-clip-text text-transparent whitespace-nowrap">
+              MILKYVERSE
+            </span>
+            <p class="text-[10.5px] text-[#786C65] tracking-wide font-medium whitespace-nowrap">
+              Trà Sữa Tươi &amp; Đồ Ăn Vặt Nóng Giòn
+            </p>
+          </div>
+        </a>
+      </div>
+
+      <!-- 2. Desktop Navigation -->
+      <nav class="hidden lg:flex items-center justify-center gap-1 xl:gap-2 shrink-0">
+        @for (item of navLinks; track item.href) {
+          <a
+            [routerLink]="item.href"
+            class="relative inline-flex items-center justify-center gap-1.5 h-10 px-2.5 xl:px-3 rounded-xl text-xs xl:text-sm font-semibold transition-all leading-none shrink-0 whitespace-nowrap"
+            [ngClass]="
+              isActiveLink(item.href)
+                ? 'text-[#6F4E37] bg-[#F7D6D0]/40 shadow-sm'
+                : 'text-[#2D2522] hover:text-[#6F4E37] hover:bg-[#FAF7F2]'
+            "
+          >
+            @if (item.iconName) {
+              <lucide-icon
+                [name]="item.iconName"
+                class="w-4 h-4 shrink-0"
+                [ngClass]="item.highlight ? 'text-[#6F4E37]' : ''"
+              ></lucide-icon>
+            }
+            <span class="leading-none whitespace-nowrap">{{ item.label }}</span>
+            @if (item.badge) {
+              <span
+                class="text-[9px] xl:text-[10px] font-bold px-1.5 xl:px-2 py-0.5 rounded-full leading-none flex items-center justify-center whitespace-nowrap shrink-0"
+                [ngClass]="
+                  item.highlight
+                    ? 'bg-[#6F4E37] text-white animate-subtle'
+                    : 'bg-[#F7D6D0] text-[#6F4E37]'
+                "
+              >
+                {{ item.badge }}
+              </span>
+            }
+          </a>
+        }
+      </nav>
+
+      <!-- 3. Actions: Cart & User & Quick Role Badges -->
+      <div class="flex items-center justify-end gap-2 sm:gap-3 shrink-0">
+        @if (auth.user(); as user) {
+          @if (user.role !== 'Customer') {
+            <div class="hidden lg:flex items-center gap-1 bg-[#FAF7F2] p-1 rounded-2xl border border-[#EFE6DC] h-10">
+              @if (user.role === 'Staff') {
+                <a
+                  routerLink="/counter"
+                  class="h-8 px-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors leading-none"
+                  [ngClass]="isActiveLink('/counter') ? 'bg-[#6F4E37] text-white' : 'text-amber-800 hover:bg-white'"
+                  title="Phục Vụ Quầy &amp; Thu Ngân POS"
+                >
+                  <span>Quầy POS</span>
+                </a>
+                <a
+                  routerLink="/staff"
+                  class="h-8 px-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors leading-none"
+                  [ngClass]="isActiveLink('/staff') ? 'bg-[#6F4E37] text-white' : 'text-[#6F4E37] hover:bg-white'"
+                  title="Bếp &amp; Barista Nấu Món"
+                >
+                  <lucide-icon name="chef-hat" class="w-3.5 h-3.5"></lucide-icon>
+                  <span>Bếp Nấu</span>
+                </a>
+              }
+              @if (user.role === 'WarehouseStaff') {
+                <a
+                  routerLink="/warehouse"
+                  class="h-8 px-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors leading-none"
+                  [ngClass]="isActiveLink('/warehouse') ? 'bg-[#6F4E37] text-white' : 'text-blue-700 hover:bg-white'"
+                  title="Kho Hàng FEFO"
+                >
+                  <lucide-icon name="boxes" class="w-3.5 h-3.5"></lucide-icon>
+                  <span>Kho FEFO</span>
+                </a>
+              }
+              @if (user.role === 'DeliveryStaff') {
+                <a
+                  routerLink="/delivery"
+                  class="h-8 px-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors leading-none"
+                  [ngClass]="isActiveLink('/delivery') ? 'bg-[#6F4E37] text-white' : 'text-emerald-700 hover:bg-white'"
+                  title="Đội Giao Hàng Shipper"
+                >
+                  <lucide-icon name="truck" class="w-3.5 h-3.5"></lucide-icon>
+                  <span>Giao Hàng</span>
+                </a>
+              }
+              @if (auth.isManager()) {
+                <a
+                  routerLink="/counter"
+                  class="h-8 px-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors leading-none"
+                  [ngClass]="isActiveLink('/counter') ? 'bg-[#6F4E37] text-white' : 'text-amber-800 hover:bg-white'"
+                  title="Phục Vụ Quầy &amp; Thu Ngân POS"
+                >
+                  <span>Quầy POS</span>
+                </a>
+                <a
+                  routerLink="/admin"
+                  class="h-8 px-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors leading-none"
+                  [ngClass]="startsWithPath('/admin') ? 'bg-[#6F4E37] text-white' : 'text-purple-700 hover:bg-white'"
+                  title="Manager / Admin Portal"
+                >
+                  <lucide-icon name="shield-alert" class="w-3.5 h-3.5"></lucide-icon>
+                  <span>Quản Lý</span>
+                </a>
+              }
+            </div>
+          }
+        }
+
+        <!-- Cart Button -->
+        @if (canOrder && !isOperationalPage) {
+          <a
+            routerLink="/cart"
+            class="relative h-10 w-10 rounded-xl bg-white border border-[#EFE6DC] text-[#4A3324] hover:bg-[#FAF7F2] transition-colors shadow-sm flex items-center justify-center shrink-0"
+            title="Xem giỏ hàng"
+          >
+            <lucide-icon name="shopping-bag" class="w-5 h-5 text-[#6F4E37]"></lucide-icon>
+            @if (cart.cartCount() > 0) {
+              <span class="absolute -top-1.5 -right-1.5 bg-[#6F4E37] text-white text-[11px] font-bold w-5 h-5 rounded-full flex items-center justify-center shadow-md animate-scale leading-none">
+                {{ cart.cartCount() }}
+              </span>
+            }
+          </a>
+        }
+
+        <!-- Auth section -->
+        @if (auth.user(); as user) {
+          <div class="relative">
+            <button
+              type="button"
+              (click)="toggleUserDropdown()"
+              class="h-10 flex items-center gap-2 px-3 rounded-xl bg-white border border-[#EFE6DC] text-sm font-medium text-[#2D2522] hover:bg-[#FAF7F2] transition-all shadow-sm shrink-0 leading-none cursor-pointer"
+            >
+              <div class="w-7 h-7 rounded-full overflow-hidden bg-[#6F4E37] text-white flex items-center justify-center font-bold text-xs shrink-0 border border-[#FAF7F2]">
+                @if (user.avatarUrl) {
+                  <img [src]="user.avatarUrl" [alt]="user.fullName" class="w-full h-full object-cover" />
+                } @else {
+                  {{ getUserInitial(user.fullName) }}
+                }
+              </div>
+              <span class="hidden sm:inline-block max-w-[100px] truncate text-xs font-bold leading-none">
+                {{ user.fullName }}
+              </span>
+            </button>
+
+            @if (userDropdownOpen) {
+              <div class="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-[#EFE6DC] py-2 z-50 text-sm">
+                <div class="px-4 py-2 border-b border-[#FAF7F2]">
+                  <p class="font-bold text-[#2D2522] truncate">{{ user.fullName }}</p>
+                  <p class="text-xs text-[#786C65] truncate">{{ user.email }}</p>
+                  <span class="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded bg-[#FAF7F2] text-[#6F4E37]">
+                    Vai trò: {{ user.role }}
+                  </span>
+                </div>
+
+                <a
+                  routerLink="/profile"
+                  (click)="closeUserDropdown()"
+                  class="flex items-center gap-2 px-4 py-2 text-[#2D2522] font-semibold hover:bg-[#FAF7F2]"
+                >
+                  <lucide-icon name="user" class="w-4 h-4 text-[#6F4E37]"></lucide-icon>
+                  <span>Sửa thông tin &amp; Avatar</span>
+                </a>
+
+                @if (auth.isManager()) {
+                  <a
+                    routerLink="/admin"
+                    (click)="closeUserDropdown()"
+                    class="flex items-center gap-2 px-4 py-2 text-[#6F4E37] font-bold hover:bg-[#FAF7F2]"
+                  >
+                    <lucide-icon name="shield-alert" class="w-4 h-4 text-[#C5A059]"></lucide-icon>
+                    <span>Trang Quản Lý (Manager)</span>
+                  </a>
+                }
+
+                @if (user.role === 'Staff' || auth.isManager()) {
+                  <a
+                    routerLink="/counter"
+                    (click)="closeUserDropdown()"
+                    class="flex items-center gap-2 px-4 py-2 text-[#2D2522] font-semibold hover:bg-[#FAF7F2]"
+                  >
+                    <lucide-icon name="shopping-bag" class="w-4 h-4 text-amber-700"></lucide-icon>
+                    <span>Phục Vụ Quầy POS</span>
+                  </a>
+                  <a
+                    routerLink="/staff"
+                    (click)="closeUserDropdown()"
+                    class="flex items-center gap-2 px-4 py-2 text-[#2D2522] font-semibold hover:bg-[#FAF7F2]"
+                  >
+                    <lucide-icon name="chef-hat" class="w-4 h-4 text-orange-600"></lucide-icon>
+                    <span>Bếp Nấu &amp; Pha Chế</span>
+                  </a>
+                }
+
+                @if (user.role === 'WarehouseStaff') {
+                  <a
+                    routerLink="/warehouse"
+                    (click)="closeUserDropdown()"
+                    class="flex items-center gap-2 px-4 py-2 text-[#2D2522] font-semibold hover:bg-[#FAF7F2]"
+                  >
+                    <lucide-icon name="boxes" class="w-4 h-4 text-blue-600"></lucide-icon>
+                    <span>Kho Hàng &amp; Lô FEFO</span>
+                  </a>
+                }
+
+                @if (user.role === 'DeliveryStaff') {
+                  <a
+                    routerLink="/delivery"
+                    (click)="closeUserDropdown()"
+                    class="flex items-center gap-2 px-4 py-2 text-[#2D2522] font-semibold hover:bg-[#FAF7F2]"
+                  >
+                    <lucide-icon name="truck" class="w-4 h-4 text-emerald-600"></lucide-icon>
+                    <span>Đội Giao Vận (Shipper)</span>
+                  </a>
+                }
+
+                <a
+                  routerLink="/orders"
+                  (click)="closeUserDropdown()"
+                  class="flex items-center gap-2 px-4 py-2 text-[#2D2522] hover:bg-[#FAF7F2]"
+                >
+                  <lucide-icon name="clock" class="w-4 h-4 text-[#786C65]"></lucide-icon>
+                  <span>Lịch sử đơn hàng</span>
+                </a>
+
+                <button
+                  type="button"
+                  (click)="handleLogout()"
+                  class="w-full text-left flex items-center gap-2 px-4 py-2 text-red-600 hover:bg-red-50 border-t border-[#FAF7F2] mt-1 font-semibold cursor-pointer"
+                >
+                  <lucide-icon name="log-out" class="w-4 h-4"></lucide-icon>
+                  <span>Đăng xuất</span>
+                </button>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="flex items-center gap-2">
+            <a
+              routerLink="/auth/register"
+              class="h-10 hidden sm:inline-flex items-center gap-1.5 px-3.5 rounded-xl border border-[#6F4E37]/30 text-[#6F4E37] font-semibold text-sm hover:bg-[#6F4E37]/10 transition-all leading-none shrink-0"
+            >
+              <lucide-icon name="user-plus" class="w-4 h-4 shrink-0"></lucide-icon>
+              <span>Đăng Ký</span>
+            </a>
+            <a
+              routerLink="/auth/login"
+              class="h-10 inline-flex items-center gap-1.5 px-4 rounded-xl bg-[#6F4E37] text-white font-semibold text-sm hover:bg-[#4A3324] transition-all shadow-md shadow-[#6F4E37]/20 leading-none shrink-0"
+            >
+              <lucide-icon name="user" class="w-4 h-4 shrink-0"></lucide-icon>
+              <span>Đăng Nhập</span>
+            </a>
+          </div>
+        }
+
+        <!-- Mobile menu trigger -->
+        <button
+          type="button"
+          (click)="toggleMobileMenu()"
+          class="lg:hidden p-2 text-[#2D2522] hover:text-[#6F4E37] cursor-pointer"
+          aria-label="Menu"
+        >
+          @if (mobileMenuOpen) {
+            <lucide-icon name="x" class="w-6 h-6"></lucide-icon>
+          } @else {
+            <lucide-icon name="menu" class="w-6 h-6"></lucide-icon>
+          }
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile menu -->
+    @if (mobileMenuOpen) {
+      <div class="lg:hidden py-4 border-t border-[#EFE6DC] space-y-2">
+        @for (item of navLinks; track item.href) {
+          <a
+            [routerLink]="item.href"
+            (click)="closeMobileMenu()"
+            class="flex items-center justify-between px-3 py-2.5 rounded-xl text-base font-semibold text-[#2D2522] hover:bg-[#F7D6D0]/30"
+          >
+            <span class="flex items-center gap-2">
+              @if (item.iconName) {
+                <lucide-icon [name]="item.iconName" class="w-5 h-5 text-[#6F4E37]"></lucide-icon>
+              }
+              {{ item.label }}
+            </span>
+            @if (item.badge) {
+              <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-[#6F4E37] text-white">
+                {{ item.badge }}
+              </span>
+            }
+          </a>
+        }
+
+        @if (!auth.user()) {
+          <div class="pt-3 border-t border-[#EFE6DC] flex flex-col gap-2">
+            <a
+              routerLink="/auth/login"
+              (click)="closeMobileMenu()"
+              class="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#6F4E37] text-white font-bold text-sm shadow-md shadow-[#6F4E37]/20"
+            >
+              <lucide-icon name="user" class="w-4 h-4"></lucide-icon>
+              <span>Đăng Nhập</span>
+            </a>
+            <a
+              routerLink="/auth/register"
+              (click)="closeMobileMenu()"
+              class="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-[#6F4E37]/40 text-[#6F4E37] font-bold text-sm hover:bg-[#6F4E37]/10"
+            >
+              <lucide-icon name="user-plus" class="w-4 h-4"></lucide-icon>
+              <span>Đăng Ký Tài Khoản</span>
+            </a>
+          </div>
+        }
+
+        @if (auth.user(); as user) {
+          <div class="pt-2 border-t border-[#EFE6DC] space-y-1">
+            @if (user.role === 'Staff') {
+              <a
+                routerLink="/staff"
+                (click)="closeMobileMenu()"
+                class="flex items-center gap-2 px-3 py-2 text-sm font-bold text-orange-800"
+              >
+                <lucide-icon name="chef-hat" class="w-4 h-4"></lucide-icon>
+                <span>Quầy &amp; Bếp Order POS</span>
+              </a>
+            }
+            @if (user.role === 'WarehouseStaff') {
+              <a
+                routerLink="/warehouse"
+                (click)="closeMobileMenu()"
+                class="flex items-center gap-2 px-3 py-2 text-sm font-bold text-blue-800"
+              >
+                <lucide-icon name="boxes" class="w-4 h-4"></lucide-icon>
+                <span>Kho Hàng &amp; Lô FEFO</span>
+              </a>
+            }
+            @if (user.role === 'DeliveryStaff') {
+              <a
+                routerLink="/delivery"
+                (click)="closeMobileMenu()"
+                class="flex items-center gap-2 px-3 py-2 text-sm font-bold text-emerald-800"
+              >
+                <lucide-icon name="truck" class="w-4 h-4"></lucide-icon>
+                <span>Đội Giao Hàng (Shipper)</span>
+              </a>
+            }
+            @if (auth.isManager()) {
+              <a
+                routerLink="/admin"
+                (click)="closeMobileMenu()"
+                class="flex items-center gap-2 px-3 py-2 text-sm font-bold text-purple-800"
+              >
+                <lucide-icon name="shield-alert" class="w-4 h-4"></lucide-icon>
+                <span>Trang Quản Lý (Manager)</span>
+              </a>
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+</header>

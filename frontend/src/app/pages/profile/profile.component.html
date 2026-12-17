@@ -1,0 +1,617 @@
+@if (auth.isLoading() || !auth.user()) {
+  <div class="max-w-3xl mx-auto px-4 py-20 text-center">
+    <div class="w-10 h-10 border-4 border-[#6F4E37] border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+    <p class="text-sm text-[#786C65]">Đang tải thông tin tài khoản...</p>
+  </div>
+} @else {
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
+    <!-- 1. Header Navigation -->
+    <div class="flex items-center justify-between pb-4 border-b border-[#EFE6DC]">
+      <div>
+        <div class="flex items-center gap-2 text-xs font-bold text-[#6F4E37] uppercase tracking-wider">
+          <lucide-icon name="sparkles" class="w-3.5 h-3.5"></lucide-icon>
+          <span>Trung Tâm Khách Hàng MilkyVerse</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-black text-[#2D2522] mt-1">
+          Hồ Sơ, Thẻ Hội Viên &amp; Sổ Địa Chỉ
+        </h1>
+      </div>
+      <a
+        routerLink="/"
+        class="px-4 py-2 rounded-xl bg-white border border-[#EFE6DC] text-xs font-bold text-[#2D2522] hover:bg-[#FAF7F2] transition-colors flex items-center gap-1.5"
+      >
+        <lucide-icon name="arrow-left" class="w-3.5 h-3.5"></lucide-icon>
+        <span>Về Trang Chủ</span>
+      </a>
+    </div>
+
+    @if (msg) {
+      <div
+        class="p-4 rounded-2xl text-xs flex items-center gap-2"
+        [ngClass]="
+          msg.error
+            ? 'bg-red-50 text-red-700 border border-red-200'
+            : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+        "
+      >
+        @if (msg.error) {
+          <lucide-icon name="alert-circle" class="w-4 h-4 shrink-0"></lucide-icon>
+        } @else {
+          <lucide-icon name="check-circle" class="w-4 h-4 shrink-0"></lucide-icon>
+        }
+        <span class="font-semibold">{{ msg.text }}</span>
+      </div>
+    }
+
+    <!-- 2. MILKYVERSE VIP MEMBERSHIP CARD -->
+    <div class="space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <lucide-icon name="crown" class="w-5 h-5 text-amber-500"></lucide-icon>
+          <h2 class="text-lg font-black text-[#2D2522]">Thẻ Hội Viên Milky Galaxy VIP</h2>
+        </div>
+        <span class="text-xs font-bold text-[#6F4E37] bg-amber-50 border border-amber-200 px-3 py-1 rounded-full">
+          10.000đ = 1 Điểm Thưởng
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Virtual VIP Card -->
+        <div class="lg:col-span-6 relative overflow-hidden rounded-3xl p-6 sm:p-8 bg-gradient-to-br from-[#2D2522] via-[#4A3324] to-[#6F4E37] text-white shadow-xl border border-amber-400/30 flex flex-col justify-between min-h-[220px]">
+          <div class="flex items-start justify-between">
+            <div>
+              <p class="text-[10px] uppercase font-bold tracking-widest text-amber-300/90">
+                MILKYVERSE LOYALTY CLUB
+              </p>
+              <h3 class="text-xl sm:text-2xl font-black mt-1 text-white">
+                {{ currentTier.name }}
+              </h3>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center text-amber-300">
+              <lucide-icon name="crown" class="w-6 h-6"></lucide-icon>
+            </div>
+          </div>
+
+          <div class="space-y-2 my-4">
+            <div class="flex items-baseline justify-between text-xs">
+              <span class="font-semibold text-white/80">Điểm tích lũy hiện có:</span>
+              <span class="text-2xl font-black text-amber-300">
+                {{ loyalty?.points || 0 }} <span class="text-xs text-white/90">điểm</span>
+              </span>
+            </div>
+            <div class="w-full bg-white/20 h-2 rounded-full overflow-hidden">
+              <div
+                class="bg-amber-400 h-full rounded-full transition-all duration-700"
+                [style.width.%]="loyalty?.progress || 0"
+              ></div>
+            </div>
+            <p class="text-[11px] text-white/70 text-right">
+              {{ nextTierMessage }}
+            </p>
+          </div>
+
+          <div class="flex items-center justify-between text-xs pt-2 border-t border-white/15">
+            <span class="font-mono tracking-wider text-white/80">
+              {{ vipCardNumber }}
+            </span>
+            <span class="font-bold text-white/90">{{ auth.user()?.fullName || 'Khách Hàng VIP' }}</span>
+          </div>
+        </div>
+
+        <!-- Tier Benefits -->
+        <div class="lg:col-span-6 bg-white p-6 rounded-3xl border border-[#EFE6DC] shadow-sm flex flex-col justify-between space-y-4">
+          <div>
+            <div class="flex items-center gap-2 pb-3 border-b border-[#FAF7F2]">
+              <lucide-icon name="award" class="w-4 h-4 text-[#6F4E37]"></lucide-icon>
+              <h3 class="text-sm font-black text-[#2D2522]">
+                Đặc Quyền Của Bạn ({{ currentTier.name }})
+              </h3>
+            </div>
+            <ul class="space-y-2.5 pt-3">
+              @for (b of currentTier.benefits; track $index) {
+                <li class="flex items-start gap-2 text-xs text-[#2D2522]">
+                  <span class="w-1.5 h-1.5 rounded-full bg-[#6F4E37] mt-1.5 shrink-0"></span>
+                  <span>{{ b }}</span>
+                </li>
+              }
+            </ul>
+          </div>
+
+          <div class="p-3 bg-amber-50 rounded-2xl border border-amber-200/80 text-[11px] text-amber-900 leading-relaxed">
+            💡 <strong>Mẹo dùng điểm:</strong> Bạn có thể dùng điểm tích lũy để trừ tiền trực tiếp tại bước <strong>Thanh Toán (Checkout)</strong>. Cứ 1 điểm = 1.000đ giảm giá!
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. SỔ ĐỊA CHỈ NHẬN HÀNG (MULTIPLE ADDRESSES) -->
+    <div class="bg-white p-6 sm:p-8 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#FAF7F2]">
+        <div>
+          <h2 class="text-base font-bold text-[#2D2522] flex items-center gap-2">
+            <lucide-icon name="map-pin" class="w-4 h-4 text-[#6F4E37]"></lucide-icon>
+            <span>Sổ Địa Chỉ Giao Hàng ({{ addresses.length }})</span>
+          </h2>
+          <p class="text-xs text-[#786C65] mt-0.5">
+            Lưu sẵn nhiều địa chỉ (Nhà riêng, Văn phòng, Trường học) để chọn nhanh khi đặt hàng
+          </p>
+        </div>
+        <button
+          type="button"
+          (click)="openAddAddressModal()"
+          class="px-4 py-2 rounded-xl bg-[#6F4E37] text-white text-xs font-bold hover:bg-[#4A3324] transition-colors flex items-center gap-1.5 shadow-sm"
+        >
+          <lucide-icon name="plus" class="w-3.5 h-3.5"></lucide-icon>
+          <span>Thêm Địa Chỉ Mới</span>
+        </button>
+      </div>
+
+      @if (addresses.length === 0) {
+        <div class="text-center py-6 text-xs text-[#786C65]">
+          Chưa có địa chỉ nào được lưu. Bấm &quot;Thêm Địa Chỉ Mới&quot; để tạo ngay.
+        </div>
+      } @else {
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          @for (a of addresses; track a.id) {
+            <div
+              class="p-4 rounded-2xl border transition-all space-y-3 flex flex-col justify-between"
+              [ngClass]="
+                a.isDefault
+                  ? 'border-[#6F4E37] bg-[#FAF7F2]/60 shadow-sm'
+                  : 'border-[#EFE6DC] hover:border-[#6F4E37]/40'
+              "
+            >
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white border border-[#EFE6DC] text-[11px] font-bold text-[#6F4E37]">
+                    @if (a.label === 'Nhà riêng') {
+                      <lucide-icon name="home" class="w-3 h-3"></lucide-icon>
+                    } @else if (a.label === 'Văn phòng') {
+                      <lucide-icon name="building-2" class="w-3 h-3"></lucide-icon>
+                    } @else if (a.label === 'Trường học') {
+                      <lucide-icon name="graduation-cap" class="w-3 h-3"></lucide-icon>
+                    } @else {
+                      <lucide-icon name="map-pin" class="w-3 h-3"></lucide-icon>
+                    }
+                    <span>{{ a.label }}</span>
+                  </span>
+
+                  @if (a.isDefault) {
+                    <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                      Mặc Định
+                    </span>
+                  }
+                </div>
+
+                <p class="text-xs font-bold text-[#2D2522]">
+                  {{ a.recipientName }} <span class="font-normal text-[#786C65]">({{ a.phoneNumber }})</span>
+                </p>
+                <p class="text-xs text-[#2D2522] leading-relaxed">{{ a.addressDetail }}</p>
+              </div>
+
+              <div class="flex items-center justify-between pt-2 border-t border-[#EFE6DC]/60 text-xs">
+                @if (!a.isDefault) {
+                  <button
+                    type="button"
+                    (click)="handleSetDefaultAddress(a.id)"
+                    class="text-[11px] font-bold text-[#6F4E37] hover:underline"
+                  >
+                    Đặt làm mặc định
+                  </button>
+                } @else {
+                  <span class="text-[11px] text-[#786C65]">Đang dùng khi checkout</span>
+                }
+
+                <button
+                  type="button"
+                  (click)="handleDeleteAddress(a.id)"
+                  class="text-red-500 hover:text-red-700 p-1"
+                  title="Xóa địa chỉ"
+                >
+                  <lucide-icon name="trash-2" class="w-3.5 h-3.5"></lucide-icon>
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- Modal Thêm Địa Chỉ Mới -->
+    @if (showAddAddressModal) {
+      <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl space-y-4 animate-scale">
+          <h3 class="text-lg font-black text-[#2D2522] flex items-center gap-2">
+            <lucide-icon name="map-pin" class="w-5 h-5 text-[#6F4E37]"></lucide-icon>
+            <span>Thêm Địa Chỉ Nhận Hàng</span>
+          </h3>
+
+          <form (ngSubmit)="handleAddNewAddress()" class="space-y-4">
+            <div>
+              <label class="text-xs font-bold text-[#2D2522] block mb-1">Loại địa chỉ</label>
+              <div class="grid grid-cols-4 gap-2">
+                @for (lbl of addressLabels; track lbl) {
+                  <button
+                    type="button"
+                    (click)="newLabel = lbl"
+                    class="py-2 rounded-xl text-xs font-bold border transition-all"
+                    [ngClass]="
+                      newLabel === lbl
+                        ? 'bg-[#6F4E37] text-white border-[#6F4E37]'
+                        : 'bg-[#FAF7F2] border-[#EFE6DC] text-[#2D2522] hover:bg-white'
+                    "
+                  >
+                    {{ lbl }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-[#2D2522] block mb-1">Tên người nhận</label>
+              <input
+                type="text"
+                name="newRecipientName"
+                required
+                [(ngModel)]="newRecipientName"
+                placeholder="Họ tên người nhận"
+                class="w-full px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+              />
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-[#2D2522] block mb-1">Số điện thoại</label>
+              <input
+                type="tel"
+                name="newRecipientPhone"
+                required
+                [(ngModel)]="newRecipientPhone"
+                placeholder="0901234567"
+                class="w-full px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+              />
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-[#2D2522] block mb-1">Địa chỉ chi tiết</label>
+              <textarea
+                rows="3"
+                name="newAddressDetail"
+                required
+                [(ngModel)]="newAddressDetail"
+                placeholder="Số nhà, tên tòa nhà, tên đường, phường, quận..."
+                class="w-full px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+              ></textarea>
+            </div>
+
+            <label class="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[#2D2522]">
+              <input
+                type="checkbox"
+                name="newIsDefault"
+                [(ngModel)]="newIsDefault"
+                class="w-4 h-4 rounded text-[#6F4E37] focus:ring-[#6F4E37]"
+              />
+              <span>Đặt làm địa chỉ nhận hàng mặc định</span>
+            </label>
+
+            <div class="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                (click)="showAddAddressModal = false"
+                class="px-4 py-2 rounded-xl border border-[#EFE6DC] text-xs font-bold text-[#786C65] hover:bg-[#FAF7F2]"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                class="px-5 py-2 rounded-xl bg-[#6F4E37] text-white text-xs font-bold hover:bg-[#4A3324] shadow-sm"
+              >
+                Lưu Địa Chỉ
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    }
+
+    <!-- 4. MÓN ĂN YÊU THÍCH (FAVORITES) -->
+    <div class="bg-white p-6 sm:p-8 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-6">
+      <div class="flex items-center justify-between pb-4 border-b border-[#FAF7F2]">
+        <div>
+          <h2 class="text-base font-bold text-[#2D2522] flex items-center gap-2">
+            <lucide-icon name="heart" class="w-4 h-4 text-rose-500 fill-current"></lucide-icon>
+            <span>Danh Sách Món Yêu Thích Của Tôi ({{ favProducts.length }})</span>
+          </h2>
+          <p class="text-xs text-[#786C65] mt-0.5">
+            Những thức uống &amp; món ăn vặt bạn đã thả tim để đặt lại nhanh chóng
+          </p>
+        </div>
+        <a
+          routerLink="/menu"
+          [queryParams]="{ type: 'FAVORITES' }"
+          class="text-xs font-bold text-[#6F4E37] hover:underline flex items-center gap-1"
+        >
+          <span>Xem trên thực đơn</span>
+          <lucide-icon name="chevron-right" class="w-3.5 h-3.5"></lucide-icon>
+        </a>
+      </div>
+
+      @if (loadingFavs) {
+        <div class="text-center py-6 text-xs text-[#786C65]">Đang tải món yêu thích...</div>
+      } @else if (favProducts.length === 0) {
+        <div class="text-center py-8 space-y-2">
+          <lucide-icon name="heart" class="w-8 h-8 text-[#EFE6DC] mx-auto"></lucide-icon>
+          <p class="text-xs text-[#786C65]">Bạn chưa thả tim món nào trong thực đơn.</p>
+          <a
+            routerLink="/menu"
+            class="inline-flex items-center gap-1.5 text-xs font-bold text-[#6F4E37] hover:underline pt-1"
+          >
+            <span>Khám phá menu ngay</span>
+            <lucide-icon name="arrow-left" class="w-3.5 h-3.5 rotate-180"></lucide-icon>
+          </a>
+        </div>
+      } @else {
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          @for (p of favProducts; track getProdId(p)) {
+            <div class="flex items-center justify-between p-3.5 rounded-2xl border border-[#EFE6DC] hover:border-[#6F4E37]/30 transition-all bg-[#FAF7F2]/40">
+              <div class="flex items-center gap-3 min-w-0 pr-2">
+                <img
+                  [src]="getProdImg(p)"
+                  [alt]="getProdName(p)"
+                  class="w-12 h-12 rounded-xl object-cover shrink-0 border border-[#EFE6DC]"
+                />
+                <div class="min-w-0">
+                  <a
+                    [routerLink]="['/menu', getProdSlug(p)]"
+                    class="text-xs font-bold text-[#2D2522] truncate block hover:text-[#6F4E37]"
+                    [title]="getProdName(p)"
+                  >
+                    {{ getProdName(p) }}
+                  </a>
+                  <span class="text-[11px] font-black text-[#6F4E37]">
+                    {{ formatPrice(getProdPrice(p)) }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  (click)="handleQuickAddFav(p)"
+                  class="p-2 rounded-xl bg-[#6F4E37] text-white hover:bg-[#4A3324] shadow-sm transition-colors"
+                  title="Thêm vào giỏ & Đặt ngay"
+                >
+                  <lucide-icon name="shopping-bag" class="w-3.5 h-3.5"></lucide-icon>
+                </button>
+                <button
+                  type="button"
+                  (click)="handleRemoveFav(getProdId(p))"
+                  class="p-2 rounded-xl bg-white border border-rose-200 text-rose-500 hover:bg-rose-50 transition-colors"
+                  title="Bỏ yêu thích"
+                >
+                  <lucide-icon name="trash-2" class="w-3.5 h-3.5"></lucide-icon>
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- 5. CẬP NHẬT HỒ SƠ & MẬT KHẨU -->
+    <form (ngSubmit)="handleSubmit()" class="grid grid-cols-1 md:grid-cols-12 gap-8">
+      <!-- Left Column: Avatar Selector -->
+      <div class="md:col-span-4 space-y-6">
+        <div class="bg-white p-6 rounded-3xl border border-[#EFE6DC] shadow-sm text-center space-y-4">
+          <div
+            (click)="triggerFileInput()"
+            title="Nhấn để chọn ảnh đại diện từ máy tính"
+            class="group relative w-28 h-28 mx-auto rounded-full overflow-hidden border-4 border-[#F7D6D0] shadow-md bg-[#FAF7F2] flex items-center justify-center cursor-pointer"
+          >
+            @if (avatarUrl) {
+              <img
+                [src]="avatarUrl"
+                [alt]="fullName"
+                class="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                (error)="avatarUrl = ''"
+              />
+            } @else {
+              <div class="w-full h-full flex items-center justify-center bg-[#6F4E37] text-white font-black text-3xl">
+                {{ avatarInitial }}
+              </div>
+            }
+            <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+              <lucide-icon name="camera" class="w-6 h-6"></lucide-icon>
+            </div>
+          </div>
+
+          <!-- Nút ngay dưới ảnh nhấn vô thay đổi ảnh từ máy tính lên -->
+          <div class="pt-1">
+            <input
+              #fileInput
+              type="file"
+              accept="image/*"
+              (change)="handleUploadFromComputer($event)"
+              class="hidden"
+            />
+            <button
+              type="button"
+              (click)="triggerFileInput()"
+              class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-[#6F4E37] text-white text-xs font-bold hover:bg-[#4A3324] shadow-sm transition-all active:scale-95"
+            >
+              <lucide-icon name="camera" class="w-4 h-4 text-[#F7D6D0]"></lucide-icon>
+              <span>Thay Đổi Ảnh Từ Máy Tính</span>
+            </button>
+            <p class="text-[10px] text-[#786C65] mt-1">
+              Hỗ trợ ảnh JPG, PNG, WEBP trực tiếp từ máy tính của bạn
+            </p>
+          </div>
+
+          <div>
+            <h2 class="font-extrabold text-[#2D2522] text-lg">{{ fullName || 'Người Dùng' }}</h2>
+            <p class="text-xs text-[#786C65]">{{ auth.user()?.email }}</p>
+            <div class="inline-block mt-2 px-3 py-1 rounded-full bg-[#FAF7F2] text-[#6F4E37] text-[11px] font-bold border border-[#EFE6DC]">
+              Vai trò: {{ auth.user()?.role }}
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-[#FAF7F2]">
+            <label class="text-xs font-bold text-[#2D2522] block mb-2 text-left">
+              Hoặc Chọn Avatar Mẫu Có Sẵn:
+            </label>
+            <div class="grid grid-cols-4 gap-2">
+              @for (url of presetAvatars; track url; let i = $index) {
+                <button
+                  type="button"
+                  (click)="avatarUrl = url"
+                  class="relative aspect-square rounded-xl overflow-hidden border-2 transition-all"
+                  [ngClass]="
+                    avatarUrl === url
+                      ? 'border-[#6F4E37] scale-105 shadow-md'
+                      : 'border-transparent opacity-75 hover:opacity-100'
+                  "
+                >
+                  <img [src]="url" [alt]="'Avatar ' + i" class="w-full h-full object-cover" />
+                </button>
+              }
+            </div>
+
+            <div class="mt-3 text-left">
+              <label class="text-[11px] text-[#786C65] font-semibold block mb-1">
+                Hoặc dán đường dẫn ảnh (URL):
+              </label>
+              <input
+                type="text"
+                name="avatarUrlInput"
+                placeholder="https://example.com/avatar.jpg"
+                [ngModel]="avatarUrlInputValue"
+                (ngModelChange)="onAvatarUrlInput($event)"
+                class="w-full px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Personal Information Form -->
+      <div class="md:col-span-8 bg-white p-6 sm:p-8 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-6">
+        <div class="border-b border-[#FAF7F2] pb-4">
+          <h2 class="text-base font-bold text-[#2D2522]">Thông Tin Cá Nhân &amp; Nhận Hàng</h2>
+          <p class="text-xs text-[#786C65] mt-0.5">
+            Địa chỉ và số điện thoại mặc định khi bạn đặt trà sữa &amp; đồ ăn vặt
+          </p>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <label class="text-xs font-bold text-[#2D2522] block mb-1">Họ và tên</label>
+            <div class="relative">
+              <input
+                type="text"
+                name="fullName"
+                required
+                placeholder="Nguyễn Văn A"
+                [(ngModel)]="fullName"
+                class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37] font-semibold"
+              />
+              <lucide-icon name="user" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3"></lucide-icon>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="text-xs font-bold text-[#2D2522] block mb-1">Email (Cố định)</label>
+              <div class="relative">
+                <input
+                  type="email"
+                  name="userEmail"
+                  disabled
+                  [value]="auth.user()?.email || ''"
+                  class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-gray-100 border border-[#EFE6DC] text-xs text-gray-500 cursor-not-allowed"
+                />
+                <lucide-icon name="mail" class="w-4 h-4 text-gray-400 absolute left-3.5 top-3"></lucide-icon>
+              </div>
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-[#2D2522] block mb-1">Số điện thoại</label>
+              <div class="relative">
+                <input
+                  type="tel"
+                  name="phoneNumber"
+                  placeholder="0901234567"
+                  [(ngModel)]="phoneNumber"
+                  class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37] font-semibold"
+                />
+                <lucide-icon name="phone" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3"></lucide-icon>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="text-xs font-bold text-[#2D2522] block mb-1">Địa chỉ giao hàng mặc định</label>
+            <div class="relative">
+              <input
+                type="text"
+                name="address"
+                placeholder="Số nhà, tên đường, phường, quận, TP.HCM"
+                [(ngModel)]="address"
+                class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+              />
+              <lucide-icon name="map-pin" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3"></lucide-icon>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-4 border-t border-[#FAF7F2] space-y-4">
+          <div>
+            <h3 class="text-xs font-bold text-[#2D2522] flex items-center gap-1.5">
+              <lucide-icon name="shield" class="w-3.5 h-3.5 text-[#6F4E37]"></lucide-icon>
+              <span>Đổi Mật Khẩu (Để trống nếu không muốn thay đổi)</span>
+            </h3>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="text-xs font-medium text-[#786C65] block mb-1">Mật khẩu mới</label>
+              <div class="relative">
+                <input
+                  type="password"
+                  name="password"
+                  placeholder="Tối thiểu 6 ký tự"
+                  [(ngModel)]="password"
+                  class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+                />
+                <lucide-icon name="lock" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3"></lucide-icon>
+              </div>
+            </div>
+
+            <div>
+              <label class="text-xs font-medium text-[#786C65] block mb-1">Xác nhận mật khẩu mới</label>
+              <div class="relative">
+                <input
+                  type="password"
+                  name="confirmPassword"
+                  placeholder="Nhập lại mật khẩu mới"
+                  [(ngModel)]="confirmPassword"
+                  class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+                />
+                <lucide-icon name="lock" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3"></lucide-icon>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-2">
+          <button
+            type="submit"
+            [disabled]="saving"
+            class="w-full sm:w-auto px-8 py-3 rounded-2xl bg-[#6F4E37] text-white font-bold text-xs hover:bg-[#4A3324] shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            <lucide-icon name="save" class="w-4 h-4"></lucide-icon>
+            <span>{{ saving ? 'Đang lưu...' : 'Lưu Thay Đổi Hồ Sơ' }}</span>
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+}

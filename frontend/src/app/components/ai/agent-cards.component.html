@@ -1,0 +1,686 @@
+@if (message) {
+  <div
+    class="flex gap-3"
+    [ngClass]="message.role === 'user' ? 'justify-end' : 'justify-start'"
+  >
+    @if (message.role === 'assistant') {
+      <div class="w-8 h-8 rounded-xl bg-[#9B6247] text-[#FFF9F3] flex items-center justify-center shrink-0 mt-1 shadow-sm">
+        <lucide-icon name="bot" class="w-4 h-4"></lucide-icon>
+      </div>
+    }
+
+    <div class="max-w-[90%] sm:max-w-[82%] space-y-3">
+      <!-- Text Bubble -->
+      <div
+        class="p-4 rounded-2xl"
+        [ngClass]="
+          message.role === 'user'
+            ? 'bg-[#30251F] text-[#FFF9F3] rounded-tr-none shadow-xs'
+            : 'bg-[#FFF9F3] text-[#30251F] border border-[#9B6247]/25 rounded-tl-none shadow-2xs'
+        "
+      >
+        @if (message.role === 'assistant') {
+          <div class="flex flex-wrap items-center gap-1.5 mb-2">
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#9B6247]/15 text-[#9B6247]">
+              ⚡ {{ message.modelName || 'MILKY AI BARISTA AGENT' }}
+            </span>
+            @if (message.executedTools && message.executedTools.length > 0) {
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 flex items-center gap-1">
+                <lucide-icon name="wrench" class="w-2.5 h-2.5"></lucide-icon>
+                <span>Tools: {{ getToolsText() }}</span>
+              </span>
+            }
+          </div>
+        }
+
+        <!-- Safe Markdown Renderer -->
+        <div class="space-y-1.5 text-xs sm:text-sm leading-relaxed">
+          @for (line of parseMarkdownLines(message.content); track $index) {
+            @if (line.empty) {
+              <div class="h-1"></div>
+            } @else {
+              <div>
+                @for (token of line.tokens; track $index) {
+                  @switch (token.type) {
+                    @case ('link') {
+                      <a
+                        [routerLink]="token.href"
+                        (click)="onLinkClick()"
+                        class="text-[#9B6247] underline font-bold hover:text-[#30251F] inline-flex items-center gap-0.5 mx-0.5"
+                      >
+                        <span>{{ token.text }}</span>
+                        <lucide-icon name="external-link" class="w-3 h-3 inline"></lucide-icon>
+                      </a>
+                    }
+                    @case ('ext-link') {
+                      <a
+                        [href]="token.href"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        (click)="onLinkClick()"
+                        class="text-[#9B6247] underline font-bold hover:text-[#30251F] inline-flex items-center gap-0.5 mx-0.5"
+                      >
+                        <span>{{ token.text }}</span>
+                        <lucide-icon name="external-link" class="w-3 h-3 inline"></lucide-icon>
+                      </a>
+                    }
+                    @case ('bold') {
+                      <strong class="font-extrabold text-[#30251F]">{{ token.text }}</strong>
+                    }
+                    @case ('code') {
+                      <code class="px-1.5 py-0.5 rounded-md bg-[#FFF9F3] border border-[#9B6247]/25 text-[#9B6247] font-mono text-[11px] font-bold">
+                        {{ token.text }}
+                      </code>
+                    }
+                    @default {
+                      <span>{{ token.text }}</span>
+                    }
+                  }
+                }
+              </div>
+            }
+          }
+        </div>
+      </div>
+
+      <!-- Client Actions Confirmation Cards -->
+      @if (message.actions && message.actions.length > 0) {
+        <div class="space-y-2">
+          @for (act of message.actions; track $index) {
+            @if (act.type === 'ADD_TO_CART' && act.payload) {
+              <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-300 flex flex-wrap items-center justify-between gap-2 text-xs shadow-2xs">
+                <div class="flex items-center gap-2">
+                  <div class="w-7 h-7 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                    <lucide-icon name="check" class="w-4 h-4"></lucide-icon>
+                  </div>
+                  <div>
+                    <span class="font-extrabold text-emerald-950 block">
+                      Đã thêm {{ act.payload['quantity'] || 1 }}x {{ act.payload['name'] }} vào giỏ
+                    </span>
+                    <span class="text-[11px] text-emerald-800">
+                      Size {{ act.payload['size'] || 'M' }}
+                      @if (act.payload['sugarLevel']) {
+                        <span> • {{ act.payload['sugarLevel'] }} đường</span>
+                      }
+                      @if (act.payload['iceLevel']) {
+                        <span> • {{ act.payload['iceLevel'] }} đá</span>
+                      }
+                      — <strong>{{ getActionPrice(act) }}</strong>
+                    </span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <a
+                    routerLink="/cart"
+                    (click)="onLinkClick()"
+                    class="px-2.5 py-1.5 rounded-xl bg-white border border-emerald-300 text-emerald-800 font-bold text-[11px] hover:bg-emerald-100"
+                  >
+                    Giỏ hàng
+                  </a>
+                  <a
+                    routerLink="/checkout"
+                    (click)="onLinkClick()"
+                    class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold text-[11px] hover:bg-emerald-700 flex items-center gap-1"
+                  >
+                    <span>Thanh toán</span>
+                    <lucide-icon name="arrow-right" class="w-3 h-3"></lucide-icon>
+                  </a>
+                </div>
+              </div>
+            }
+
+            @if (act.type === 'OPEN_DIY' && act.payload) {
+              <div class="p-3.5 rounded-2xl bg-[#FFF9F3] border border-[#9B6247]/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-2">
+                  <lucide-icon name="cup-soda" class="w-5 h-5 text-[#9B6247] shrink-0"></lucide-icon>
+                  <div>
+                    <span class="font-extrabold text-[#30251F] block">
+                      Cấu hình DIY: {{ act.payload['recipeName'] || 'Trà Sữa Tự Phối' }}
+                    </span>
+                    <span class="text-[11px] text-[#30251F]/75">
+                      Size {{ act.payload['size'] || 'M' }} • {{ act.payload['sugarLevel'] || '50%' }} đường •
+                      <strong class="text-[#9B6247]">{{ getActionUnitPrice(act) }}</strong>
+                    </span>
+                  </div>
+                </div>
+                <a
+                  [routerLink]="act.payload['diyUrl'] || '/diy'"
+                  (click)="onLinkClick()"
+                  class="px-3 py-1.5 rounded-xl bg-[#9B6247] text-[#FFF9F3] font-bold text-[11px] hover:bg-[#30251F] flex items-center gap-1"
+                >
+                  <span>Mở DIY Studio</span>
+                  <lucide-icon name="external-link" class="w-3 h-3"></lucide-icon>
+                </a>
+              </div>
+            }
+
+            @if (act.type === 'APPLY_COUPON' && act.payload) {
+              <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div>
+                  <span class="font-extrabold text-amber-950 block">
+                    🎟️ Mã giảm giá hợp lệ: {{ act.payload['code'] }} (Giảm {{ getActionDiscount(act) }})
+                  </span>
+                  <span class="text-[11px] text-amber-800">{{ act.payload['message'] }}</span>
+                </div>
+                <a
+                  routerLink="/checkout"
+                  (click)="onLinkClick()"
+                  class="px-3 py-1.5 rounded-xl bg-[#30251F] text-[#FFF9F3] font-bold text-[11px] hover:bg-[#9B6247] flex items-center gap-1"
+                >
+                  <span>Dùng tại Checkout</span>
+                  <lucide-icon name="arrow-right" class="w-3 h-3"></lucide-icon>
+                </a>
+              </div>
+            }
+          }
+        </div>
+      }
+
+      <!-- Cart Action Card -->
+      @if (message.cartAction; as cartAction) {
+        <div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-300 shadow-xs space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center">
+                <lucide-icon name="shopping-bag" class="w-4 h-4"></lucide-icon>
+              </div>
+              <div>
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">
+                  Shopping Agent • Giỏ Hàng Đã Đồng Bộ
+                </span>
+                <h4 class="font-extrabold text-xs sm:text-sm text-[#30251F]">{{ cartAction.summary }}</h4>
+              </div>
+            </div>
+
+            <div class="text-right shrink-0">
+              <span class="text-[10px] text-[#30251F]/60 block">
+                Tổng ({{ cartAction.totalItemsCount }} món)
+              </span>
+              <span class="text-sm font-black text-emerald-700">
+                {{ formatVnd(cartAction.cartSubtotal) }}
+              </span>
+            </div>
+          </div>
+
+          @if (cartAction.currentCart && cartAction.currentCart.length > 0) {
+            <div class="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+              @for (item of cartAction.currentCart; track item.id || $index) {
+                <div class="p-2 rounded-xl bg-white border border-emerald-200/80 flex items-center justify-between gap-2 text-xs">
+                  <div class="min-w-0">
+                    <span class="font-bold text-[#30251F]">
+                      {{ item.quantity }}x {{ item.name }}
+                    </span>
+                    <span class="text-[11px] text-[#30251F]/65 block">
+                      Size {{ item.size }}
+                      @if (item.sugarLevel) {
+                        <span> • {{ item.sugarLevel }} đường</span>
+                      }
+                      @if (item.iceLevel) {
+                        <span> • {{ item.iceLevel }} đá</span>
+                      }
+                      @if (item.toppings && item.toppings.length > 0) {
+                        <span> • +{{ getCartToppingsText(item) }}</span>
+                      }
+                    </span>
+                  </div>
+                  <span class="font-extrabold text-[#9B6247] shrink-0">
+                    {{ formatVnd(item.totalPrice) }}
+                  </span>
+                </div>
+              }
+            </div>
+          }
+
+          <div class="flex items-center justify-end gap-2 pt-1">
+            <a
+              routerLink="/cart"
+              (click)="onLinkClick()"
+              class="px-3 py-1.5 rounded-xl bg-white border border-emerald-300 text-xs font-bold text-emerald-800 hover:bg-emerald-100 transition-colors"
+            >
+              Xem giỏ hàng
+            </a>
+            @if (cartAction.totalItemsCount > 0) {
+              <a
+                routerLink="/checkout"
+                (click)="onLinkClick()"
+                class="px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition-colors flex items-center gap-1"
+              >
+                <span>Thanh toán ngay</span>
+                <lucide-icon name="arrow-right" class="w-3.5 h-3.5"></lucide-icon>
+              </a>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- DIY Recipe Recommendation Cards -->
+      @if (message.recipes && message.recipes.length > 0) {
+        <div class="space-y-2.5">
+          @for (recipe of message.recipes; track $index) {
+            <div class="p-4 rounded-2xl bg-[#FFF9F3] border-2 border-[#9B6247]/30 shadow-xs space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <div class="w-8 h-8 rounded-xl bg-[#9B6247] text-[#FFF9F3] flex items-center justify-center">
+                    <lucide-icon name="cup-soda" class="w-4 h-4"></lucide-icon>
+                  </div>
+                  <div>
+                    <span
+                      class="text-[10px] font-extrabold px-2 py-0.5 rounded-full"
+                      [ngClass]="
+                        recipe.isReferenceFormula
+                          ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                          : 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                      "
+                    >
+                      {{
+                        recipe.isReferenceFormula
+                          ? '📖 Công Thức AI Sáng Tạo Tham Khảo'
+                          : '🛍️ Cấu Hình DIY Thực Tế Có Thể Đặt Mua'
+                      }}
+                    </span>
+                    <h4 class="font-black text-sm text-[#30251F] mt-0.5">{{ recipe.recipeName }}</h4>
+                  </div>
+                </div>
+
+                <div class="text-right">
+                  <span class="text-[10px] text-[#30251F]/60 block">Giá chuẩn hệ thống</span>
+                  <span class="text-base font-black text-[#9B6247]">
+                    {{ formatVnd(recipe.unitPrice) }}
+                  </span>
+                </div>
+              </div>
+
+              <p class="text-xs text-[#30251F]/80">{{ recipe.description }}</p>
+
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                <div class="p-2 rounded-xl bg-white border border-[#9B6247]/15">
+                  <span class="text-[#30251F]/60 block">Cốt trà</span>
+                  <span class="font-bold text-[#30251F]">{{ recipe.teaBaseName }}</span>
+                </div>
+                <div class="p-2 rounded-xl bg-white border border-[#9B6247]/15">
+                  <span class="text-[#30251F]/60 block">Nền sữa</span>
+                  <span class="font-bold text-[#30251F]">{{ recipe.milkName }}</span>
+                </div>
+                <div class="p-2 rounded-xl bg-white border border-[#9B6247]/15">
+                  <span class="text-[#30251F]/60 block">Size &amp; Đá</span>
+                  <span class="font-bold text-[#30251F]">
+                    Size {{ recipe.size }} • {{ recipe.iceLevel }} đá
+                  </span>
+                </div>
+                <div class="p-2 rounded-xl bg-white border border-[#9B6247]/15">
+                  <span class="text-[#30251F]/60 block">Độ ngọt</span>
+                  <span class="font-bold text-[#9B6247]">{{ recipe.sugarLevel }} đường</span>
+                </div>
+              </div>
+
+              @if (recipe.toppings && recipe.toppings.length > 0) {
+                <div class="flex flex-wrap gap-1.5 items-center text-[11px]">
+                  <span class="font-bold text-[#30251F]">Topping phối kèm:</span>
+                  @for (t of recipe.toppings; track $index) {
+                    <span class="px-2 py-0.5 rounded-lg bg-white border border-[#9B6247]/25 text-[#9B6247] font-semibold">
+                      {{ t.name }} (+{{ formatVnd(t.price) }})
+                    </span>
+                  }
+                </div>
+              }
+
+              @if (recipe.brewingSteps && recipe.brewingSteps.length > 0) {
+                <div class="p-3 rounded-xl bg-white border border-[#9B6247]/15 space-y-1 text-[11px] text-[#30251F]/80">
+                  <div class="font-extrabold text-[#30251F] text-xs mb-1">Quy trình pha chế chuẩn:</div>
+                  @for (step of recipe.brewingSteps; track $index) {
+                    <div>• {{ step }}</div>
+                  }
+                </div>
+              }
+
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div class="flex items-center gap-2">
+                  <a
+                    [routerLink]="recipe.diyLink || '/diy'"
+                    (click)="onLinkClick()"
+                    class="px-3 py-1.5 rounded-xl bg-white border border-[#9B6247]/30 text-xs font-bold text-[#30251F] hover:bg-[#9B6247]/10 transition-colors flex items-center gap-1"
+                  >
+                    <lucide-icon name="cup-soda" class="w-3.5 h-3.5 text-[#9B6247]"></lucide-icon>
+                    <span>Mở trong DIY Studio</span>
+                  </a>
+
+                  @if (hasSaveFavoriteHandler) {
+                    <button
+                      type="button"
+                      (click)="handleSaveFavorite(recipe)"
+                      class="px-3 py-1.5 rounded-xl bg-white border border-[#9B6247]/30 text-xs font-bold text-[#9B6247] hover:bg-[#9B6247]/10 transition-colors flex items-center gap-1 cursor-pointer"
+                    >
+                      <lucide-icon name="bookmark" class="w-3.5 h-3.5"></lucide-icon>
+                      <span>Lưu công thức</span>
+                    </button>
+                  }
+                </div>
+
+                @if (recipe.isPurchasable) {
+                  <button
+                    type="button"
+                    (click)="handleAddRecipe(recipe)"
+                    class="px-4 py-1.5 rounded-xl bg-[#9B6247] text-[#FFF9F3] text-xs font-bold hover:bg-[#30251F] transition-colors flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <lucide-icon name="shopping-bag" class="w-3.5 h-3.5"></lucide-icon>
+                    <span>Đưa cấu hình vào giỏ ({{ formatVnd(recipe.unitPrice) }})</span>
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Drink Customization Cards -->
+      @if (message.customizations && message.customizations.length > 0) {
+        <div class="space-y-2">
+          @for (custom of message.customizations; track $index) {
+            <div class="p-3.5 rounded-2xl bg-white border border-[#9B6247]/30 shadow-xs space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-md bg-[#FFF9F3] border border-[#9B6247]/25 text-[#9B6247] text-[10px] font-extrabold">
+                    {{ custom.isCustomDIY ? 'Cấu Hình DIY' : 'Tùy Chỉnh Món' }}
+                  </span>
+                  <h4 class="font-extrabold text-xs sm:text-sm text-[#30251F]">
+                    {{ custom.quantity }}x {{ custom.productName }}
+                  </h4>
+                </div>
+                <span class="font-black text-sm text-[#9B6247]">
+                  {{ formatVnd(custom.totalPrice) }}
+                </span>
+              </div>
+
+              <div class="flex flex-wrap gap-1.5 text-[11px]">
+                <span class="px-2 py-0.5 rounded-lg bg-[#FFF9F3] text-[#30251F] font-semibold">
+                  Size {{ custom.size }}
+                </span>
+                <span class="px-2 py-0.5 rounded-lg bg-[#FFF9F3] text-[#30251F] font-semibold">
+                  {{ custom.sugarLevel }} đường
+                </span>
+                <span class="px-2 py-0.5 rounded-lg bg-[#FFF9F3] text-[#30251F] font-semibold">
+                  {{ custom.iceLevel }} đá
+                </span>
+                @for (t of custom.selectedToppings || []; track $index) {
+                  <span class="px-2 py-0.5 rounded-lg bg-[#9B6247]/10 text-[#9B6247] font-bold">
+                    + {{ t.name }}
+                  </span>
+                }
+              </div>
+
+              @if (custom.breakdown && custom.breakdown.length > 0) {
+                <div class="text-[11px] text-[#30251F]/70 bg-[#FFF9F3] p-2 rounded-xl">
+                  Chi tiết giá: {{ custom.breakdown.join(' • ') }}
+                </div>
+              }
+
+              <div class="flex justify-end">
+                <button
+                  type="button"
+                  (click)="handleAddCustom(custom)"
+                  class="px-3.5 py-1.5 rounded-xl bg-[#9B6247] text-[#FFF9F3] text-xs font-bold hover:bg-[#30251F] transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <lucide-icon name="shopping-bag" class="w-3.5 h-3.5"></lucide-icon>
+                  <span>Thêm cấu hình này vào giỏ</span>
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Order Status & Payment Cards -->
+      @if (message.orders && message.orders.length > 0) {
+        <div class="space-y-2">
+          @for (order of message.orders; track order.orderId || $index) {
+            <div class="p-4 rounded-2xl bg-white border border-[#9B6247]/30 shadow-xs space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <div class="w-8 h-8 rounded-xl bg-[#30251F] text-[#FFF9F3] flex items-center justify-center">
+                    <lucide-icon name="package" class="w-4 h-4"></lucide-icon>
+                  </div>
+                  <div>
+                    <div class="flex items-center gap-1.5">
+                      <span class="font-black text-xs sm:text-sm text-[#30251F]">
+                        Đơn #{{ order.orderCode }}
+                      </span>
+                      <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FFF9F3] border border-[#9B6247]/30 text-[#9B6247]">
+                        {{ order.status }}
+                      </span>
+                    </div>
+                    <span class="text-[11px] text-[#30251F]/65">
+                      Thanh toán: <strong>{{ order.paymentMethod }}</strong> ({{ order.paymentStatus }})
+                    </span>
+                  </div>
+                </div>
+
+                <span class="text-sm font-black text-[#9B6247]">
+                  {{ formatVnd(order.totalAmount) }}
+                </span>
+              </div>
+
+              @if (order.itemSummaries && order.itemSummaries.length > 0) {
+                <div class="p-2.5 rounded-xl bg-[#FFF9F3] border border-[#9B6247]/15 text-[11px] space-y-0.5 text-[#30251F]/80">
+                  @for (s of order.itemSummaries; track $index) {
+                    <div>• {{ s }}</div>
+                  }
+                </div>
+              }
+
+              @if ($index === 0 && message.payment && message.payment.qrCodeUrl) {
+                <div class="p-3 rounded-xl bg-blue-50/60 border border-blue-200 flex flex-col sm:flex-row items-center gap-3">
+                  <img
+                    [src]="message.payment.qrCodeUrl"
+                    alt="VietQR SePay"
+                    class="w-28 h-28 rounded-xl bg-white p-1.5 border border-blue-200 shrink-0 object-contain"
+                  />
+                  <div class="space-y-1 text-xs text-[#30251F]">
+                    <div class="font-extrabold text-blue-900 flex items-center gap-1">
+                      <lucide-icon name="qr-code" class="w-3.5 h-3.5"></lucide-icon>
+                      <span>Mã VietQR SePay ({{ message.payment.bankName }})</span>
+                    </div>
+                    <p class="text-[11px] text-[#30251F]/80">{{ message.payment.instructions }}</p>
+                    @if (message.payment.transferContent) {
+                      <p class="text-[11px]">
+                        Nội dung CK:
+                        <code class="px-1.5 py-0.5 rounded bg-white border border-blue-200 font-bold text-blue-900">
+                          {{ message.payment.transferContent }}
+                        </code>
+                      </p>
+                    }
+                  </div>
+                </div>
+              }
+
+              <div class="flex justify-end">
+                <a
+                  [routerLink]="order.orderUrl || '/orders/' + order.orderId"
+                  (click)="onLinkClick()"
+                  class="px-3.5 py-1.5 rounded-xl bg-[#30251F] text-[#FFF9F3] text-xs font-bold hover:bg-[#9B6247] transition-colors flex items-center gap-1.5"
+                >
+                  <span>Theo dõi &amp; Thanh toán đơn hàng</span>
+                  <lucide-icon name="external-link" class="w-3.5 h-3.5"></lucide-icon>
+                </a>
+              </div>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Inventory Report Card -->
+      @if (message.inventoryReport; as report) {
+        <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-300 space-y-2.5 text-xs">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2 font-extrabold text-amber-950">
+              <lucide-icon name="alert-triangle" class="w-4 h-4 text-amber-600"></lucide-icon>
+              <span>Inventory Agent • Báo Cáo Tồn Kho Nguyên Liệu</span>
+            </div>
+            <span class="px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-900 font-bold text-[10px]">
+              {{ report.lowStockCount }} sắp hết / {{ report.totalIngredients }} nguyên liệu
+            </span>
+          </div>
+          <p class="text-[11px] text-amber-900">{{ report.summaryNote }}</p>
+          @if (report.highlightedIngredients && report.highlightedIngredients.length > 0) {
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              @for (ing of getHighlightedIngredients(report.highlightedIngredients); track ing.id) {
+                <div class="p-2 rounded-xl bg-white border border-amber-200 flex justify-between items-center text-[11px]">
+                  <span class="font-bold text-[#30251F] truncate">{{ ing.name }}</span>
+                  <span class="font-extrabold text-amber-800 shrink-0">
+                    {{ formatNum(ing.currentStock) }} {{ ing.unit }}
+                  </span>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Admin Analytics Card -->
+      @if (message.adminAnalytics; as analytics) {
+        <div class="p-4 rounded-2xl bg-[#FFF9F3] border-2 border-[#9B6247]/40 space-y-3 text-xs">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2 font-extrabold text-[#30251F]">
+              <lucide-icon name="trending-up" class="w-4 h-4 text-[#9B6247]"></lucide-icon>
+              <span>Admin AI Agent • Phân Tích Kinh Doanh ({{ analytics.periodLabel }})</span>
+            </div>
+            <a
+              routerLink="/admin"
+              (click)="onLinkClick()"
+              class="text-[11px] font-bold text-[#9B6247] underline hover:text-[#30251F]"
+            >
+              Mở Dashboard
+            </a>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div class="p-2.5 rounded-xl bg-white border border-[#9B6247]/20">
+              <span class="text-[10px] text-[#30251F]/60 block">Tổng doanh thu</span>
+              <span class="font-black text-sm text-emerald-700">
+                {{ formatVnd(analytics.totalRevenue) }}
+              </span>
+            </div>
+            <div class="p-2.5 rounded-xl bg-white border border-[#9B6247]/20">
+              <span class="text-[10px] text-[#30251F]/60 block">Tổng đơn hàng</span>
+              <span class="font-black text-sm text-[#30251F]">{{ analytics.totalOrders }} đơn</span>
+            </div>
+            <div class="p-2.5 rounded-xl bg-white border border-[#9B6247]/20">
+              <span class="text-[10px] text-[#30251F]/60 block">Khách hàng</span>
+              <span class="font-black text-sm text-[#9B6247]">{{ analytics.totalCustomers }}</span>
+            </div>
+            <div class="p-2.5 rounded-xl bg-white border border-[#9B6247]/20">
+              <span class="text-[10px] text-[#30251F]/60 block">Kho sắp hết</span>
+              <span class="font-black text-sm text-amber-700">{{ analytics.lowStockCount }} món</span>
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- Product Recommendations Grid -->
+      @if (message.suggestedDrinks && message.suggestedDrinks.length > 0) {
+        <div
+          class="grid grid-cols-1 gap-2.5"
+          [ngClass]="compact ? '' : 'sm:grid-cols-2'"
+        >
+          @for (drink of message.suggestedDrinks; track $index) {
+            <div class="p-3.5 rounded-2xl bg-white border border-[#9B6247]/20 shadow-xs hover:shadow-md hover:border-[#9B6247]/50 transition-all flex flex-col justify-between gap-3">
+              <div class="flex gap-3">
+                <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden bg-[#FFF9F3] border border-[#9B6247]/15 shrink-0 relative">
+                  <img
+                    [src]="getDrinkImage(drink, $index)"
+                    [alt]="drink.name"
+                    class="w-full h-full object-cover"
+                    (error)="onDrinkImgError($event)"
+                  />
+                  @if (drink.isInStock === false) {
+                    <span class="absolute inset-0 bg-black/60 text-white text-[10px] font-bold flex items-center justify-center">
+                      Tạm hết
+                    </span>
+                  }
+                </div>
+
+                <div class="flex-1 min-w-0 space-y-1">
+                  <div class="flex justify-between items-start gap-1.5">
+                    <h4 class="font-extrabold text-[#30251F] text-xs sm:text-sm line-clamp-1">
+                      {{ drink.name }}
+                    </h4>
+                    <span class="text-xs sm:text-sm font-black text-[#9B6247] shrink-0">
+                      {{ formatVnd(drink.estimatedPrice) }}
+                    </span>
+                  </div>
+
+                  <p class="text-[11px] text-[#30251F]/70 line-clamp-2">{{ drink.description }}</p>
+
+                  <div class="flex flex-wrap gap-1 pt-0.5">
+                    <span class="text-[10px] bg-[#FFF9F3] text-[#9B6247] border border-[#9B6247]/20 px-2 py-0.5 rounded-md font-bold">
+                      Đường: {{ drink.sugarRecommend }}
+                    </span>
+                    <span class="text-[10px] bg-[#FFF9F3] text-[#9B6247] border border-[#9B6247]/20 px-2 py-0.5 rounded-md font-bold">
+                      Đá: {{ drink.iceRecommend }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              @if (!compact && drink.reason) {
+                <p class="text-[11px] italic text-[#30251F]/75 bg-[#FFF9F3] px-2.5 py-1.5 rounded-xl border border-[#9B6247]/15">
+                  💡 {{ drink.reason }}
+                </p>
+              }
+
+              <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#FFF9F3]">
+                <a
+                  [routerLink]="getDrinkLink(drink)"
+                  (click)="onLinkClick()"
+                  class="text-[11px] font-bold text-[#30251F] hover:text-[#9B6247] px-2.5 py-1.5 rounded-xl border border-[#9B6247]/25 bg-[#FFF9F3] transition-colors flex items-center gap-1"
+                >
+                  <span>Xem chi tiết</span>
+                  <lucide-icon name="external-link" class="w-3 h-3"></lucide-icon>
+                </a>
+
+                <button
+                  type="button"
+                  (click)="handleAddDrink(drink)"
+                  class="flex-1 py-1.5 px-3 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                  [ngClass]="
+                    isDrinkAdded(drink)
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-[#9B6247] text-[#FFF9F3] hover:bg-[#30251F]'
+                  "
+                >
+                  @if (isDrinkAdded(drink)) {
+                    <lucide-icon name="check" class="w-3.5 h-3.5"></lucide-icon>
+                    <span>Đã thêm vào giỏ</span>
+                  } @else {
+                    <lucide-icon name="shopping-bag" class="w-3.5 h-3.5"></lucide-icon>
+                    <span>Thêm vào giỏ</span>
+                  }
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Suggested Prompts on message (optional) -->
+      @if (message.suggestedPrompts && message.suggestedPrompts.length > 0 && promptClick.observed) {
+        <div class="flex flex-wrap gap-1.5 pt-1">
+          @for (p of message.suggestedPrompts; track $index) {
+            <button
+              type="button"
+              (click)="onPromptClick(p)"
+              class="text-[11px] font-semibold bg-white border border-[#9B6247]/25 text-[#30251F] px-2.5 py-1 rounded-full hover:border-[#9B6247] hover:bg-[#9B6247] hover:text-[#FFF9F3] transition-all cursor-pointer"
+            >
+              {{ p }}
+            </button>
+          }
+        </div>
+      }
+    </div>
+
+    @if (message.role === 'user') {
+      <div class="w-8 h-8 rounded-xl bg-[#FFF9F3] border border-[#9B6247]/30 text-[#9B6247] flex items-center justify-center shrink-0 mt-1">
+        <lucide-icon name="user" class="w-4 h-4"></lucide-icon>
+      </div>
+    }
+  </div>
+}

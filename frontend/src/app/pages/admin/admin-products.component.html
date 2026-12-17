@@ -1,0 +1,269 @@
+<div class="space-y-6">
+  <!-- Title & Action Bar -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-black text-[#2D2522]">Quản Lý Thực Đơn &amp; Sản Phẩm</h1>
+      <p class="text-xs text-[#786C65] mt-0.5">
+        Thêm mới, sửa giá, cập nhật trạng thái còn hàng và mô tả món đồ uống
+      </p>
+    </div>
+
+    <button
+      type="button"
+      (click)="handleOpenAdd()"
+      class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#6F4E37] text-white text-xs font-bold hover:bg-[#4A3324] transition-colors shadow-md self-start sm:self-auto"
+    >
+      <lucide-icon name="plus" class="w-4 h-4"></lucide-icon>
+      <span>Thêm Sản Phẩm Mới</span>
+    </button>
+  </div>
+
+  <!-- Search Input -->
+  <div class="relative max-w-sm">
+    <input
+      type="text"
+      placeholder="Tìm theo tên sản phẩm..."
+      [(ngModel)]="search"
+      (ngModelChange)="currentPage = 1"
+      class="w-full pl-9 pr-4 py-2 rounded-xl bg-white border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+    />
+    <lucide-icon name="search" class="w-4 h-4 text-[#786C65] absolute left-3 top-2.5"></lucide-icon>
+  </div>
+
+  <!-- Products Table -->
+  <div class="bg-white rounded-3xl border border-[#EFE6DC] shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs">
+        <thead class="bg-[#FAF7F2] text-[#786C65] font-bold border-b border-[#EFE6DC]">
+          <tr>
+            <th class="p-4">Hình ảnh</th>
+            <th class="p-4">Tên sản phẩm</th>
+            <th class="p-4">Danh mục</th>
+            <th class="p-4">Giá cơ bản</th>
+            <th class="p-4">Tình trạng</th>
+            <th class="p-4 text-right">Hành động</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-[#FAF7F2]">
+          @if (loading) {
+            <tr>
+              <td colspan="6" class="p-8 text-center text-[#786C65]">
+                Đang tải danh sách món...
+              </td>
+            </tr>
+          } @else if (paginated.length === 0) {
+            <tr>
+              <td colspan="6" class="p-8 text-center text-[#786C65]">
+                Không tìm thấy sản phẩm nào phù hợp
+              </td>
+            </tr>
+          } @else {
+            @for (p of paginated; track getProductId(p)) {
+              <tr class="hover:bg-[#FAF7F2] transition-colors">
+                <td class="p-4">
+                  <div class="w-12 h-12 rounded-xl overflow-hidden bg-[#FAF7F2] border border-[#EFE6DC]">
+                    <img [src]="getProductImg(p)" [alt]="getProductName(p)" class="w-full h-full object-cover" />
+                  </div>
+                </td>
+                <td class="p-4 font-bold text-[#2D2522]">{{ getProductName(p) }}</td>
+                <td class="p-4 text-[#786C65]">{{ getProductCategoryName(p) }}</td>
+                <td class="p-4 font-black text-[#6F4E37]">{{ formatVnd(getProductPrice(p)) }}</td>
+                <td class="p-4">
+                  <span
+                    class="px-2.5 py-0.5 rounded-full font-bold text-[10px]"
+                    [ngClass]="isInStock(p) ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'"
+                  >
+                    {{ isInStock(p) ? 'Còn hàng' : 'Hết hàng' }}
+                  </span>
+                </td>
+                <td class="p-4 text-right">
+                  <div class="inline-flex items-center gap-2">
+                    <button
+                      type="button"
+                      (click)="handleOpenEdit(p)"
+                      class="p-1.5 text-[#6F4E37] hover:bg-[#FAF7F2] rounded-lg transition-colors"
+                      title="Chỉnh sửa"
+                    >
+                      <lucide-icon name="edit-2" class="w-4 h-4"></lucide-icon>
+                    </button>
+                    <button
+                      type="button"
+                      (click)="handleDelete(getProductId(p))"
+                      class="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                      title="Ngừng bán"
+                    >
+                      <lucide-icon name="trash-2" class="w-4 h-4"></lucide-icon>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination Bar (4 món / trang) -->
+    @if (totalItems > 0) {
+      <div class="p-4 bg-[#FAF7F2] border-t border-[#EFE6DC] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+        <div class="text-[#786C65] font-semibold">
+          Đang hiển thị <span class="font-black text-[#2D2522]">{{ startIndex + 1 }} - {{ endIndex }}</span> trên tổng số
+          <span class="font-black text-[#6F4E37]">{{ totalItems }} món</span> (4 món / trang)
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button
+            type="button"
+            (click)="handlePageChange(validPage - 1)"
+            [disabled]="validPage === 1"
+            class="px-3 py-1.5 rounded-xl font-bold flex items-center gap-1 transition-all"
+            [ngClass]="validPage === 1 ? 'bg-white text-gray-300 border border-[#EFE6DC] cursor-not-allowed' : 'bg-white text-[#2D2522] border border-[#EFE6DC] hover:bg-[#6F4E37] hover:text-white shadow-xs active:scale-95'"
+            title="Trang trước"
+          >
+            <lucide-icon name="chevron-left" class="w-3.5 h-3.5"></lucide-icon>
+            <span>Trước</span>
+          </button>
+
+          <span class="px-3 py-1 font-black text-[#6F4E37] bg-white border border-[#EFE6DC] rounded-xl">
+            Trang {{ validPage }} / {{ totalPages }}
+          </span>
+
+          <button
+            type="button"
+            (click)="handlePageChange(validPage + 1)"
+            [disabled]="validPage === totalPages"
+            class="px-3 py-1.5 rounded-xl font-bold flex items-center gap-1 transition-all"
+            [ngClass]="validPage === totalPages ? 'bg-white text-gray-300 border border-[#EFE6DC] cursor-not-allowed' : 'bg-white text-[#2D2522] border border-[#EFE6DC] hover:bg-[#6F4E37] hover:text-white shadow-xs active:scale-95'"
+            title="Trang tiếp theo"
+          >
+            <span>Sau</span>
+            <lucide-icon name="chevron-right" class="w-3.5 h-3.5"></lucide-icon>
+          </button>
+        </div>
+      </div>
+    }
+  </div>
+
+  <!-- Modal Add / Edit -->
+  @if (modalOpen) {
+    <div class="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white rounded-3xl border border-[#EFE6DC] shadow-xl w-full max-w-lg p-6 space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-[#FAF7F2]">
+          <h3 class="font-black text-sm text-[#2D2522]">
+            {{ editingProduct ? 'Chỉnh Sửa Sản Phẩm' : 'Thêm Sản Phẩm Mới' }}
+          </h3>
+          <button type="button" (click)="modalOpen = false" class="text-[#786C65] hover:text-black">
+            <lucide-icon name="x" class="w-5 h-5"></lucide-icon>
+          </button>
+        </div>
+
+        <form (ngSubmit)="handleSubmit()" class="space-y-3 text-xs">
+          <div>
+            <label class="font-bold text-[#2D2522] block mb-1">Tên món trà sữa *</label>
+            <input
+              type="text"
+              name="name"
+              required
+              [(ngModel)]="formData.name"
+              class="w-full px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] focus:outline-none focus:border-[#6F4E37]"
+            />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="font-bold text-[#2D2522] block mb-1">Danh mục *</label>
+              <select
+                name="categoryId"
+                [(ngModel)]="formData.categoryId"
+                class="w-full px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] focus:outline-none focus:border-[#6F4E37]"
+              >
+                @for (c of categories; track getCatId(c)) {
+                  <option [ngValue]="getCatId(c)">{{ getCatName(c) }}</option>
+                }
+              </select>
+            </div>
+
+            <div>
+              <label class="font-bold text-[#2D2522] block mb-1">Giá cơ bản (VNĐ) *</label>
+              <input
+                type="number"
+                name="basePrice"
+                required
+                [(ngModel)]="formData.basePrice"
+                class="w-full px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] focus:outline-none focus:border-[#6F4E37]"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label class="font-bold text-[#2D2522] block mb-1">
+              URL Hình ảnh (cột ImageUrl trong Database)
+            </label>
+            <div class="flex items-center gap-3">
+              <input
+                type="text"
+                name="imageUrl"
+                [(ngModel)]="formData.imageUrl"
+                placeholder="/images/products/ten-mon.jpeg"
+                class="flex-1 px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] focus:outline-none focus:border-[#6F4E37]"
+              />
+              @if (formData.imageUrl) {
+                <div class="w-10 h-10 rounded-xl overflow-hidden bg-[#FAF7F2] border border-[#EFE6DC] shrink-0">
+                  <img [src]="formData.imageUrl" alt="Preview" class="w-full h-full object-cover" />
+                </div>
+              }
+            </div>
+          </div>
+
+          <div>
+            <label class="font-bold text-[#2D2522] block mb-1">Mô tả sản phẩm</label>
+            <textarea
+              rows="3"
+              name="description"
+              [(ngModel)]="formData.description"
+              class="w-full px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] focus:outline-none focus:border-[#6F4E37]"
+            ></textarea>
+          </div>
+
+          <div class="flex items-center gap-6 pt-2">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                name="isBestSeller"
+                [(ngModel)]="formData.isBestSeller"
+                class="rounded text-[#6F4E37]"
+              />
+              <span>Bán chạy (Best Seller)</span>
+            </label>
+
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                name="isNew"
+                [(ngModel)]="formData.isNew"
+                class="rounded text-[#6F4E37]"
+              />
+              <span>Món mới</span>
+            </label>
+          </div>
+
+          <div class="pt-4 flex justify-end gap-2 border-t border-[#FAF7F2]">
+            <button
+              type="button"
+              (click)="modalOpen = false"
+              class="px-4 py-2 rounded-xl bg-[#FAF7F2] text-[#786C65] font-bold"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              class="px-5 py-2 rounded-xl bg-[#6F4E37] text-white font-bold hover:bg-[#4A3324]"
+            >
+              Lưu Sản Phẩm
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+</div>

@@ -1,0 +1,404 @@
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+  <!-- 1. Header Banner & Search -->
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-[#EFE6DC]">
+    <div>
+      <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#6F4E37]">
+        <lucide-icon name="sparkles" class="w-3.5 h-3.5 text-[#C5A059]"></lucide-icon>
+        <span>Thực Đơn MilkyVerse Toàn Diện</span>
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-black text-[#2D2522] mt-1">
+        Trà Sữa &amp; Thức Uống Thơm Béo
+      </h1>
+      <p class="text-sm text-[#786C65] mt-1">
+        Trà sữa và thức uống pha chế tươi mỗi ngày
+      </p>
+    </div>
+
+    <!-- Search form -->
+    <form
+      (ngSubmit)="handleSearchSubmit()"
+      class="relative w-full md:w-80 flex items-center shrink-0"
+    >
+      <input
+        type="text"
+        name="searchQuery"
+        placeholder="Tìm trà sữa, trà trái cây, cà phê..."
+        [(ngModel)]="searchQuery"
+        (ngModelChange)="onSearchInputChange()"
+        class="w-full pl-10 pr-16 py-2.5 rounded-2xl bg-white border border-[#EFE6DC] text-sm focus:outline-none focus:border-[#6F4E37] focus:ring-1 focus:ring-[#6F4E37] shadow-sm"
+      />
+      <lucide-icon name="search" class="w-4 h-4 text-[#786C65] absolute left-3.5"></lucide-icon>
+      <button
+        type="submit"
+        class="absolute right-2 px-3 py-1 bg-[#6F4E37] text-white text-xs font-bold rounded-xl hover:bg-[#4A3324] transition-colors"
+      >
+        Tìm
+      </button>
+    </form>
+  </div>
+
+  <!-- 2. Main High-Level Category Tabs -->
+  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-3">
+    <button
+      type="button"
+      (click)="handleTabChange('ALL')"
+      class="py-3.5 px-4 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-sm"
+      [ngClass]="
+        activeTab === 'ALL'
+          ? 'bg-[#6F4E37] text-white shadow-md ring-2 ring-[#6F4E37]/30'
+          : 'bg-white border border-[#EFE6DC] text-[#2D2522] hover:bg-[#FAF7F2]'
+      "
+    >
+      <lucide-icon name="layers" class="w-4 h-4"></lucide-icon>
+      <span>Tất Cả ({{ totalCategoryProducts }})</span>
+    </button>
+
+    <button
+      type="button"
+      (click)="handleTabChange('DRINK')"
+      class="py-3.5 px-4 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-sm"
+      [ngClass]="
+        activeTab === 'DRINK'
+          ? 'bg-[#6F4E37] text-white shadow-md ring-2 ring-[#6F4E37]/30'
+          : 'bg-white border border-[#EFE6DC] text-[#2D2522] hover:bg-[#FAF7F2]'
+      "
+    >
+      <lucide-icon name="cup-soda" class="w-4 h-4 text-[#F7D6D0]"></lucide-icon>
+      <span>Trà Sữa &amp; Đồ Uống</span>
+    </button>
+
+    <button
+      type="button"
+      (click)="handleTabChange('FAVORITES')"
+      class="py-3.5 px-4 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-sm"
+      [ngClass]="
+        activeTab === 'FAVORITES'
+          ? 'bg-rose-600 text-white shadow-md ring-2 ring-rose-400/40'
+          : 'bg-white border border-rose-200 text-rose-600 hover:bg-rose-50'
+      "
+    >
+      <lucide-icon
+        name="heart"
+        class="w-4 h-4"
+        [ngClass]="activeTab === 'FAVORITES' ? 'fill-current' : ''"
+      ></lucide-icon>
+      <span>Yêu Thích ({{ favIds.length }})</span>
+    </button>
+  </div>
+
+  <!-- 3. Sub-Category Pills & Sort selector -->
+  <div id="menu-grid-header" class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 scroll-mt-24">
+    <!-- Sub-Category filter tabs -->
+    <div class="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+      <button
+        type="button"
+        (click)="selectCategory(null)"
+        class="px-4 py-2 rounded-2xl text-xs font-bold whitespace-nowrap transition-all shadow-sm"
+        [ngClass]="
+          selectedCatId === null
+            ? 'bg-[#2D2522] text-white'
+            : 'bg-white border border-[#EFE6DC] text-[#2D2522] hover:bg-[#FAF7F2]'
+        "
+      >
+        Tất cả danh mục ({{ products.length }})
+      </button>
+
+      @for (c of visibleCategories; track getCatId(c)) {
+        <button
+          type="button"
+          (click)="selectCategory(getCatId(c))"
+          class="px-4 py-2 rounded-2xl text-xs font-bold whitespace-nowrap transition-all shadow-sm"
+          [ngClass]="
+            selectedCatId === getCatId(c)
+              ? 'bg-[#2D2522] text-white'
+              : 'bg-white border border-[#EFE6DC] text-[#2D2522] hover:bg-[#FAF7F2]'
+          "
+        >
+          {{ getCatName(c) }}
+        </button>
+      }
+    </div>
+
+    <!-- Filter controls: Price range, Sort & Pagination badge -->
+    <div class="flex flex-wrap items-center gap-3 self-end sm:self-auto shrink-0">
+      @if (totalItems > 0) {
+        <span class="text-[11px] font-bold text-[#6F4E37] bg-[#FAF7F2] border border-[#EFE6DC] px-2.5 py-1 rounded-xl">
+          Trang {{ validPage }}/{{ totalPages }} ({{ totalItems }} món)
+        </span>
+      }
+
+      <!-- Price Range -->
+      <div class="flex items-center gap-1.5">
+        <span class="text-xs font-semibold text-[#786C65]">Mức giá:</span>
+        <select
+          [(ngModel)]="priceRange"
+          (ngModelChange)="onPriceRangeChange()"
+          class="bg-white border border-[#EFE6DC] text-xs font-semibold text-[#2D2522] rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-[#6F4E37]"
+        >
+          <option value="ALL">Tất cả mức giá</option>
+          <option value="UNDER_35">Dưới 35.000đ</option>
+          <option value="35_TO_50">35.000đ - 50.000đ</option>
+          <option value="OVER_50">Trên 50.000đ</option>
+        </select>
+      </div>
+
+      <!-- Sort Selector -->
+      <div class="flex items-center gap-1.5">
+        <lucide-icon name="sliders-horizontal" class="w-4 h-4 text-[#786C65]"></lucide-icon>
+        <span class="text-xs font-semibold text-[#786C65]">Sắp xếp:</span>
+        <select
+          [(ngModel)]="sortBy"
+          (ngModelChange)="onSortByChange()"
+          class="bg-white border border-[#EFE6DC] text-xs font-semibold text-[#2D2522] rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-[#6F4E37]"
+        >
+          <option value="default">Nổi bật nhất</option>
+          <option value="price_asc">Giá tăng dần</option>
+          <option value="price_desc">Giá giảm dần</option>
+          <option value="newest">Món mới nhất</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Product List Grid -->
+  @if (loading) {
+    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+      @for (i of skeletonItems; track i) {
+        <div class="h-96 bg-white rounded-3xl animate-pulse border border-[#EFE6DC]"></div>
+      }
+    </div>
+  } @else if (paginatedProducts.length === 0) {
+    <div class="bg-white rounded-3xl p-12 text-center border border-[#EFE6DC] space-y-4">
+      <div class="w-16 h-16 rounded-full bg-[#FAF7F2] flex items-center justify-center mx-auto text-[#6F4E37]">
+        <lucide-icon name="search" class="w-8 h-8"></lucide-icon>
+      </div>
+      <h3 class="text-lg font-bold text-[#2D2522]">
+        Không tìm thấy món nào phù hợp
+      </h3>
+      <p class="text-xs text-[#786C65] max-w-sm mx-auto">
+        Vui lòng thử tìm kiếm với từ khóa khác hoặc chọn xem danh mục khác.
+      </p>
+      <button
+        type="button"
+        (click)="resetFilters()"
+        class="px-5 py-2.5 rounded-xl bg-[#6F4E37] text-white text-xs font-bold hover:bg-[#4A3324] transition-colors"
+      >
+        Xem toàn bộ thực đơn
+      </button>
+    </div>
+  } @else {
+    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+      @for (p of paginatedProducts; track getProdId(p)) {
+        <div class="group bg-white rounded-3xl p-4 border border-[#EFE6DC] shadow-sm hover:shadow-xl hover:border-[#6F4E37]/30 transition-all duration-300 flex flex-col justify-between">
+          <div>
+            <!-- Image container -->
+            <div class="relative aspect-square rounded-2xl overflow-hidden bg-[#FAF7F2] mb-3">
+              <img
+                [src]="getProdImg(p)"
+                [alt]="getProdName(p)"
+                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                (error)="onImgError($event)"
+              />
+
+              <!-- Type Badge -->
+              <div class="absolute top-2.5 left-2.5 flex flex-col gap-1 items-start">
+                @if (getProdType(p) === 'FOOD') {
+                  <span class="text-[10px] font-black px-2.5 py-1 rounded-full bg-orange-600 text-white shadow-sm flex items-center gap-1">
+                    <lucide-icon name="utensils-crossed" class="w-3 h-3"></lucide-icon> ĐỒ ĂN
+                  </span>
+                }
+                @if (getProdType(p) === 'COMBO') {
+                  <span class="text-[10px] font-black px-2.5 py-1 rounded-full bg-purple-600 text-white shadow-sm flex items-center gap-1">
+                    <lucide-icon name="sparkles" class="w-3 h-3"></lucide-icon> COMBO TIẾT KIỆM
+                  </span>
+                }
+                @if (getProdType(p) === 'DRINK') {
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#6F4E37] text-white shadow-sm">
+                    TRÀ SỮA
+                  </span>
+                }
+
+                <!-- Spicy indicator -->
+                @if (getProdSpicyLevel(p) > 0) {
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-600 text-white shadow-sm flex items-center gap-0.5">
+                    <lucide-icon name="flame" class="w-2.5 h-2.5"></lucide-icon> Cay cấp {{ getProdSpicyLevel(p) }}
+                  </span>
+                }
+              </div>
+
+              <!-- Best Seller or New -->
+              <div class="absolute top-2.5 right-2.5 flex flex-col gap-1 items-end">
+                @if (getProdIsBest(p)) {
+                  <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-[#C5A059] text-white shadow-sm flex items-center gap-1">
+                    <lucide-icon name="flame" class="w-2.5 h-2.5"></lucide-icon> Bán Chạy
+                  </span>
+                }
+                @if (getProdIsNew(p)) {
+                  <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-[#4E7D55] text-white shadow-sm">
+                    Mới
+                  </span>
+                }
+              </div>
+
+              <!-- Favorite Heart Button -->
+              <button
+                type="button"
+                (click)="handleToggleFav($event, getProdId(p))"
+                class="absolute bottom-2.5 right-2.5 p-1.5 rounded-full shadow-md transition-all z-10"
+                [ngClass]="
+                  isFav(getProdId(p))
+                    ? 'bg-rose-500 text-white scale-110'
+                    : 'bg-white/90 backdrop-blur-sm text-[#786C65] hover:text-rose-500 hover:scale-105'
+                "
+                [title]="isFav(getProdId(p)) ? 'Bỏ yêu thích' : 'Yêu thích món này'"
+              >
+                <lucide-icon
+                  name="heart"
+                  class="w-3.5 h-3.5"
+                  [ngClass]="isFav(getProdId(p)) ? 'fill-current' : ''"
+                ></lucide-icon>
+              </button>
+            </div>
+
+            <!-- Category name & Product Title -->
+            <div class="space-y-1">
+              <span class="text-[11px] font-semibold text-[#786C65] block uppercase tracking-wider">
+                {{ getProdCatName(p) }}
+              </span>
+              <a
+                [routerLink]="['/menu', getProdSlug(p)]"
+                class="font-extrabold text-[#2D2522] text-sm group-hover:text-[#6F4E37] transition-colors line-clamp-1 block"
+                [title]="getProdName(p)"
+              >
+                {{ getProdName(p) }}
+              </a>
+              <p class="text-xs text-[#786C65] line-clamp-2 leading-relaxed">
+                {{ getProdDesc(p) }}
+              </p>
+
+              <!-- Portion or Sauce hint for food -->
+              @if (getProdPortion(p)) {
+                <p class="text-[11px] text-[#6F4E37] font-medium pt-0.5">
+                  Khẩu phần: {{ getProdPortion(p) }}
+                </p>
+              }
+            </div>
+          </div>
+
+          <!-- Price & Action button -->
+          <div class="pt-4 mt-3 border-t border-[#FAF7F2] flex items-center justify-between">
+            <div>
+              <span class="text-base font-black text-[#6F4E37]">
+                {{ formatPrice(getProdPrice(p)) }}
+              </span>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <a
+                [routerLink]="['/menu', getProdSlug(p)]"
+                class="px-2.5 py-1.5 rounded-xl border border-[#EFE6DC] text-[11px] font-bold text-[#6F4E37] hover:bg-[#FAF7F2] transition-colors"
+                title="Xem giới thiệu, nguyên liệu & đánh giá"
+              >
+                Chi tiết
+              </a>
+
+              <button
+                type="button"
+                (click)="handleQuickAdd(p)"
+                [disabled]="addedId === getProdId(p)"
+                class="p-2 rounded-xl font-bold text-xs flex items-center justify-center transition-all"
+                [ngClass]="
+                  addedId === getProdId(p)
+                    ? 'bg-[#4E7D55] text-white scale-95'
+                    : 'bg-[#2D2522] text-white hover:bg-[#4A3324] shadow-sm active:scale-95'
+                "
+                title="Thêm vào giỏ hàng"
+              >
+                @if (addedId === getProdId(p)) {
+                  <lucide-icon name="check" class="w-4 h-4"></lucide-icon>
+                } @else {
+                  <lucide-icon name="plus" class="w-4 h-4"></lucide-icon>
+                }
+              </button>
+
+              <button
+                type="button"
+                (click)="handleQuickBuyNow(p)"
+                class="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-[#6F4E37] to-[#8B5A2B] text-white text-[11px] font-bold hover:brightness-110 shadow-sm flex items-center gap-1 active:scale-95 transition-all shrink-0"
+                title="Mua ngay lập tức"
+              >
+                <lucide-icon name="zap" class="w-3 h-3 text-amber-300 fill-amber-300"></lucide-icon>
+                <span>Mua Ngay</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- 5. Pagination Controls -->
+  @if (!loading && totalPages > 1) {
+    <div class="pt-8 border-t border-[#EFE6DC] flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="text-xs font-semibold text-[#786C65]">
+        Đang hiển thị món <span class="font-extrabold text-[#2D2522]">{{ startIndex + 1 }} - {{ endIndex }}</span> trong tổng số <span class="font-extrabold text-[#6F4E37]">{{ totalItems }} món</span> (12 món / trang)
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <!-- Prev Button -->
+        <button
+          type="button"
+          (click)="handlePageChange(validPage - 1)"
+          [disabled]="validPage === 1"
+          class="px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1 transition-all"
+          [ngClass]="
+            validPage === 1
+              ? 'bg-[#FAF7F2] text-gray-300 border border-[#EFE6DC] cursor-not-allowed'
+              : 'bg-white text-[#2D2522] border border-[#EFE6DC] hover:bg-[#6F4E37] hover:text-white hover:border-[#6F4E37] shadow-xs active:scale-95'
+          "
+          title="Trang trước"
+        >
+          <lucide-icon name="chevron-left" class="w-4 h-4"></lucide-icon>
+          <span class="hidden sm:inline">Trước</span>
+        </button>
+
+        <!-- Page Number Buttons with Smart Windowing -->
+        @for (token of pageTokens; track token.type === 'page' ? token.value : 'e_' + token.key) {
+          @if (token.type === 'ellipsis') {
+            <span class="px-1 text-xs text-[#786C65]">...</span>
+          } @else {
+            <button
+              type="button"
+              (click)="handlePageChange(token.value)"
+              class="w-9 h-9 rounded-xl text-xs font-black transition-all"
+              [ngClass]="
+                token.value === validPage
+                  ? 'bg-[#6F4E37] text-white shadow-md scale-105'
+                  : 'bg-white text-[#2D2522] border border-[#EFE6DC] hover:bg-[#FAF7F2]'
+              "
+            >
+              {{ token.value }}
+            </button>
+          }
+        }
+
+        <!-- Next Button -->
+        <button
+          type="button"
+          (click)="handlePageChange(validPage + 1)"
+          [disabled]="validPage === totalPages"
+          class="px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1 transition-all"
+          [ngClass]="
+            validPage === totalPages
+              ? 'bg-[#FAF7F2] text-gray-300 border border-[#EFE6DC] cursor-not-allowed'
+              : 'bg-white text-[#2D2522] border border-[#EFE6DC] hover:bg-[#6F4E37] hover:text-white hover:border-[#6F4E37] shadow-xs active:scale-95'
+          "
+          title="Trang tiếp theo"
+        >
+          <span class="hidden sm:inline">Sau</span>
+          <lucide-icon name="chevron-right" class="w-4 h-4"></lucide-icon>
+        </button>
+      </div>
+    </div>
+  }
+</div>
