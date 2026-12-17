@@ -17,12 +17,12 @@
 ## 🛠️ 2. Công nghệ sử dụng
 
 ### Frontend
-- Next.js 16 (App Router)
-- React 19
+- Angular 21 (Standalone Components & Signals)
 - TypeScript
+- HTML5 / CSS3
 - Tailwind CSS v4
-- Lucide React
-- React Context API
+- Lucide Angular
+- Angular Router & Signals State Management
 
 ### Backend
 - ASP.NET Core Web API
@@ -54,12 +54,18 @@ MILKYVERSE/
 │   │   └── appsettings.json
 │   └── MilkyVerse.Tests/   # Bộ kiểm thử tự động
 └── frontend/
+    ├── public/             # Tài nguyên tĩnh (hình ảnh, logo, icon)
     ├── src/
-    │   ├── app/            # Các trang giao diện
-    │   ├── components/     # Các thành phần giao diện
-    │   ├── context/        # Quản lý trạng thái
-    │   ├── lib/            # Các tiện ích và kết nối API
-    │   └── types/          # Khai báo kiểu dữ liệu
+    │   ├── app/
+    │   │   ├── components/ # Các thành phần giao diện dùng chung (Navbar, Footer, Home, AI)
+    │   │   ├── pages/      # Các trang giao diện (Home, Menu, DIY, Cart, Checkout, Admin...)
+    │   │   ├── services/   # Kết nối API và quản lý trạng thái (ApiService, AuthService, CartService)
+    │   │   ├── models/     # Khai báo kiểu dữ liệu TypeScript
+    │   │   ├── utils/      # Các tiện ích (Loyalty, Addresses, Favorites, OrderStatus)
+    │   │   └── app.routes.ts
+    │   ├── index.html
+    │   └── styles.css
+    ├── angular.json
     └── package.json
 ```
 
@@ -142,4 +148,3 @@ MILKYVERSE hướng đến việc xây dựng một nền tảng kinh doanh trà
 ## 📄 9. Giấy phép
 
 Chỉ mang tính chất môn học Thực hành chuyên ngành Công nghệ phần mềm - Báo cáo dự án 12/2026
-
