@@ -1,0 +1,521 @@
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+  <!-- 1. Header & Actor Separation Badge -->
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-[#EFE6DC]">
+    <div>
+      <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#6F4E37]">
+        <lucide-icon name="store" class="w-4 h-4 text-amber-700"></lucide-icon>
+        <span>Actor Riêng Biệt: Nhân Viên Phục Vụ Tại Quầy &amp; Thu Ngân</span>
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-black text-[#2D2522] mt-1">
+        Bảng Quầy POS &amp; Xác Nhận Thanh Toán
+      </h1>
+      <p class="text-xs text-[#786C65] mt-1">
+        Xác nhận thanh toán online / tại quầy, kiểm tra khách hàng tên gì, phương thức thanh toán, mã giảm giá, bàn giao shipper và chat phản hồi.
+      </p>
+    </div>
+
+    <div class="flex items-center gap-2 bg-[#FAF7F2] p-1.5 rounded-2xl border border-[#EFE6DC]">
+      <button
+        type="button"
+        (click)="activeMainTab = 'ORDERS'"
+        class="px-4 py-2 rounded-xl text-xs font-bold transition-all"
+        [ngClass]="activeMainTab === 'ORDERS' ? 'bg-[#6F4E37] text-white shadow-sm' : 'text-[#786C65] hover:text-[#2D2522]'"
+      >
+        Quản Lý Đơn &amp; Thu Tiền ({{ orders.length }})
+      </button>
+      <button
+        type="button"
+        (click)="activeMainTab = 'POS'"
+        class="px-4 py-2 rounded-xl text-xs font-bold transition-all"
+        [ngClass]="activeMainTab === 'POS' ? 'bg-[#6F4E37] text-white shadow-sm' : 'text-[#786C65] hover:text-[#2D2522]'"
+      >
+        POS Đặt Món Cho Khách Tại Quầy
+      </button>
+    </div>
+  </div>
+
+  @if (posSuccessMsg) {
+    <div class="p-4 rounded-2xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold flex items-center gap-2">
+      <lucide-icon name="check-circle" class="w-5 h-5 text-emerald-600 shrink-0"></lucide-icon>
+      <span>{{ posSuccessMsg }}</span>
+    </div>
+  }
+
+  <!-- TAB 1: QUẢN LÝ ĐƠN & XÁC NHẬN THANH TOÁN -->
+  @if (activeMainTab === 'ORDERS') {
+    <div class="space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="relative w-full sm:w-80">
+          <input
+            type="text"
+            placeholder="Tìm khách hàng tên T, mã đơn, số điện thoại..."
+            [(ngModel)]="searchQuery"
+            (ngModelChange)="onSearchChange()"
+            class="w-full pl-9 pr-4 py-2 rounded-xl bg-white border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+          />
+          <lucide-icon name="search" class="w-4 h-4 text-[#786C65] absolute left-3 top-2.5"></lucide-icon>
+        </div>
+
+        <span class="text-xs font-bold text-[#786C65]">
+          Tổng cộng {{ filteredOrders.length }} đơn hàng
+        </span>
+      </div>
+
+      <div class="space-y-4">
+        @for (o of paginatedOrders; track o.id) {
+          <div class="bg-white rounded-3xl p-6 border border-[#EFE6DC] shadow-sm hover:shadow-md transition-all space-y-4">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-3 border-b border-[#FAF7F2]">
+              <div class="space-y-1">
+                <div class="flex items-center gap-3 flex-wrap">
+                  <span class="font-mono font-black text-base text-[#2D2522]">
+                    #{{ o.orderCode }}
+                  </span>
+                  <span class="text-xs font-bold px-2.5 py-0.5 rounded-full" [ngClass]="getOrderStatusClass(o.status)">
+                    Trạng thái: {{ o.status }}
+                  </span>
+
+                  <span
+                    class="text-xs font-bold px-2.5 py-0.5 rounded-full"
+                    [ngClass]="isPaid(o) ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'"
+                  >
+                    {{ isPaid(o) ? '✓ Đã thanh toán' : isCod(o) ? '💵 COD: Chưa thu tiền (Unpaid)' : '⚠ Chờ xác nhận thanh toán' }}
+                  </span>
+                </div>
+
+                <p class="text-xs text-[#2D2522]">
+                  <span class="font-extrabold text-[#6F4E37]">Khách hàng:</span> {{ o.customerName }} • SĐT:
+                  <span class="font-semibold">{{ o.customerPhone }}</span>
+                </p>
+                <p class="text-xs text-[#786C65]">
+                  Địa chỉ: {{ o.shippingAddress }}
+                </p>
+              </div>
+
+              <!-- Payment details info box -->
+              <div class="bg-[#FAF7F2] p-3.5 rounded-2xl border border-[#EFE6DC] text-xs space-y-1 text-right min-w-[240px]">
+                <div class="flex justify-between text-[#786C65]">
+                  <span>Phương thức:</span>
+                  <span class="font-bold text-[#2D2522]">
+                    {{ o.paymentMethod === 'VIETQR' ? 'Chuyển khoản VietQR' : 'Tiền mặt COD' }}
+                  </span>
+                </div>
+                @if (o.discountAmount > 0) {
+                  <div class="flex justify-between text-emerald-700 font-bold">
+                    <span>Mã giảm giá áp dụng:</span>
+                    <span>-{{ formatVnd(o.discountAmount) }}</span>
+                  </div>
+                }
+                <div class="flex justify-between items-baseline pt-1 border-t border-[#EFE6DC]">
+                  <span class="font-bold text-[#2D2522]">Tổng tiền:</span>
+                  <span class="font-black text-base text-[#6F4E37]">
+                    {{ formatVnd(o.totalAmount) }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Items snapshot -->
+            <div class="space-y-1.5">
+              <span class="text-[11px] font-bold uppercase text-[#786C65] tracking-wider block">
+                Các món trong đơn:
+              </span>
+              <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                @for (it of o.items; track $index) {
+                  <div class="p-2 rounded-xl bg-[#FAF7F2] text-xs flex items-center justify-between gap-2 border border-[#EFE6DC]">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <img
+                        [src]="getItemImage(it, $index)"
+                        [alt]="it.productName"
+                        class="w-8 h-8 rounded-lg object-cover shrink-0 border border-[#EFE6DC]"
+                      />
+                      <div class="truncate">
+                        <span class="font-bold text-[#2D2522] block truncate">{{ it.productName }}</span>
+                        <span class="text-[11px] text-[#786C65] block">
+                          {{ it.itemType === 'DRINK' ? 'Size ' + it.size : (it.portionSize || 'Tiêu chuẩn') }}
+                        </span>
+                      </div>
+                    </div>
+                    <span class="font-black text-[#6F4E37] shrink-0">x{{ it.quantity }}</span>
+                  </div>
+                }
+              </div>
+            </div>
+
+            <!-- Actions for Counter Staff -->
+            <div class="pt-3 border-t border-[#FAF7F2] flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2">
+                @if (isAwaitingConfirm(o)) {
+                  <button
+                    type="button"
+                    (click)="handleConfirmOrderOnly(o.id, o.paymentMethod)"
+                    [disabled]="actionLoading"
+                    class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 shadow-sm flex items-center gap-1.5 transition-all"
+                  >
+                    <lucide-icon name="check-circle" class="w-4 h-4"></lucide-icon>
+                    <span>
+                      {{ isCod(o) ? 'Xác Nhận Đơn COD (Chờ Shipper Thu Tiền)' : 'Xác Nhận Đã Thanh Toán (' + o.paymentMethod + ')' }}
+                    </span>
+                  </button>
+                }
+
+                @if (!isAwaitingConfirm(o) && !isPaid(o) && !isCod(o) && o.status !== 'Cancelled') {
+                  <button
+                    type="button"
+                    (click)="handleConfirmOrderOnly(o.id, o.paymentMethod)"
+                    [disabled]="actionLoading"
+                    class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 shadow-sm flex items-center gap-1.5 transition-all"
+                  >
+                    <lucide-icon name="check-circle" class="w-4 h-4"></lucide-icon>
+                    <span>Xác Nhận Đã Thanh Toán ({{ o.paymentMethod }})</span>
+                  </button>
+                }
+
+                @if (o.status === 'ReadyForPickup' || o.status === 'Confirmed' || o.status === 'Preparing' || o.status === 'DeliveryFailed') {
+                  <button
+                    type="button"
+                    (click)="assigningOrder = o"
+                    class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 shadow-sm flex items-center gap-1.5 transition-all"
+                  >
+                    <lucide-icon name="truck" class="w-4 h-4"></lucide-icon>
+                    <span>{{ o.status === 'DeliveryFailed' ? 'Phân Công Giao Lại' : 'Bàn Giao Cho Shipper Đi Giao' }}</span>
+                  </button>
+                }
+
+                <button
+                  type="button"
+                  (click)="handleOpenChat(o)"
+                  class="px-4 py-2 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 text-xs font-bold hover:bg-purple-100 transition-colors flex items-center gap-1.5"
+                >
+                  <lucide-icon name="message-square" class="w-4 h-4"></lucide-icon>
+                  <span>Box Chat Phản Hồi vs Khách</span>
+                </button>
+              </div>
+
+              <div class="text-xs text-[#786C65]">
+                @if (o.shipperName) {
+                  <span class="font-bold text-emerald-700">Shipper: {{ o.shipperName }}</span>
+                } @else {
+                  <span>Chưa phân công shipper</span>
+                }
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+
+      <!-- Pagination -->
+      @if (totalPages > 1) {
+        <div class="flex items-center justify-between pt-4 border-t border-[#EFE6DC]">
+          <span class="text-xs text-[#786C65] font-semibold">
+            Trang {{ currentPage }} / {{ totalPages }}
+          </span>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              [disabled]="currentPage <= 1"
+              (click)="prevPage()"
+              class="p-2 rounded-xl bg-white border border-[#EFE6DC] text-[#2D2522] hover:bg-[#FAF7F2] disabled:opacity-40"
+            >
+              <lucide-icon name="chevron-left" class="w-4 h-4"></lucide-icon>
+            </button>
+            @for (pg of pageNumbers; track pg) {
+              <button
+                type="button"
+                (click)="currentPage = pg"
+                class="w-8 h-8 rounded-xl text-xs font-bold transition-all"
+                [ngClass]="currentPage === pg ? 'bg-[#6F4E37] text-white' : 'bg-white border border-[#EFE6DC] text-[#2D2522] hover:bg-[#FAF7F2]'"
+              >
+                {{ pg }}
+              </button>
+            }
+            <button
+              type="button"
+              [disabled]="currentPage >= totalPages"
+              (click)="nextPage()"
+              class="p-2 rounded-xl bg-white border border-[#EFE6DC] text-[#2D2522] hover:bg-[#FAF7F2] disabled:opacity-40"
+            >
+              <lucide-icon name="chevron-right" class="w-4 h-4"></lucide-icon>
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- TAB 2: POS ĐẶT MÓN CHO KHÁCH TẠI QUẦY -->
+  @if (activeMainTab === 'POS') {
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <!-- Menu Selection (Left) -->
+      <div class="lg:col-span-7 bg-white p-6 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-4">
+        <h2 class="font-extrabold text-base text-[#2D2522]">
+          Chọn Món Cho Khách Tại Quầy
+        </h2>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[560px] overflow-y-auto pr-1">
+          @for (p of products; track getProductId(p)) {
+            <div
+              (click)="handlePosAddToCart(p)"
+              class="p-3 rounded-2xl bg-[#FAF7F2] border border-[#EFE6DC] hover:border-[#6F4E37] cursor-pointer transition-all flex flex-col justify-between group"
+            >
+              <div class="aspect-square rounded-xl overflow-hidden bg-white mb-2">
+                <img
+                  [src]="getProductImg(p)"
+                  [alt]="getProductName(p)"
+                  class="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                />
+              </div>
+              <div>
+                <h4 class="font-bold text-xs text-[#2D2522] line-clamp-1 group-hover:text-[#6F4E37]">
+                  {{ getProductName(p) }}
+                </h4>
+                <p class="font-black text-xs text-[#6F4E37] mt-1">
+                  {{ formatVnd(getProductPrice(p)) }}
+                </p>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- POS Bill / Cart Summary (Right) -->
+      <div class="lg:col-span-5 bg-white p-6 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-5">
+        <div class="border-b border-[#FAF7F2] pb-3">
+          <h3 class="font-black text-base text-[#2D2522]">Hóa Đơn Tại Quầy POS</h3>
+          <p class="text-xs text-[#786C65]">Nhân viên thu ngân: {{ auth.user()?.fullName || 'Nguyễn Thu Ngân' }}</p>
+        </div>
+
+        <!-- Customer Inputs -->
+        <div class="space-y-3">
+          <div>
+            <label class="text-xs font-bold text-[#2D2522] block mb-1">Tên khách hàng:</label>
+            <input
+              type="text"
+              placeholder="Khách hàng T"
+              [(ngModel)]="posCustomerName"
+              class="w-full px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs font-bold focus:outline-none focus:border-[#6F4E37]"
+            />
+          </div>
+
+          <div>
+            <label class="text-xs font-bold text-[#2D2522] block mb-1">Số điện thoại:</label>
+            <input
+              type="tel"
+              placeholder="0908888777"
+              [(ngModel)]="posCustomerPhone"
+              class="w-full px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs font-bold focus:outline-none focus:border-[#6F4E37]"
+            />
+          </div>
+
+          <div>
+            <label class="text-xs font-bold text-[#2D2522] block mb-1">Phương thức thanh toán:</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                (click)="posPaymentMethod = 'VIETQR'"
+                class="py-2 px-3 rounded-xl text-xs font-bold border transition-all"
+                [ngClass]="posPaymentMethod === 'VIETQR' ? 'bg-[#6F4E37] text-white border-[#6F4E37]' : 'bg-[#FAF7F2] text-[#2D2522] border-[#EFE6DC]'"
+              >
+                Chuyển Khoản QR
+              </button>
+              <button
+                type="button"
+                (click)="posPaymentMethod = 'COD'"
+                class="py-2 px-3 rounded-xl text-xs font-bold border transition-all"
+                [ngClass]="posPaymentMethod === 'COD' ? 'bg-[#6F4E37] text-white border-[#6F4E37]' : 'bg-[#FAF7F2] text-[#2D2522] border-[#EFE6DC]'"
+              >
+                Tiền Mặt Tại Quầy
+              </button>
+            </div>
+          </div>
+
+          <!-- Voucher Input -->
+          <div>
+            <label class="text-xs font-bold text-[#2D2522] block mb-1">Mã giảm giá cho khách:</label>
+            <div class="flex items-center gap-2">
+              <input
+                type="text"
+                placeholder="#MK2095F54"
+                [(ngModel)]="posPromoCode"
+                class="flex-1 px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs font-mono font-bold focus:outline-none focus:border-[#6F4E37]"
+              />
+              <button
+                type="button"
+                (click)="handleApplyPromo()"
+                class="px-3 py-2 rounded-xl bg-[#6F4E37] text-white text-xs font-bold hover:bg-[#4A3324]"
+              >
+                Áp dụng
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cart Items List -->
+        <div class="space-y-2 border-t border-b border-[#FAF7F2] py-3 max-h-48 overflow-y-auto pr-1">
+          @if (posCart.length === 0) {
+            <p class="text-xs text-[#786C65] text-center py-4">Chưa chọn món nào</p>
+          } @else {
+            @for (item of posCart; track $index) {
+              <div class="flex items-center justify-between text-xs p-2 rounded-xl bg-[#FAF7F2]">
+                <div class="flex-1">
+                  <p class="font-bold text-[#2D2522]">{{ getProductName(item.product) }}</p>
+                  <p class="text-[10px] text-[#786C65]">
+                    Size {{ item.size }} • {{ item.sugar }} đường • {{ item.ice }} đá
+                  </p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="font-black text-[#6F4E37]">x{{ item.quantity }}</span>
+                  <button
+                    type="button"
+                    (click)="handlePosRemove($index)"
+                    class="text-red-500 hover:text-red-700 p-1"
+                  >
+                    <lucide-icon name="trash-2" class="w-3.5 h-3.5"></lucide-icon>
+                  </button>
+                </div>
+              </div>
+            }
+          }
+        </div>
+
+        <!-- Total Summary -->
+        <div class="space-y-1.5 text-xs">
+          <div class="flex justify-between text-[#786C65]">
+            <span>Tạm tính:</span>
+            <span class="font-bold">{{ formatVnd(posSubtotal) }}</span>
+          </div>
+          @if (posDiscount > 0) {
+            <div class="flex justify-between text-emerald-600 font-bold">
+              <span>Giảm giá ({{ posPromoCode }}):</span>
+              <span>-{{ formatVnd(posDiscount) }}</span>
+            </div>
+          }
+          <div class="flex justify-between items-baseline pt-2 border-t border-[#EFE6DC]">
+            <span class="font-bold text-sm text-[#2D2522]">Tổng thanh toán:</span>
+            <span class="text-xl font-black text-[#6F4E37]">{{ formatVnd(posTotal) }}</span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          [disabled]="posCreating || posCart.length === 0"
+          (click)="handlePosSubmit()"
+          class="w-full py-3.5 rounded-2xl bg-[#6F4E37] text-white font-bold text-xs hover:bg-[#4A3324] shadow-md flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+        >
+          <lucide-icon name="check-circle" class="w-4 h-4"></lucide-icon>
+          <span>{{ posCreating ? 'Đang tạo đơn...' : 'Tạo Đơn Hàng & Chuyển Sang Bếp' }}</span>
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- Modal Bàn Giao Shipper -->
+  @if (assigningOrder) {
+    <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full border border-[#EFE6DC] shadow-2xl space-y-4">
+        <div class="flex items-center justify-between pb-2 border-b">
+          <h3 class="font-black text-base text-[#2D2522]">
+            Bàn Giao Shipper Cho Đơn #{{ assigningOrder.orderCode }}
+          </h3>
+          <button type="button" (click)="assigningOrder = null" class="text-gray-400 font-bold text-xs">
+            [Đóng]
+          </button>
+        </div>
+
+        <div class="space-y-3">
+          <label class="text-xs font-bold text-[#2D2522] block">Chọn Shipper nhận giao:</label>
+          <div class="space-y-2">
+            @for (s of shippers; track s.id) {
+              <label
+                class="flex items-center justify-between p-3 rounded-2xl border text-xs cursor-pointer transition-colors"
+                [ngClass]="selectedShipperId === s.id ? 'border-[#6F4E37] bg-[#FAF7F2]' : 'border-[#EFE6DC]'"
+              >
+                <div class="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="shipperRadio"
+                    [checked]="selectedShipperId === s.id"
+                    (change)="selectedShipperId = s.id"
+                  />
+                  <span class="font-bold text-[#2D2522]">{{ s.fullName }}</span>
+                </div>
+                <span class="text-[#786C65]">{{ s.phoneNumber }}</span>
+              </label>
+            }
+          </div>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-3">
+          <button
+            type="button"
+            (click)="assigningOrder = null"
+            class="px-4 py-2 rounded-xl border border-[#EFE6DC] text-xs font-bold text-[#786C65]"
+          >
+            Hủy
+          </button>
+          <button
+            type="button"
+            [disabled]="actionLoading || !selectedShipperId"
+            (click)="handleAssignShipper()"
+            class="px-5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 disabled:opacity-50"
+          >
+            {{ actionLoading ? 'Đang bàn giao...' : 'Xác Nhận Bàn Giao' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Modal Box Chat với Khách Hàng -->
+  @if (chatOrder) {
+    <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white rounded-3xl max-w-lg w-full border border-[#EFE6DC] shadow-2xl flex flex-col h-[520px] overflow-hidden">
+        <div class="p-4 border-b border-[#EFE6DC] flex items-center justify-between bg-[#FAF7F2]">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-full bg-amber-700 text-white flex items-center justify-center font-bold text-xs">
+              POS
+            </div>
+            <div>
+              <h3 class="font-extrabold text-sm text-[#2D2522]">Quầy Phục Vụ MilkyVerse</h3>
+              <p class="text-[11px] text-[#786C65]">
+                Chat với {{ chatOrder.customerName }} (#{{ chatOrder.orderCode }})
+              </p>
+            </div>
+          </div>
+          <button type="button" (click)="chatOrder = null" class="text-gray-400 font-bold text-xs">
+            Đóng [X]
+          </button>
+        </div>
+
+        <div class="flex-1 p-4 overflow-y-auto space-y-3 bg-[#FAF7F2]/40">
+          @for (m of chatMessages; track $index) {
+            <div class="flex flex-col" [ngClass]="m.sender === 'counter' ? 'items-end' : 'items-start'">
+              <div
+                class="max-w-[80%] p-3 rounded-2xl text-xs"
+                [ngClass]="m.sender === 'counter' ? 'bg-[#6F4E37] text-white rounded-br-none' : 'bg-white border border-[#EFE6DC] text-[#2D2522] rounded-bl-none shadow-sm'"
+              >
+                {{ m.text }}
+              </div>
+              <span class="text-[10px] text-[#786C65] mt-1 px-1">{{ m.time }}</span>
+            </div>
+          }
+        </div>
+
+        <form (ngSubmit)="handleSendChat()" class="p-3 border-t border-[#EFE6DC] bg-white flex items-center gap-2">
+          <input
+            type="text"
+            name="chatInput"
+            placeholder="Nhắn phản hồi cho khách hàng..."
+            [(ngModel)]="chatInput"
+            class="flex-1 px-4 py-2.5 rounded-2xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+          />
+          <button
+            type="submit"
+            class="p-2.5 rounded-2xl bg-[#6F4E37] text-white hover:bg-[#4A3324] transition-colors shadow-sm"
+          >
+            <lucide-icon name="send" class="w-4 h-4"></lucide-icon>
+          </button>
+        </form>
+      </div>
+    </div>
+  }
+</div>

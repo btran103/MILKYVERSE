@@ -1,0 +1,745 @@
+@if (auth.isLoading() || !auth.user() || !auth.isWarehouse()) {
+  <div class="max-w-md mx-auto py-20 px-4 text-center space-y-4">
+    <div class="w-10 h-10 border-4 border-[#6F4E37] border-t-transparent rounded-full animate-spin mx-auto"></div>
+    <p class="text-sm font-bold text-[#786C65]">Đang kiểm tra quyền Thủ kho &amp; Quản lý...</p>
+  </div>
+} @else {
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-[#EFE6DC]">
+      <div>
+        <div class="flex items-center gap-2 text-xs font-bold text-[#6F4E37] uppercase">
+          <lucide-icon name="boxes" class="w-4 h-4 text-[#C5A059]"></lucide-icon>
+          <span>WAREHOUSE &amp; INVENTORY MANAGEMENT</span>
+        </div>
+        <h1 class="text-3xl font-black text-[#2D2522] mt-1">
+          Quản Lý Kho Hàng &amp; Quản Trị Lô FEFO
+        </h1>
+        <p class="text-xs text-[#786C65] mt-1">
+          Nguyên tắc FEFO (First Expired, First Out), tạo phiếu nhập kho, kiểm kê định kỳ và cảnh báo dưới mức an toàn
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          (click)="handleOpenReceiptModal()"
+          class="px-4 py-2.5 rounded-2xl bg-[#6F4E37] text-white text-xs font-bold hover:bg-[#4A3324] shadow-sm flex items-center gap-2 transition-all"
+        >
+          <lucide-icon name="plus" class="w-4 h-4"></lucide-icon>
+          <span>Tạo Phiếu Nhập Kho</span>
+        </button>
+
+        <button
+          type="button"
+          (click)="showAuditModal = true"
+          class="px-4 py-2.5 rounded-2xl bg-white border border-[#6F4E37] text-[#6F4E37] text-xs font-bold hover:bg-[#FAF7F2] shadow-sm flex items-center gap-2 transition-all"
+        >
+          <lucide-icon name="clipboard-check" class="w-4 h-4"></lucide-icon>
+          <span>Kiểm Kê Kho</span>
+        </button>
+
+        <button
+          type="button"
+          (click)="loadData()"
+          class="p-2.5 rounded-2xl bg-white border border-[#EFE6DC] text-[#2D2522] hover:bg-[#FAF7F2] shadow-sm transition-all"
+          title="Làm mới"
+        >
+          <lucide-icon name="refresh-cw" class="w-4 h-4" [ngClass]="loading ? 'animate-spin' : ''"></lucide-icon>
+        </button>
+      </div>
+    </div>
+
+    @if (msg) {
+      <div
+        class="p-3.5 rounded-2xl text-xs font-bold flex items-center justify-between"
+        [ngClass]="msg.error ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'"
+      >
+        <span>{{ msg.text }}</span>
+        <button type="button" (click)="msg = null" class="p-1 hover:opacity-70">
+          <lucide-icon name="x" class="w-4 h-4"></lucide-icon>
+        </button>
+      </div>
+    }
+
+    <!-- KPI Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div class="bg-white p-5 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-2">
+        <div class="flex items-center justify-between text-xs font-bold text-[#786C65] uppercase">
+          <span>Tổng Mặt Hàng</span>
+          <lucide-icon name="boxes" class="w-4 h-4 text-[#6F4E37]"></lucide-icon>
+        </div>
+        <h3 class="text-2xl font-black text-[#2D2522]">{{ ingredients.length }}</h3>
+        <p class="text-[11px] text-[#786C65]">Đồ ăn, trà sữa, bao bì</p>
+      </div>
+
+      <div class="bg-white p-5 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-2">
+        <div class="flex items-center justify-between text-xs font-bold text-amber-700 uppercase">
+          <span>Cảnh Báo Thiếu Hàng</span>
+          <lucide-icon name="alert-triangle" class="w-4 h-4 text-amber-600"></lucide-icon>
+        </div>
+        <h3 class="text-2xl font-black text-amber-600">{{ lowStockCount }}</h3>
+        <p class="text-[11px] text-[#786C65]">Mặt hàng dưới ngưỡng tối thiểu</p>
+      </div>
+
+      <div class="bg-white p-5 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-2">
+        <div class="flex items-center justify-between text-xs font-bold text-red-700 uppercase">
+          <span>Lô FEFO Cần Lưu Ý</span>
+          <lucide-icon name="calendar" class="w-4 h-4 text-red-600"></lucide-icon>
+        </div>
+        <h3 class="text-2xl font-black text-red-600">
+          {{ expiredBatchesCount + nearExpiryBatchesCount }}
+        </h3>
+        <p class="text-[11px] text-[#786C65]">
+          {{ expiredBatchesCount }} đã hết hạn • {{ nearExpiryBatchesCount }} cận hạn (≤15 ngày)
+        </p>
+      </div>
+
+      <div class="bg-white p-5 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-2">
+        <div class="flex items-center justify-between text-xs font-bold text-emerald-700 uppercase">
+          <span>Phiếu Nhập &amp; Kiểm Kê</span>
+          <lucide-icon name="file-text" class="w-4 h-4 text-emerald-600"></lucide-icon>
+        </div>
+        <h3 class="text-2xl font-black text-emerald-700">
+          {{ receipts.length }} / {{ audits.length }}
+        </h3>
+        <p class="text-[11px] text-[#786C65]">Phiếu nhập kho / Lần kiểm kê</p>
+      </div>
+    </div>
+
+    <!-- Tabs Menu -->
+    <div class="flex items-center gap-2 border-b border-[#EFE6DC] pb-2 overflow-x-auto scrollbar-none">
+      @for (tab of tabs; track tab.key) {
+        <button
+          type="button"
+          (click)="activeTab = tab.key"
+          class="px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2 whitespace-nowrap transition-all"
+          [ngClass]="activeTab === tab.key ? 'bg-[#6F4E37] text-white shadow-sm' : 'bg-white border border-[#EFE6DC] text-[#2D2522] hover:bg-[#FAF7F2]'"
+        >
+          <lucide-icon [name]="tab.icon" class="w-3.5 h-3.5"></lucide-icon>
+          <span>{{ tab.label }}</span>
+        </button>
+      }
+    </div>
+
+    <!-- TAB 1: CURRENT STOCK -->
+    @if (activeTab === 'STOCK') {
+      <div class="bg-white rounded-3xl border border-[#EFE6DC] shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-[#EFE6DC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h3 class="font-extrabold text-sm text-[#2D2522]">Danh Sách Nguyên Liệu Thực Phẩm &amp; Pha Chế</h3>
+          <div class="relative w-full sm:w-64">
+            <input
+              type="text"
+              placeholder="Tìm nguyên liệu..."
+              [(ngModel)]="searchQuery"
+              (ngModelChange)="pageStock = 1"
+              class="w-full pl-9 pr-3 py-1.5 rounded-xl border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+            />
+            <lucide-icon name="search" class="w-3.5 h-3.5 text-[#786C65] absolute left-3 top-2.5"></lucide-icon>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-[#FAF7F2] text-[#786C65] font-bold uppercase tracking-wider">
+              <tr>
+                <th class="py-3 px-4">Tên nguyên liệu</th>
+                <th class="py-3 px-4">Phân loại</th>
+                <th class="py-3 px-4">Tồn kho hiện tại</th>
+                <th class="py-3 px-4">Ngưỡng cảnh báo</th>
+                <th class="py-3 px-4">Đơn giá vốn</th>
+                <th class="py-3 px-4">Trạng thái</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#FAF7F2]">
+              @if (pagedIngredients.length === 0) {
+                <tr>
+                  <td colspan="6" class="py-8 text-center text-[#786C65]">
+                    Không tìm thấy nguyên liệu phù hợp
+                  </td>
+                </tr>
+              } @else {
+                @for (i of pagedIngredients; track i.id) {
+                  <tr class="hover:bg-[#FAF7F2]/50 transition-colors">
+                    <td class="py-3 px-4 font-bold text-[#2D2522]">{{ i.name }}</td>
+                    <td class="py-3 px-4">
+                      <span class="px-2 py-0.5 rounded-md bg-[#FAF7F2] text-[#6F4E37] font-semibold text-[10px]">
+                        {{ i.categoryType || 'BEVERAGE' }}
+                      </span>
+                    </td>
+                    <td class="py-3 px-4 font-black text-sm">
+                      {{ formatNum(i.currentStock) }} {{ i.unit }}
+                    </td>
+                    <td class="py-3 px-4 text-[#786C65]">
+                      {{ formatNum(i.minAlertThreshold) }} {{ i.unit }}
+                    </td>
+                    <td class="py-3 px-4 text-[#6F4E37] font-bold">
+                      {{ formatNum(i.unitCost) }}đ/{{ i.unit }}
+                    </td>
+                    <td class="py-3 px-4">
+                      @if (i.currentStock <= i.minAlertThreshold) {
+                        <span class="inline-flex items-center gap-1 text-red-600 font-bold bg-red-50 px-2 py-0.5 rounded-full text-[11px]">
+                          <lucide-icon name="alert-triangle" class="w-3 h-3"></lucide-icon> Cảnh báo sắp hết
+                        </span>
+                      } @else {
+                        <span class="inline-flex items-center gap-1 text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-full text-[11px]">
+                          <lucide-icon name="check" class="w-3 h-3"></lucide-icon> Tồn kho an toàn
+                        </span>
+                      }
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (stockTotalPages > 1) {
+          <div class="p-4 border-t border-[#EFE6DC] flex items-center justify-between text-xs text-[#786C65]">
+            <span>
+              Trang {{ pageStock }} / {{ stockTotalPages }} (Tổng {{ filteredIngredients.length }} nguyên liệu)
+            </span>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                [disabled]="pageStock <= 1"
+                (click)="prevStockPage()"
+                class="p-1.5 rounded-lg border border-[#EFE6DC] hover:bg-[#FAF7F2] disabled:opacity-30 disabled:pointer-events-none"
+              >
+                <lucide-icon name="chevron-left" class="w-4 h-4"></lucide-icon>
+              </button>
+              @for (num of stockPageNumbers; track num) {
+                <button
+                  type="button"
+                  (click)="pageStock = num"
+                  class="w-7 h-7 rounded-lg font-bold"
+                  [ngClass]="pageStock === num ? 'bg-[#6F4E37] text-white' : 'border border-[#EFE6DC] hover:bg-[#FAF7F2]'"
+                >
+                  {{ num }}
+                </button>
+              }
+              <button
+                type="button"
+                [disabled]="pageStock >= stockTotalPages"
+                (click)="nextStockPage()"
+                class="p-1.5 rounded-lg border border-[#EFE6DC] hover:bg-[#FAF7F2] disabled:opacity-30 disabled:pointer-events-none"
+              >
+                <lucide-icon name="chevron-right" class="w-4 h-4"></lucide-icon>
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- TAB 2: FEFO BATCHES -->
+    @if (activeTab === 'FEFO') {
+      <div class="bg-white rounded-3xl border border-[#EFE6DC] shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-[#EFE6DC]">
+          <h3 class="font-extrabold text-sm text-[#2D2522]">
+            Quản Lý Hạn Sử Dụng Theo Quy Trình FEFO (First Expired, First Out)
+          </h3>
+          <p class="text-xs text-[#786C65] mt-0.5">
+            Các lô hàng có hạn sử dụng gần nhất được ưu tiên xuất kho và sử dụng trước
+          </p>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-[#FAF7F2] text-[#786C65] font-bold uppercase tracking-wider">
+              <tr>
+                <th class="py-3 px-4">Số lô (Batch)</th>
+                <th class="py-3 px-4">Mặt hàng</th>
+                <th class="py-3 px-4">Số lượng còn</th>
+                <th class="py-3 px-4">Ngày sản xuất</th>
+                <th class="py-3 px-4">Hạn sử dụng (EXP)</th>
+                <th class="py-3 px-4">Thời hạn còn lại</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#FAF7F2]">
+              @if (pagedBatches.length === 0) {
+                <tr>
+                  <td colspan="6" class="py-8 text-center text-[#786C65]">Không có lô hàng nào</td>
+                </tr>
+              } @else {
+                @for (b of pagedBatches; track b.id) {
+                  <tr class="hover:bg-[#FAF7F2]/50 transition-colors">
+                    <td class="py-3 px-4 font-mono font-bold text-[#6F4E37]">{{ b.batchNumber }}</td>
+                    <td class="py-3 px-4 font-bold text-[#2D2522]">{{ b.ingredientName }}</td>
+                    <td class="py-3 px-4 font-black">
+                      {{ formatNum(b.currentQuantity) }} {{ b.unit }}
+                    </td>
+                    <td class="py-3 px-4 text-[#786C65]">{{ formatDate(b.manufactureDate) }}</td>
+                    <td class="py-3 px-4 font-bold text-[#2D2522]">{{ formatDate(b.expiryDate) }}</td>
+                    <td class="py-3 px-4">
+                      @if (b.isExpired) {
+                        <span class="px-2 py-0.5 rounded-full bg-red-100 text-red-800 font-bold text-[10px]">
+                          Đã hết hạn ({{ b.daysRemaining }} ngày)
+                        </span>
+                      } @else if (b.isNearExpiry) {
+                        <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]">
+                          Cận hạn (Còn {{ b.daysRemaining }} ngày)
+                        </span>
+                      } @else {
+                        <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
+                          Còn {{ b.daysRemaining }} ngày
+                        </span>
+                      }
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (fefoTotalPages > 1) {
+          <div class="p-4 border-t border-[#EFE6DC] flex items-center justify-between text-xs text-[#786C65]">
+            <span>
+              Trang {{ pageFefo }} / {{ fefoTotalPages }} (Tổng {{ batches.length }} lô FEFO)
+            </span>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                [disabled]="pageFefo <= 1"
+                (click)="prevFefoPage()"
+                class="p-1.5 rounded-lg border border-[#EFE6DC] hover:bg-[#FAF7F2] disabled:opacity-30 disabled:pointer-events-none"
+              >
+                <lucide-icon name="chevron-left" class="w-4 h-4"></lucide-icon>
+              </button>
+              @for (num of fefoPageNumbers; track num) {
+                <button
+                  type="button"
+                  (click)="pageFefo = num"
+                  class="w-7 h-7 rounded-lg font-bold"
+                  [ngClass]="pageFefo === num ? 'bg-[#6F4E37] text-white' : 'border border-[#EFE6DC] hover:bg-[#FAF7F2]'"
+                >
+                  {{ num }}
+                </button>
+              }
+              <button
+                type="button"
+                [disabled]="pageFefo >= fefoTotalPages"
+                (click)="nextFefoPage()"
+                class="p-1.5 rounded-lg border border-[#EFE6DC] hover:bg-[#FAF7F2] disabled:opacity-30 disabled:pointer-events-none"
+              >
+                <lucide-icon name="chevron-right" class="w-4 h-4"></lucide-icon>
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- TAB 3: RECEIPTS -->
+    @if (activeTab === 'RECEIPTS') {
+      <div class="bg-white rounded-3xl border border-[#EFE6DC] shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-[#EFE6DC] flex items-center justify-between">
+          <h3 class="font-extrabold text-sm text-[#2D2522]">Lịch Sử Các Phiếu Nhập Kho</h3>
+          <button
+            type="button"
+            (click)="handleOpenReceiptModal()"
+            class="px-3.5 py-1.5 rounded-xl bg-[#6F4E37] text-white text-xs font-bold hover:bg-[#4A3324]"
+          >
+            + Tạo phiếu nhập mới
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-[#FAF7F2] text-[#786C65] font-bold uppercase tracking-wider">
+              <tr>
+                <th class="py-3 px-4">Mã phiếu</th>
+                <th class="py-3 px-4">Nhà cung cấp</th>
+                <th class="py-3 px-4">Số mặt hàng</th>
+                <th class="py-3 px-4">Tổng tiền vốn</th>
+                <th class="py-3 px-4">Ngày tạo</th>
+                <th class="py-3 px-4">Ghi chú</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#FAF7F2]">
+              @if (pagedReceipts.length === 0) {
+                <tr>
+                  <td colspan="6" class="py-8 text-center text-[#786C65]">Chưa có phiếu nhập kho nào</td>
+                </tr>
+              } @else {
+                @for (r of pagedReceipts; track r.id) {
+                  <tr class="hover:bg-[#FAF7F2]/50 transition-colors">
+                    <td class="py-3 px-4 font-mono font-bold text-[#6F4E37]">{{ r.receiptCode }}</td>
+                    <td class="py-3 px-4 font-bold text-[#2D2522]">{{ r.supplierName }}</td>
+                    <td class="py-3 px-4">{{ r.itemCount }} món</td>
+                    <td class="py-3 px-4 font-black text-[#6F4E37]">{{ formatNum(r.totalCost) }}đ</td>
+                    <td class="py-3 px-4 text-[#786C65]">{{ formatDateTime(r.createdAt) }}</td>
+                    <td class="py-3 px-4 text-[#786C65] italic">{{ r.notes || '—' }}</td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (receiptsTotalPages > 1) {
+          <div class="p-4 border-t border-[#EFE6DC] flex items-center justify-between text-xs text-[#786C65]">
+            <span>
+              Trang {{ pageReceipts }} / {{ receiptsTotalPages }} (Tổng {{ receipts.length }} phiếu nhập)
+            </span>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                [disabled]="pageReceipts <= 1"
+                (click)="prevReceiptsPage()"
+                class="p-1.5 rounded-lg border border-[#EFE6DC] hover:bg-[#FAF7F2] disabled:opacity-30 disabled:pointer-events-none"
+              >
+                <lucide-icon name="chevron-left" class="w-4 h-4"></lucide-icon>
+              </button>
+              @for (num of receiptsPageNumbers; track num) {
+                <button
+                  type="button"
+                  (click)="pageReceipts = num"
+                  class="w-7 h-7 rounded-lg font-bold"
+                  [ngClass]="pageReceipts === num ? 'bg-[#6F4E37] text-white' : 'border border-[#EFE6DC] hover:bg-[#FAF7F2]'"
+                >
+                  {{ num }}
+                </button>
+              }
+              <button
+                type="button"
+                [disabled]="pageReceipts >= receiptsTotalPages"
+                (click)="nextReceiptsPage()"
+                class="p-1.5 rounded-lg border border-[#EFE6DC] hover:bg-[#FAF7F2] disabled:opacity-30 disabled:pointer-events-none"
+              >
+                <lucide-icon name="chevron-right" class="w-4 h-4"></lucide-icon>
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- TAB 4: AUDITS -->
+    @if (activeTab === 'AUDITS') {
+      <div class="bg-white rounded-3xl border border-[#EFE6DC] shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-[#EFE6DC] flex items-center justify-between">
+          <h3 class="font-extrabold text-sm text-[#2D2522]">Lịch Sử Các Đợt Kiểm Kê Cân Đối Tồn Kho</h3>
+          <button
+            type="button"
+            (click)="showAuditModal = true"
+            class="px-3.5 py-1.5 rounded-xl bg-[#6F4E37] text-white text-xs font-bold hover:bg-[#4A3324]"
+          >
+            + Thực hiện đợt kiểm kê mới
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-[#FAF7F2] text-[#786C65] font-bold uppercase tracking-wider">
+              <tr>
+                <th class="py-3 px-4">Mã kiểm kê</th>
+                <th class="py-3 px-4">Ngày kiểm kê</th>
+                <th class="py-3 px-4">Số mặt hàng kiểm đếm</th>
+                <th class="py-3 px-4">Trạng thái</th>
+                <th class="py-3 px-4">Ghi chú</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#FAF7F2]">
+              @if (pagedAudits.length === 0) {
+                <tr>
+                  <td colspan="5" class="py-8 text-center text-[#786C65]">Chưa có lịch sử kiểm kê nào</td>
+                </tr>
+              } @else {
+                @for (a of pagedAudits; track a.id) {
+                  <tr class="hover:bg-[#FAF7F2]/50 transition-colors">
+                    <td class="py-3 px-4 font-mono font-bold text-[#6F4E37]">{{ a.auditCode }}</td>
+                    <td class="py-3 px-4 text-[#786C65]">{{ formatDateTime(a.auditDate) }}</td>
+                    <td class="py-3 px-4 font-bold text-[#2D2522]">{{ a.items.length || 0 }} món</td>
+                    <td class="py-3 px-4">
+                      <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
+                        Đã cân bằng tồn kho
+                      </span>
+                    </td>
+                    <td class="py-3 px-4 text-[#786C65] italic">{{ a.notes || '—' }}</td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (auditsTotalPages > 1) {
+          <div class="p-4 border-t border-[#EFE6DC] flex items-center justify-between text-xs text-[#786C65]">
+            <span>
+              Trang {{ pageAudits }} / {{ auditsTotalPages }} (Tổng {{ audits.length }} lần kiểm kê)
+            </span>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                [disabled]="pageAudits <= 1"
+                (click)="prevAuditsPage()"
+                class="p-1.5 rounded-lg border border-[#EFE6DC] hover:bg-[#FAF7F2] disabled:opacity-30 disabled:pointer-events-none"
+              >
+                <lucide-icon name="chevron-left" class="w-4 h-4"></lucide-icon>
+              </button>
+              @for (num of auditsPageNumbers; track num) {
+                <button
+                  type="button"
+                  (click)="pageAudits = num"
+                  class="w-7 h-7 rounded-lg font-bold"
+                  [ngClass]="pageAudits === num ? 'bg-[#6F4E37] text-white' : 'border border-[#EFE6DC] hover:bg-[#FAF7F2]'"
+                >
+                  {{ num }}
+                </button>
+              }
+              <button
+                type="button"
+                [disabled]="pageAudits >= auditsTotalPages"
+                (click)="nextAuditsPage()"
+                class="p-1.5 rounded-lg border border-[#EFE6DC] hover:bg-[#FAF7F2] disabled:opacity-30 disabled:pointer-events-none"
+              >
+                <lucide-icon name="chevron-right" class="w-4 h-4"></lucide-icon>
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- Modal Create Purchase Receipt -->
+    @if (showReceiptModal) {
+      <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-6 max-w-2xl w-full border border-[#EFE6DC] shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+          <div class="flex items-center justify-between pb-3 border-b">
+            <div class="flex items-center gap-2">
+              <lucide-icon name="file-text" class="w-5 h-5 text-[#6F4E37]"></lucide-icon>
+              <h3 class="font-black text-base text-[#2D2522]">Tạo Phiếu Nhập Kho Nguyên Liệu Mới</h3>
+            </div>
+            <button type="button" (click)="showReceiptModal = false" class="p-1 hover:opacity-70 text-xs font-bold">
+              [X]
+            </button>
+          </div>
+
+          <form (ngSubmit)="handleSubmitReceipt()" class="space-y-4 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="font-bold text-[#2D2522] block mb-1">Tên Nhà Cung Cấp:</label>
+                <input
+                  type="text"
+                  name="supplierName"
+                  required
+                  placeholder="Công ty CP Thực Phẩm Vàng"
+                  [(ngModel)]="supplierName"
+                  class="w-full px-3 py-2 rounded-xl border border-[#EFE6DC] focus:outline-none focus:border-[#6F4E37]"
+                />
+              </div>
+              <div>
+                <label class="font-bold text-[#2D2522] block mb-1">Ghi Chú Phiếu Nhập:</label>
+                <input
+                  type="text"
+                  name="receiptNotes"
+                  placeholder="Nhập hàng tuần 42..."
+                  [(ngModel)]="receiptNotes"
+                  class="w-full px-3 py-2 rounded-xl border border-[#EFE6DC] focus:outline-none focus:border-[#6F4E37]"
+                />
+              </div>
+            </div>
+
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-[#2D2522]">Danh Sách Mặt Hàng Nhập Kho (Tự Động Sinh Lô FEFO):</span>
+                <button
+                  type="button"
+                  (click)="handleAddReceiptItem()"
+                  class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-bold hover:bg-emerald-100"
+                >
+                  + Thêm dòng
+                </button>
+              </div>
+
+              @for (item of receiptItems; track $index) {
+                <div class="p-3 rounded-2xl bg-[#FAF7F2] border border-[#EFE6DC] space-y-2">
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div>
+                      <label class="font-bold text-[#786C65] block mb-0.5">Nguyên liệu:</label>
+                      <select
+                        [name]="'ing_' + $index"
+                        [(ngModel)]="item.ingredientId"
+                        class="w-full bg-white border border-[#EFE6DC] rounded-xl px-2 py-1.5 font-bold"
+                      >
+                        @for (ing of ingredients; track ing.id) {
+                          <option [ngValue]="ing.id">{{ ing.name }} ({{ ing.unit }})</option>
+                        }
+                      </select>
+                    </div>
+
+                    <div>
+                      <label class="font-bold text-[#786C65] block mb-0.5">Số lượng nhập:</label>
+                      <input
+                        type="number"
+                        [name]="'qty_' + $index"
+                        min="1"
+                        required
+                        [(ngModel)]="item.quantity"
+                        class="w-full bg-white border border-[#EFE6DC] rounded-xl px-2 py-1.5 font-bold"
+                      />
+                    </div>
+
+                    <div>
+                      <label class="font-bold text-[#786C65] block mb-0.5">Đơn giá vốn:</label>
+                      <input
+                        type="number"
+                        [name]="'price_' + $index"
+                        min="0"
+                        required
+                        [(ngModel)]="item.unitPrice"
+                        class="w-full bg-white border border-[#EFE6DC] rounded-xl px-2 py-1.5 font-bold"
+                      />
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                    <div>
+                      <label class="font-bold text-[#786C65] block mb-0.5">Số Lô Hàng (FEFO):</label>
+                      <input
+                        type="text"
+                        [name]="'batch_' + $index"
+                        required
+                        [(ngModel)]="item.batchNumber"
+                        class="w-full bg-white border border-[#EFE6DC] rounded-xl px-2 py-1.5 font-bold font-mono"
+                      />
+                    </div>
+
+                    <div>
+                      <label class="font-bold text-[#786C65] block mb-0.5">Hạn Sử Dụng (EXP):</label>
+                      <input
+                        type="date"
+                        [name]="'exp_' + $index"
+                        required
+                        [(ngModel)]="item.expiryDate"
+                        class="w-full bg-white border border-[#EFE6DC] rounded-xl px-2 py-1.5 font-bold"
+                      />
+                    </div>
+                  </div>
+
+                  @if (receiptItems.length > 1) {
+                    <div class="text-right">
+                      <button
+                        type="button"
+                        (click)="handleRemoveReceiptItem($index)"
+                        class="text-red-600 font-bold hover:underline text-[11px]"
+                      >
+                        Xóa dòng này
+                      </button>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+
+            <div class="flex items-center justify-end gap-3 pt-3 border-t">
+              <button
+                type="button"
+                (click)="showReceiptModal = false"
+                class="px-4 py-2 rounded-xl border border-[#EFE6DC] font-bold text-[#786C65]"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                [disabled]="submitting"
+                class="px-5 py-2 rounded-xl bg-[#6F4E37] text-white font-bold hover:bg-[#4A3324] disabled:opacity-50"
+              >
+                {{ submitting ? 'Đang lưu...' : 'Xác nhận nhập kho' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    }
+
+    <!-- Modal Stock Audit -->
+    @if (showAuditModal) {
+      <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-6 max-w-2xl w-full border border-[#EFE6DC] shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+          <div class="flex items-center justify-between pb-3 border-b">
+            <div class="flex items-center gap-2">
+              <lucide-icon name="clipboard-check" class="w-5 h-5 text-[#6F4E37]"></lucide-icon>
+              <h3 class="font-black text-base text-[#2D2522]">Phiếu Kiểm Kê &amp; Cân Bằng Kho Định Kỳ</h3>
+            </div>
+            <button type="button" (click)="showAuditModal = false" class="p-1 hover:opacity-70 text-xs font-bold">
+              [X]
+            </button>
+          </div>
+
+          <form (ngSubmit)="handleSubmitAudit()" class="space-y-4 text-xs">
+            <div>
+              <label class="font-bold text-[#2D2522] block mb-1">Ghi Chú Đợt Kiểm Kê:</label>
+              <input
+                type="text"
+                name="auditNotes"
+                placeholder="Kiểm kê đầu tuần / cuối tháng..."
+                [(ngModel)]="auditNotes"
+                class="w-full px-3 py-2 rounded-xl border border-[#EFE6DC] focus:outline-none focus:border-[#6F4E37]"
+              />
+            </div>
+
+            <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
+              @for (ing of ingredients; track ing.id) {
+                <div class="p-2.5 rounded-xl bg-[#FAF7F2] flex items-center justify-between gap-3">
+                  <div class="w-48 shrink-0">
+                    <span class="font-bold text-[#2D2522] block">{{ ing.name }}</span>
+                    <span class="text-[10px] text-[#786C65]">
+                      Hệ thống: {{ ing.currentStock }} {{ ing.unit }}
+                    </span>
+                  </div>
+
+                  <div class="flex items-center gap-2">
+                    <span class="text-[10px] font-bold text-[#786C65]">Thực tế:</span>
+                    <input
+                      type="number"
+                      step="any"
+                      [name]="'audit_' + ing.id"
+                      [ngModel]="getAuditQty(ing)"
+                      (ngModelChange)="setAuditQty(ing, $event)"
+                      class="w-24 bg-white border border-[#EFE6DC] rounded-lg px-2 py-1 font-bold text-center"
+                    />
+                    <span class="text-[10px] text-[#786C65]">{{ ing.unit }}</span>
+                  </div>
+
+                  <div class="w-24 text-right">
+                    @if (getAuditVariance(ing) === 0) {
+                      <span class="text-emerald-700 font-bold text-[11px]">Khớp (0)</span>
+                    } @else if (getAuditVariance(ing) > 0) {
+                      <span class="text-blue-700 font-black text-[11px]">
+                        +{{ getAuditVariance(ing) }} {{ ing.unit }}
+                      </span>
+                    } @else {
+                      <span class="text-red-600 font-black text-[11px]">
+                        {{ getAuditVariance(ing) }} {{ ing.unit }}
+                      </span>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+
+            <div class="flex items-center justify-end gap-3 pt-3 border-t">
+              <button
+                type="button"
+                (click)="showAuditModal = false"
+                class="px-4 py-2 rounded-xl border border-[#EFE6DC] font-bold text-[#786C65]"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                [disabled]="submitting"
+                class="px-5 py-2 rounded-xl bg-[#6F4E37] text-white font-bold hover:bg-[#4A3324] disabled:opacity-50"
+              >
+                {{ submitting ? 'Đang xử lý...' : 'Cập nhật và cân kho' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    }
+  </div>
+}

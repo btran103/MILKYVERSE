@@ -1,0 +1,464 @@
+<div class="space-y-6">
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#EFE6DC]">
+    <div>
+      <h1 class="text-2xl sm:text-3xl font-black text-[#2D2522]">
+        Quản Lý Khách Hàng, Nhân Sự &amp; Phân Quyền
+      </h1>
+      <p class="text-xs text-[#786C65] mt-1">
+        Chỉnh sửa thông tin khách hàng, gắn ảnh đại diện từ máy tính và phân quyền nhân viên
+      </p>
+    </div>
+
+    <button
+      type="button"
+      (click)="showCreateModal = true"
+      class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[#6F4E37] text-white text-xs font-bold hover:bg-[#4A3324] shadow-sm transition-all"
+    >
+      <lucide-icon name="user-plus" class="w-4 h-4"></lucide-icon>
+      <span>Thêm Tài Khoản Mới</span>
+    </button>
+  </div>
+
+  @if (msg) {
+    <div
+      class="p-3.5 rounded-2xl text-xs font-bold flex items-center justify-between"
+      [ngClass]="msg.error ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'"
+    >
+      <span>{{ msg.text }}</span>
+      <button type="button" (click)="msg = null" class="p-1 hover:opacity-70">
+        <lucide-icon name="x" class="w-4 h-4"></lucide-icon>
+      </button>
+    </div>
+  }
+
+  <!-- Filter Tabs & Search -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+      @for (tab of roleTabs; track tab.key) {
+        <button
+          type="button"
+          (click)="setFilterRole(tab.key)"
+          class="px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all"
+          [ngClass]="filterRole === tab.key ? 'bg-[#6F4E37] text-white shadow-sm' : 'bg-white border border-[#EFE6DC] text-[#2D2522] hover:bg-[#FAF7F2]'"
+        >
+          {{ tab.label }}
+        </button>
+      }
+    </div>
+
+    <div class="relative w-full sm:w-64">
+      <input
+        type="text"
+        placeholder="Tìm theo tên, email, sđt..."
+        [(ngModel)]="searchQuery"
+        class="w-full pl-9 pr-3 py-2 rounded-xl bg-white border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+      />
+      <lucide-icon name="search" class="w-3.5 h-3.5 text-[#786C65] absolute left-3 top-3"></lucide-icon>
+    </div>
+  </div>
+
+  <!-- Users Table -->
+  <div class="bg-white rounded-3xl border border-[#EFE6DC] shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs">
+        <thead class="bg-[#FAF7F2] border-b border-[#EFE6DC] text-[#786C65] font-bold uppercase tracking-wider">
+          <tr>
+            <th class="py-3 px-4">Ảnh &amp; Họ tên</th>
+            <th class="py-3 px-4">Email &amp; Liên hệ</th>
+            <th class="py-3 px-4">Vai trò hiện tại</th>
+            <th class="py-3 px-4">Trạng thái</th>
+            <th class="py-3 px-4 text-right">Thao tác &amp; Chỉnh sửa</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-[#FAF7F2]">
+          @if (loading) {
+            <tr>
+              <td colspan="5" class="py-12 text-center text-[#786C65]">
+                <lucide-icon name="refresh-cw" class="w-6 h-6 animate-spin mx-auto text-[#6F4E37] mb-2"></lucide-icon>
+                Đang tải danh sách...
+              </td>
+            </tr>
+          } @else if (filteredUsers.length === 0) {
+            <tr>
+              <td colspan="5" class="py-12 text-center text-[#786C65]">
+                Không có người dùng nào phù hợp.
+              </td>
+            </tr>
+          } @else {
+            @for (u of filteredUsers; track u.id) {
+              <tr class="hover:bg-[#FAF7F2]/50 transition-colors">
+                <td class="py-3.5 px-4">
+                  <div class="flex items-center gap-3">
+                    <div
+                      (click)="handleOpenEditModal(u)"
+                      title="Nhấn để sửa thông tin & đổi ảnh"
+                      class="w-10 h-10 rounded-full overflow-hidden border-2 border-[#F7D6D0] bg-[#FAF7F2] shrink-0 flex items-center justify-center cursor-pointer"
+                    >
+                      @if (u.avatarUrl) {
+                        <img [src]="u.avatarUrl" [alt]="u.fullName" class="w-full h-full object-cover" />
+                      } @else {
+                        <span class="font-black text-xs text-[#6F4E37]">
+                          {{ getInitial(u.fullName) }}
+                        </span>
+                      }
+                    </div>
+                    <div>
+                      <div class="font-extrabold text-[#2D2522]">{{ u.fullName }}</div>
+                      <div class="text-[10px] text-[#786C65]">ID: #{{ u.id }}</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="py-3.5 px-4 space-y-0.5">
+                  <div class="flex items-center gap-1.5 text-[#2D2522]">
+                    <lucide-icon name="mail" class="w-3 h-3 text-[#786C65]"></lucide-icon>
+                    <span>{{ u.email }}</span>
+                  </div>
+                  @if (u.phoneNumber) {
+                    <div class="flex items-center gap-1.5 text-[#786C65]">
+                      <lucide-icon name="phone" class="w-3 h-3"></lucide-icon>
+                      <span>{{ u.phoneNumber }}</span>
+                    </div>
+                  }
+                  @if (u.address) {
+                    <div class="flex items-center gap-1.5 text-[11px] text-[#786C65] truncate max-w-xs">
+                      <lucide-icon name="map-pin" class="w-3 h-3 shrink-0"></lucide-icon>
+                      <span class="truncate">{{ u.address }}</span>
+                    </div>
+                  }
+                </td>
+                <td class="py-3.5 px-4">
+                  @switch (u.role) {
+                    @case ('Admin') {
+                      <span class="px-2.5 py-1 rounded-full bg-red-100 text-red-800 text-xs font-black">Quản trị tối cao (Admin)</span>
+                    }
+                    @case ('Manager') {
+                      <span class="px-2.5 py-1 rounded-full bg-purple-100 text-purple-800 text-xs font-black">Cửa hàng trưởng (Manager)</span>
+                    }
+                    @case ('Staff') {
+                      <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-black">Quầy &amp; Bếp (Staff)</span>
+                    }
+                    @case ('WarehouseStaff') {
+                      <span class="px-2.5 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-black">Thủ kho (Warehouse)</span>
+                    }
+                    @case ('DeliveryStaff') {
+                      <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black">Giao hàng (Shipper)</span>
+                    }
+                    @default {
+                      <span class="px-2.5 py-1 rounded-full bg-gray-100 text-gray-700 text-xs font-bold">Khách hàng</span>
+                    }
+                  }
+                </td>
+                <td class="py-3.5 px-4">
+                  @if (u.isActive !== false) {
+                    <span class="inline-flex items-center gap-1 text-emerald-700 font-bold">
+                      <lucide-icon name="check" class="w-3.5 h-3.5"></lucide-icon> Hoạt động
+                    </span>
+                  } @else {
+                    <span class="inline-flex items-center gap-1 text-red-600 font-bold">
+                      <lucide-icon name="x" class="w-3.5 h-3.5"></lucide-icon> Đã khóa
+                    </span>
+                  }
+                </td>
+                <td class="py-3.5 px-4 text-right space-x-1.5 whitespace-nowrap">
+                  <button
+                    type="button"
+                    (click)="handleOpenEditModal(u)"
+                    class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#FAF7F2] border border-[#6F4E37]/40 text-[#6F4E37] hover:bg-[#6F4E37] hover:text-white font-bold text-[11px] transition-colors"
+                  >
+                    <lucide-icon name="edit-2" class="w-3 h-3"></lucide-icon>
+                    <span>Sửa TT &amp; Ảnh</span>
+                  </button>
+
+                  <select
+                    [value]="u.role"
+                    (change)="onRoleSelectChange(u, $event)"
+                    class="bg-white border border-[#EFE6DC] rounded-xl px-2 py-1.5 font-bold text-xs text-[#2D2522] focus:outline-none focus:border-[#6F4E37]"
+                  >
+                    <option value="Customer">Khách hàng</option>
+                    <option value="Staff">Quầy &amp; Bếp (Staff)</option>
+                    <option value="WarehouseStaff">Thủ kho (Warehouse)</option>
+                    <option value="DeliveryStaff">Giao hàng (Shipper)</option>
+                    <option value="Manager">Quản lý (Manager)</option>
+                    <option value="Admin">Quản trị (Admin)</option>
+                  </select>
+
+                  <button
+                    type="button"
+                    (click)="handleRoleChange(u.id, u.role, !(u.isActive !== false))"
+                    class="px-2.5 py-1.5 rounded-xl font-bold text-[11px] transition-colors"
+                    [ngClass]="u.isActive !== false ? 'bg-red-50 text-red-700 hover:bg-red-100' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'"
+                  >
+                    {{ u.isActive !== false ? 'Khóa' : 'Mở khóa' }}
+                  </button>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Modal Sửa Thông Tin Khách Hàng / Nhân Sự & Gắn Ảnh Từ Máy Tính -->
+  @if (editingUser) {
+    <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-lg w-full border border-[#EFE6DC] shadow-2xl space-y-5 max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between pb-3 border-b border-[#EFE6DC]">
+          <div class="flex items-center gap-2">
+            <lucide-icon name="edit-2" class="w-5 h-5 text-[#6F4E37]"></lucide-icon>
+            <h3 class="font-black text-lg text-[#2D2522]">
+              Sửa Thông Tin Khách Hàng / Tài Khoản #{{ editingUser.id }}
+            </h3>
+          </div>
+          <button type="button" (click)="editingUser = null" class="p-1 hover:opacity-70">
+            <lucide-icon name="x" class="w-5 h-5 text-[#786C65]"></lucide-icon>
+          </button>
+        </div>
+
+        <form (ngSubmit)="handleSaveUserEdit()" class="space-y-4 text-xs">
+          <!-- Khung Ảnh Đại Diện -->
+          <div class="flex flex-col items-center text-center p-4 rounded-2xl bg-[#FAF7F2] border border-[#EFE6DC] space-y-3">
+            <div
+              (click)="editFileInput.click()"
+              class="group relative w-24 h-24 rounded-full overflow-hidden border-4 border-white shadow-md bg-white flex items-center justify-center cursor-pointer"
+            >
+              @if (editForm.avatarUrl) {
+                <img [src]="editForm.avatarUrl" [alt]="editForm.fullName" class="w-full h-full object-cover" />
+              } @else {
+                <div class="w-full h-full flex items-center justify-center bg-[#6F4E37] text-white font-black text-2xl">
+                  {{ getInitial(editForm.fullName) }}
+                </div>
+              }
+              <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                <lucide-icon name="camera" class="w-5 h-5"></lucide-icon>
+              </div>
+            </div>
+
+            <input
+              #editFileInput
+              type="file"
+              accept="image/*"
+              (change)="handleUploadEditAvatar($event)"
+              class="hidden"
+            />
+            <button
+              type="button"
+              (click)="editFileInput.click()"
+              class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#6F4E37] text-white text-xs font-bold hover:bg-[#4A3324] shadow-sm transition-all active:scale-95"
+            >
+              <lucide-icon name="camera" class="w-4 h-4 text-[#F7D6D0]"></lucide-icon>
+              <span>Thay Đổi Ảnh Từ Máy Tính</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="font-bold text-[#2D2522] block mb-1">Họ và tên khách hàng *</label>
+              <input
+                type="text"
+                name="editFullName"
+                required
+                [(ngModel)]="editForm.fullName"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-[#EFE6DC] focus:outline-none focus:border-[#6F4E37]"
+              />
+            </div>
+            <div>
+              <label class="font-bold text-[#2D2522] block mb-1">Email *</label>
+              <input
+                type="email"
+                name="editEmail"
+                required
+                [(ngModel)]="editForm.email"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-[#EFE6DC] focus:outline-none focus:border-[#6F4E37]"
+              />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="font-bold text-[#2D2522] block mb-1">Số điện thoại</label>
+              <input
+                type="tel"
+                name="editPhone"
+                [(ngModel)]="editForm.phoneNumber"
+                placeholder="0901234567"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-[#EFE6DC] focus:outline-none focus:border-[#6F4E37]"
+              />
+            </div>
+            <div>
+              <label class="font-bold text-[#2D2522] block mb-1">Vai trò</label>
+              <select
+                name="editRole"
+                [(ngModel)]="editForm.role"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-[#EFE6DC] font-bold focus:outline-none focus:border-[#6F4E37]"
+              >
+                <option value="Customer">Khách hàng (Customer)</option>
+                <option value="Staff">Quầy &amp; Bếp (Staff)</option>
+                <option value="WarehouseStaff">Thủ kho (WarehouseStaff)</option>
+                <option value="DeliveryStaff">Giao hàng (DeliveryStaff)</option>
+                <option value="Manager">Quản lý (Manager)</option>
+                <option value="Admin">Quản trị (Admin)</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="font-bold text-[#2D2522] block mb-1">Địa chỉ nhận hàng</label>
+            <input
+              type="text"
+              name="editAddress"
+              [(ngModel)]="editForm.address"
+              placeholder="Số nhà, đường, phường/xã, quận/huyện..."
+              class="w-full px-3.5 py-2.5 rounded-xl border border-[#EFE6DC] focus:outline-none focus:border-[#6F4E37]"
+            />
+          </div>
+
+          <div>
+            <label class="font-bold text-[#2D2522] block mb-1">
+              Đặt lại mật khẩu mới (Để trống nếu giữ nguyên)
+            </label>
+            <input
+              type="password"
+              name="editNewPassword"
+              [(ngModel)]="editForm.newPassword"
+              placeholder="Nhập mật khẩu mới nếu muốn cấp lại..."
+              class="w-full px-3.5 py-2.5 rounded-xl border border-[#EFE6DC] focus:outline-none focus:border-[#6F4E37]"
+            />
+          </div>
+
+          <div class="pt-2 flex items-center justify-end gap-3">
+            <button
+              type="button"
+              (click)="editingUser = null"
+              class="px-4 py-2.5 rounded-xl border border-[#EFE6DC] font-bold text-[#786C65] hover:bg-[#FAF7F2]"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              [disabled]="submitting"
+              class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#6F4E37] text-white font-bold hover:bg-[#4A3324] shadow-sm disabled:opacity-50"
+            >
+              <lucide-icon name="save" class="w-3.5 h-3.5"></lucide-icon>
+              <span>{{ submitting ? 'Đang lưu...' : 'Lưu Thông Tin Khách Hàng' }}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- Modal Create Employee -->
+  @if (showCreateModal) {
+    <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-lg w-full border border-[#EFE6DC] shadow-2xl space-y-5 animate-in fade-in zoom-in duration-200">
+        <div class="flex items-center justify-between pb-3 border-b border-[#EFE6DC]">
+          <div class="flex items-center gap-2">
+            <lucide-icon name="user-plus" class="w-5 h-5 text-[#6F4E37]"></lucide-icon>
+            <h3 class="font-black text-lg text-[#2D2522]">Tạo Tài Khoản Mới</h3>
+          </div>
+          <button type="button" (click)="showCreateModal = false" class="p-1 hover:opacity-70">
+            <lucide-icon name="x" class="w-5 h-5 text-[#786C65]"></lucide-icon>
+          </button>
+        </div>
+
+        <form (ngSubmit)="handleCreateEmployee()" class="space-y-4 text-xs">
+          <div>
+            <label class="font-bold text-[#2D2522] block mb-1">Họ Và Tên:</label>
+            <input
+              type="text"
+              name="createFullName"
+              required
+              placeholder="Ví dụ: Nguyễn Văn A"
+              [(ngModel)]="createForm.fullName"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-[#EFE6DC] focus:outline-none focus:border-[#6F4E37]"
+            />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="font-bold text-[#2D2522] block mb-1">Email:</label>
+              <input
+                type="email"
+                name="createEmail"
+                required
+                placeholder="user@milkyverse.com"
+                [(ngModel)]="createForm.email"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-[#EFE6DC] focus:outline-none focus:border-[#6F4E37]"
+              />
+            </div>
+
+            <div>
+              <label class="font-bold text-[#2D2522] block mb-1">Mật Khẩu Khởi Tạo:</label>
+              <input
+                type="password"
+                name="createPassword"
+                required
+                placeholder="Mật khẩu ít nhất 8 ký tự"
+                [(ngModel)]="createForm.password"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-[#EFE6DC] focus:outline-none focus:border-[#6F4E37]"
+              />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="font-bold text-[#2D2522] block mb-1">Số Điện Thoại:</label>
+              <input
+                type="tel"
+                name="createPhone"
+                placeholder="090..."
+                [(ngModel)]="createForm.phoneNumber"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-[#EFE6DC] focus:outline-none focus:border-[#6F4E37]"
+              />
+            </div>
+
+            <div>
+              <label class="font-bold text-[#2D2522] block mb-1">Vai Trò Phân Bổ:</label>
+              <select
+                name="createRole"
+                [(ngModel)]="createForm.role"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-[#EFE6DC] font-bold focus:outline-none focus:border-[#6F4E37]"
+              >
+                <option value="Customer">Khách hàng (Customer)</option>
+                <option value="Staff">Quầy &amp; Bếp (Staff)</option>
+                <option value="WarehouseStaff">Thủ kho (WarehouseStaff)</option>
+                <option value="DeliveryStaff">Giao hàng (DeliveryStaff)</option>
+                <option value="Manager">Quản lý (Manager)</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="font-bold text-[#2D2522] block mb-1">Địa Chỉ:</label>
+            <input
+              type="text"
+              name="createAddress"
+              placeholder="Ví dụ: Quận 1, TP.HCM"
+              [(ngModel)]="createForm.address"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-[#EFE6DC] focus:outline-none focus:border-[#6F4E37]"
+            />
+          </div>
+
+          <div class="pt-2 flex items-center justify-end gap-3">
+            <button
+              type="button"
+              (click)="showCreateModal = false"
+              class="px-4 py-2.5 rounded-xl border border-[#EFE6DC] font-bold text-[#786C65] hover:bg-[#FAF7F2]"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              [disabled]="submitting"
+              class="px-5 py-2.5 rounded-xl bg-[#6F4E37] text-white font-bold hover:bg-[#4A3324] shadow-sm disabled:opacity-50"
+            >
+              {{ submitting ? 'Đang tạo...' : 'Xác nhận tạo tài khoản' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+</div>

@@ -1,0 +1,295 @@
+<div class="max-w-md mx-auto px-4 py-16 space-y-6">
+  <!-- Header Banner -->
+  <div class="text-center space-y-2">
+    <div class="w-16 h-16 rounded-full overflow-hidden bg-white border border-[#EFE6DC] shadow-md flex items-center justify-center mx-auto p-1">
+      @if (step === 1) {
+        <img
+          src="/logo.png"
+          alt="MilkyVerse Logo"
+          width="64"
+          height="64"
+          class="w-full h-full object-cover rounded-full"
+        />
+      } @else {
+        <lucide-icon name="shield-check" class="w-8 h-8 text-[#6F4E37]"></lucide-icon>
+      }
+    </div>
+    <h1 class="text-2xl font-black text-[#2D2522]">
+      {{ step === 1 ? 'Tạo Tài Khoản Mới' : 'Xác Thực Mã OTP' }}
+    </h1>
+    <p class="text-xs text-[#786C65]">
+      {{
+        step === 1
+          ? 'Đăng ký thành viên MilkyVerse và kích hoạt bảo mật tài khoản bằng OTP thật'
+          : 'Hệ thống đã gửi mã xác nhận 6 số đến: ' + email
+      }}
+    </p>
+  </div>
+
+  <!-- Progress Pill Indicator -->
+  <div class="flex items-center justify-center gap-2 text-xs">
+    <div
+      class="flex items-center gap-1.5 px-3 py-1 rounded-full font-bold transition-all"
+      [ngClass]="step === 1 ? 'bg-[#6F4E37] text-white shadow-xs' : 'bg-[#EFE6DC] text-[#786C65]'"
+    >
+      <span>1. Thông tin</span>
+    </div>
+    <div class="w-4 h-0.5 bg-[#EFE6DC]"></div>
+    <div
+      class="flex items-center gap-1.5 px-3 py-1 rounded-full font-bold transition-all"
+      [ngClass]="step === 2 ? 'bg-[#6F4E37] text-white shadow-xs' : 'bg-[#EFE6DC] text-[#786C65]'"
+    >
+      <span>2. Xác thực OTP</span>
+    </div>
+  </div>
+
+  @if (error) {
+    <div class="p-3.5 rounded-2xl bg-red-50 text-red-700 border border-red-200 text-xs flex items-center gap-2.5 animate-in fade-in">
+      <lucide-icon name="alert-circle" class="w-4 h-4 shrink-0"></lucide-icon>
+      <span>{{ error }}</span>
+    </div>
+  }
+
+  <!-- BƯỚC 1: ĐIỀN THÔNG TIN TÀI KHOẢN -->
+  @if (step === 1) {
+    <form
+      (ngSubmit)="handleInitialSubmit()"
+      novalidate
+      class="bg-white p-6 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-4"
+    >
+      <div>
+        <label class="text-xs font-bold text-[#2D2522] block mb-1">Họ và tên *</label>
+        <div class="relative">
+          <input
+            type="text"
+            name="fullName"
+            required
+            placeholder="Ví dụ: Hoàng Mai"
+            [(ngModel)]="fullName"
+            class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+          />
+          <lucide-icon name="user" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3"></lucide-icon>
+        </div>
+      </div>
+
+      <div>
+        <label class="text-xs font-bold text-[#2D2522] block mb-1">Email đăng ký (nhận OTP thật) *</label>
+        <div class="relative">
+          <input
+            type="email"
+            name="email"
+            required
+            placeholder="ten&#64;vidu.com"
+            [(ngModel)]="email"
+            class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+          />
+          <lucide-icon name="mail" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3"></lucide-icon>
+        </div>
+      </div>
+
+      <div>
+        <label class="text-xs font-bold text-[#2D2522] block mb-1">Số điện thoại</label>
+        <div class="relative">
+          <input
+            type="tel"
+            name="phoneNumber"
+            placeholder="0901234567"
+            [(ngModel)]="phoneNumber"
+            class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+          />
+          <lucide-icon name="phone" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3"></lucide-icon>
+        </div>
+      </div>
+
+      <!-- MẬT KHẨU CÓ ẨN / HIỆN & TIÊU CHUẨN BẢO MẬT -->
+      <div>
+        <label class="text-xs font-bold text-[#2D2522] block mb-1">Mật khẩu *</label>
+        <div class="relative">
+          <input
+            [type]="showPassword ? 'text' : 'password'"
+            name="password"
+            required
+            placeholder="Ví dụ: Milky&#64;2026"
+            [(ngModel)]="password"
+            class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+          />
+          <lucide-icon name="lock" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3"></lucide-icon>
+          <button
+            type="button"
+            (click)="showPassword = !showPassword"
+            class="absolute right-3.5 top-3 text-[#786C65] hover:text-[#2D2522] transition-colors"
+            [attr.aria-label]="showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'"
+          >
+            @if (showPassword) {
+              <lucide-icon name="eye-off" class="w-4 h-4"></lucide-icon>
+            } @else {
+              <lucide-icon name="eye" class="w-4 h-4"></lucide-icon>
+            }
+          </button>
+        </div>
+
+        <!-- Checklist Tiêu Chuẩn Mật Khẩu -->
+        <div class="mt-2.5 p-3 rounded-2xl bg-[#FAF7F2] border border-[#EFE6DC] space-y-1.5 text-[11px]">
+          <span class="font-bold text-[#6F4E37] block">Yêu cầu bảo mật mật khẩu:</span>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1 pt-1">
+            <div class="flex items-center gap-1.5" [ngClass]="hasMinLength ? 'text-emerald-700 font-semibold' : 'text-[#786C65]'">
+              <lucide-icon name="check" class="w-3.5 h-3.5" [ngClass]="hasMinLength ? 'text-emerald-600' : 'text-gray-300'"></lucide-icon>
+              <span>Ít nhất 8 ký tự</span>
+            </div>
+            <div class="flex items-center gap-1.5" [ngClass]="hasUpperCase ? 'text-emerald-700 font-semibold' : 'text-[#786C65]'">
+              <lucide-icon name="check" class="w-3.5 h-3.5" [ngClass]="hasUpperCase ? 'text-emerald-600' : 'text-gray-300'"></lucide-icon>
+              <span>Có chữ in HOA (A-Z)</span>
+            </div>
+            <div class="flex items-center gap-1.5" [ngClass]="hasLowerCase ? 'text-emerald-700 font-semibold' : 'text-[#786C65]'">
+              <lucide-icon name="check" class="w-3.5 h-3.5" [ngClass]="hasLowerCase ? 'text-emerald-600' : 'text-gray-300'"></lucide-icon>
+              <span>Có chữ thường (a-z)</span>
+            </div>
+            <div class="flex items-center gap-1.5" [ngClass]="hasNumber ? 'text-emerald-700 font-semibold' : 'text-[#786C65]'">
+              <lucide-icon name="check" class="w-3.5 h-3.5" [ngClass]="hasNumber ? 'text-emerald-600' : 'text-gray-300'"></lucide-icon>
+              <span>Có chữ số (0-9)</span>
+            </div>
+            <div class="flex items-center gap-1.5 sm:col-span-2" [ngClass]="hasSpecialChar ? 'text-emerald-700 font-semibold' : 'text-[#786C65]'">
+              <lucide-icon name="check" class="w-3.5 h-3.5" [ngClass]="hasSpecialChar ? 'text-emerald-600' : 'text-gray-300'"></lucide-icon>
+              <span>Có ký tự đặc biệt (!&#64;#$%^&amp;*...)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <label class="text-xs font-bold text-[#2D2522] block mb-1">Xác nhận mật khẩu *</label>
+        <div class="relative">
+          <input
+            [type]="showConfirmPassword ? 'text' : 'password'"
+            name="confirmPassword"
+            required
+            placeholder="Nhập lại chính xác mật khẩu"
+            [(ngModel)]="confirmPassword"
+            class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+          />
+          <lucide-icon name="lock" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3"></lucide-icon>
+          <button
+            type="button"
+            (click)="showConfirmPassword = !showConfirmPassword"
+            class="absolute right-3.5 top-3 text-[#786C65] hover:text-[#2D2522] transition-colors"
+            [attr.aria-label]="showConfirmPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'"
+          >
+            @if (showConfirmPassword) {
+              <lucide-icon name="eye-off" class="w-4 h-4"></lucide-icon>
+            } @else {
+              <lucide-icon name="eye" class="w-4 h-4"></lucide-icon>
+            }
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <label class="text-xs font-bold text-[#2D2522] block mb-1">Địa chỉ giao hàng</label>
+        <div class="relative">
+          <input
+            type="text"
+            name="address"
+            placeholder="Số nhà, tên đường, quận/huyện..."
+            [(ngModel)]="address"
+            class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+          />
+          <lucide-icon name="map-pin" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3"></lucide-icon>
+        </div>
+      </div>
+
+      @if (error) {
+        <div class="p-3.5 rounded-2xl bg-red-50 text-red-700 border border-red-200 text-xs flex items-center gap-2.5 animate-in fade-in">
+          <lucide-icon name="alert-circle" class="w-4 h-4 shrink-0"></lucide-icon>
+          <span>{{ error }}</span>
+        </div>
+      }
+
+      <button
+        type="submit"
+        [disabled]="loading || !isPasswordValid"
+        class="w-full py-3.5 rounded-2xl bg-[#6F4E37] text-white font-bold text-xs hover:bg-[#4A3324] shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+      >
+        <span>{{ loading ? 'Đang gửi mã OTP...' : 'Đăng Ký & Nhận Mã OTP' }}</span>
+        <lucide-icon name="arrow-right" class="w-4 h-4"></lucide-icon>
+      </button>
+
+      <p class="text-center text-xs text-[#786C65] pt-2">
+        Đã có tài khoản?
+        <a routerLink="/auth/login" class="font-bold text-[#6F4E37] hover:underline">
+          Đăng nhập ngay
+        </a>
+      </p>
+    </form>
+  }
+
+  <!-- BƯỚC 2: XÁC THỰC MÃ OTP 6 CHỮ SỐ -->
+  @if (step === 2) {
+    <form
+      (ngSubmit)="handleVerifyAndRegister()"
+      class="bg-white p-6 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-5 animate-in fade-in"
+    >
+      <div class="text-center space-y-1">
+        <h3 class="text-sm font-black text-[#2D2522]">Nhập mã OTP 6 chữ số từ Email</h3>
+        <p class="text-xs text-[#786C65]">
+          Hệ thống đã gửi mã xác thực 6 số từ <strong>milkyverse103&#64;gmail.com</strong> đến hộp thư: <br />
+          <strong class="text-[#6F4E37]">{{ email }}</strong>
+        </p>
+      </div>
+
+      <div>
+        <label class="text-xs font-bold text-[#2D2522] block mb-1 text-center">
+          Mã xác thực 6 số (Hiệu lực 5 phút)
+        </label>
+        <div class="relative max-w-xs mx-auto">
+          <input
+            type="text"
+            name="verificationCode"
+            required
+            maxlength="6"
+            placeholder="••••••"
+            [ngModel]="verificationCode"
+            (ngModelChange)="onVerificationCodeInput($event)"
+            class="w-full py-3 rounded-2xl bg-[#FAF7F2] border border-[#EFE6DC] text-center text-2xl font-mono tracking-[0.5em] font-black text-[#6F4E37] focus:outline-none focus:border-[#6F4E37]"
+          />
+        </div>
+        <p class="text-[10px] text-center text-[#786C65] mt-1.5">
+          Kiểm tra hộp thư đến hoặc mục Thư rác (Spam) trong email của bạn.
+        </p>
+      </div>
+
+      <div class="flex flex-col gap-2 pt-2">
+        <button
+          type="submit"
+          [disabled]="loading || verificationCode.length !== 6"
+          class="w-full py-3.5 rounded-2xl bg-[#6F4E37] text-white font-bold text-xs hover:bg-[#4A3324] shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+        >
+          <span>{{ loading ? 'Đang xác thực tài khoản...' : 'Xác Nhận & Hoàn Tất Đăng Ký' }}</span>
+          <lucide-icon name="check" class="w-4 h-4"></lucide-icon>
+        </button>
+
+        <div class="flex items-center justify-between text-xs pt-2">
+          <button
+            type="button"
+            (click)="step = 1"
+            class="text-[#786C65] hover:text-[#2D2522] flex items-center gap-1 font-semibold"
+          >
+            <lucide-icon name="arrow-left" class="w-3.5 h-3.5"></lucide-icon>
+            <span>Sửa thông tin</span>
+          </button>
+
+          <button
+            type="button"
+            [disabled]="otpCountdown > 0 || isSendingOtp"
+            (click)="handleResendOtp()"
+            class="text-[#6F4E37] hover:underline font-bold disabled:opacity-50 disabled:no-underline flex items-center gap-1"
+          >
+            <lucide-icon name="refresh-cw" class="w-3.5 h-3.5" [ngClass]="isSendingOtp ? 'animate-spin' : ''"></lucide-icon>
+            <span>
+              {{ otpCountdown > 0 ? 'Gửi lại mã (' + otpCountdown + 's)' : 'Gửi lại mã OTP' }}
+            </span>
+          </button>
+        </div>
+      </div>
+    </form>
+  }
+</div>

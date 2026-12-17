@@ -1,0 +1,167 @@
+<section class="relative overflow-hidden bg-gradient-to-b from-[#F7D6D0]/30 via-[#FAF7F2] to-[#FAF7F2] py-16 md:py-24 border-b border-[#EFE6DC]">
+  <div class="absolute top-10 left-1/4 w-72 h-72 bg-[#F7D6D0]/40 rounded-full blur-3xl -z-10 animate-subtle"></div>
+  <div class="absolute bottom-10 right-1/4 w-96 h-96 bg-[#C5A059]/15 rounded-full blur-3xl -z-10"></div>
+
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+      <!-- Left Content -->
+      <div class="lg:col-span-7 space-y-6 text-center lg:text-left">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#EFE6DC] shadow-sm text-xs font-bold text-[#6F4E37]">
+          <img src="/logo.png" alt="MilkyVerse" class="w-5 h-5 object-contain rounded-full" />
+          <span>Vũ Trụ Trà Sữa Đột Phá MilkyVerse 2026</span>
+        </div>
+
+        <h1 class="text-4xl sm:text-5xl lg:text-6xl font-black text-[#2D2522] tracking-tight leading-[1.15]">
+          Khám Phá Vũ Trụ <br />
+          <span class="bg-gradient-to-r from-[#6F4E37] via-[#8B5A2B] to-[#D4A373] bg-clip-text text-transparent">
+            MILKYVERSE
+          </span>
+          Tích Hợp AI
+        </h1>
+
+        <p class="text-base sm:text-lg text-[#786C65] max-w-2xl leading-relaxed mx-auto lg:mx-0">
+          Tự do sáng tạo ly trà sữa chuẩn gu độc bản cùng <strong>DIY Drink Studio</strong> hoặc để
+          <strong>AI Barista</strong> thấu hiểu tâm trạng và khẩu vị của bạn để gợi ý công thức hoàn hảo nhất.
+        </p>
+
+        <!-- Action CTA Buttons -->
+        <div class="flex flex-wrap items-center justify-center lg:justify-start gap-4 pt-2">
+          <a
+            routerLink="/diy"
+            class="flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-[#6F4E37] text-white font-bold text-base hover:bg-[#4A3324] hover:shadow-lg hover:shadow-[#6F4E37]/25 transition-all transform hover:-translate-y-0.5"
+          >
+            <lucide-icon name="cup-soda" class="w-5 h-5 text-[#F7D6D0]"></lucide-icon>
+            <span>DIY Drink Studio (Tự Phối)</span>
+          </a>
+
+          <a
+            routerLink="/ai-barista"
+            class="flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-white border border-[#6F4E37] text-[#6F4E37] font-bold text-base hover:bg-[#FAF7F2] transition-all shadow-sm"
+          >
+            <lucide-icon name="bot" class="w-5 h-5 text-[#6F4E37]"></lucide-icon>
+            <span>Hỏi AI Barista</span>
+          </a>
+
+          <a
+            routerLink="/menu"
+            class="flex items-center gap-1.5 px-4 py-3.5 text-sm font-bold text-[#786C65] hover:text-[#6F4E37] transition-colors"
+          >
+            <span>Xem menu</span>
+            <lucide-icon name="arrow-right" class="w-4 h-4"></lucide-icon>
+          </a>
+        </div>
+
+        <!-- Trust Badges -->
+        <div class="pt-6 border-t border-[#EFE6DC] grid grid-cols-3 gap-4 text-left">
+          <div class="flex items-center gap-2.5">
+            <lucide-icon name="shield-check" class="w-5 h-5 text-[#4E7D55] shrink-0"></lucide-icon>
+            <span class="text-xs text-[#2D2522] font-semibold">
+              100% Sữa tươi Đà Lạt
+            </span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <lucide-icon name="truck" class="w-5 h-5 text-[#6F4E37] shrink-0"></lucide-icon>
+            <span class="text-xs text-[#2D2522] font-semibold">
+              Giao hỏa tốc 30 phút
+            </span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <lucide-icon name="star" class="w-5 h-5 text-[#C5A059] fill-[#C5A059] shrink-0"></lucide-icon>
+            <span class="text-xs text-[#2D2522] font-semibold">
+              4.9/5 ★ (10k+ đánh giá)
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Featured Interactive Carousel Card -->
+      <div class="lg:col-span-5 relative flex flex-col items-center">
+        <div class="relative flex items-center justify-center w-full max-w-[420px]">
+          <!-- Nút Lùi Trang (Previous) -->
+          <button
+            type="button"
+            (click)="handlePrev($event)"
+            aria-label="Món trước"
+            class="absolute left-0 sm:-left-4 z-20 w-10 h-10 rounded-full bg-white/95 hover:bg-[#6F4E37] text-[#6F4E37] hover:text-white border border-[#EFE6DC] shadow-lg flex items-center justify-center transition-all hover:scale-110 active:scale-95 cursor-pointer"
+          >
+            <lucide-icon name="chevron-left" class="w-5 h-5"></lucide-icon>
+          </button>
+
+          <!-- Thẻ Sản Phẩm Nổi Bật -->
+          <a
+            [routerLink]="activeSlide.route"
+            [queryParams]="activeSlide.queryParams"
+            class="group relative block w-72 sm:w-80 md:w-[340px] aspect-[3/4] rounded-3xl overflow-hidden shadow-2xl border-4 border-white cursor-pointer transition-all duration-300 hover:shadow-[#6F4E37]/25"
+          >
+            <img
+              [src]="activeSlide.imageUrl"
+              [alt]="activeSlide.name"
+              (error)="onImgError($event)"
+              class="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-700"
+            />
+
+            <!-- Số trang góc trên bên trái -->
+            <div class="absolute top-4 left-4 z-10 px-3 py-1 rounded-full bg-black/50 backdrop-blur-md text-white text-xs font-bold flex items-center gap-1.5 border border-white/20">
+              <lucide-icon name="sparkles" class="w-3.5 h-3.5 text-[#F7D6D0]"></lucide-icon>
+              <span>{{ safeIndex + 1 }} / {{ totalSlides }}</span>
+            </div>
+
+            <!-- Logo tròn góc trên bên phải -->
+            <div class="absolute top-4 right-4 z-10 w-11 h-11 rounded-full bg-white/95 backdrop-blur-md p-1 border border-white/80 shadow-lg flex items-center justify-center overflow-hidden">
+              <img src="/logo.png" alt="MilkyVerse" class="w-full h-full object-cover rounded-full" />
+            </div>
+
+            <!-- Thông tin món & Nút Xem Chi Tiết -->
+            <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent flex flex-col justify-end p-6 text-white transition-all">
+              <span class="text-[10px] font-bold uppercase tracking-wider bg-[#6F4E37] px-2.5 py-1 rounded-md w-fit mb-2 shadow-sm">
+                {{ activeSlide.badge }}
+              </span>
+              <h3 class="text-xl font-extrabold leading-snug group-hover:text-[#F7D6D0] transition-colors line-clamp-1">
+                {{ activeSlide.name }}
+              </h3>
+              <p class="text-xs text-white/85 mt-1 line-clamp-2 leading-relaxed">
+                {{ activeSlide.description }}
+              </p>
+              <div class="flex items-center justify-between mt-3 pt-2 border-t border-white/20">
+                <p class="text-lg font-black text-[#F7D6D0]">
+                  {{ formatPrice(activeSlide.price) }}
+                </p>
+                <span class="inline-flex items-center gap-1 text-xs font-bold bg-white/20 group-hover:bg-[#6F4E37] backdrop-blur-sm px-3 py-1.5 rounded-xl transition-colors">
+                  <span>Xem chi tiết</span>
+                  <lucide-icon name="arrow-right" class="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform"></lucide-icon>
+                </span>
+              </div>
+            </div>
+          </a>
+
+          <!-- Nút Tới Trang (Next) -->
+          <button
+            type="button"
+            (click)="handleNext($event)"
+            aria-label="Món tiếp theo"
+            class="absolute right-0 sm:-right-4 z-20 w-10 h-10 rounded-full bg-white/95 hover:bg-[#6F4E37] text-[#6F4E37] hover:text-white border border-[#EFE6DC] shadow-lg flex items-center justify-center transition-all hover:scale-110 active:scale-95 cursor-pointer"
+          >
+            <lucide-icon name="chevron-right" class="w-5 h-5"></lucide-icon>
+          </button>
+        </div>
+
+        <!-- Thanh Phân Trang -->
+        <div class="flex items-center justify-center gap-2 mt-5 bg-white/80 backdrop-blur-sm px-4 py-2 rounded-full border border-[#EFE6DC] shadow-sm">
+          @for (slide of slides; track slide.id) {
+            <button
+              type="button"
+              (click)="selectSlide($index)"
+              [attr.aria-label]="'Chuyển đến trang ' + ($index + 1) + ': ' + slide.name"
+              class="h-2.5 rounded-full transition-all duration-300 cursor-pointer"
+              [ngClass]="
+                $index === safeIndex
+                  ? 'w-8 bg-[#6F4E37]'
+                  : 'w-2.5 bg-[#D8C7B5] hover:bg-[#9C7A5E]'
+              "
+            ></button>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
