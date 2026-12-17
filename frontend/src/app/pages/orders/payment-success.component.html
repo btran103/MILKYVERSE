@@ -1,0 +1,115 @@
+@if (loading()) {
+  <div class="max-w-xl mx-auto px-4 py-24 text-center space-y-4">
+    <div
+      class="w-12 h-12 border-4 border-[#6F4E37] border-t-transparent rounded-full animate-spin mx-auto"
+    ></div>
+    <p class="text-xs font-bold text-[#786C65]">Đang kiểm tra kết quả thanh toán SePay...</p>
+  </div>
+} @else {
+  <div class="max-w-2xl mx-auto px-4 py-16 text-center space-y-6">
+    <!-- Success Badge -->
+    <div
+      class="w-20 h-20 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-lg ring-8 ring-emerald-50"
+    >
+      <lucide-icon name="check-circle-2" class="w-12 h-12"></lucide-icon>
+    </div>
+
+    <div class="space-y-2">
+      <div
+        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold border border-emerald-200"
+      >
+        <lucide-icon name="sparkles" class="w-3.5 h-3.5 text-emerald-600"></lucide-icon>
+        <span>Xác Nhận Tiền Thật Thành Công Qua SePay (TPBank)</span>
+      </div>
+      <h1 class="text-3xl font-black text-[#2D2522]">THANH TOÁN THÀNH CÔNG!</h1>
+      <p class="text-sm text-[#786C65] max-w-md mx-auto">
+        Cảm ơn bạn! Đơn hàng đã được nhận tiền thật và tự động xác nhận vào hệ thống pha chế
+        MilkyVerse.
+      </p>
+    </div>
+
+    <!-- Bill Card -->
+    <div
+      class="bg-white rounded-3xl p-6 sm:p-7 border border-[#EFE6DC] shadow-md text-left space-y-4"
+    >
+      <div class="flex items-center justify-between pb-4 border-b border-[#FAF7F2]">
+        <div class="flex items-center gap-2">
+          <lucide-icon name="receipt" class="w-5 h-5 text-[#6F4E37]"></lucide-icon>
+          <h3 class="font-extrabold text-sm text-[#2D2522]">Biên Lai Giao Dịch SePay</h3>
+        </div>
+        <span
+          class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold"
+        >
+          ĐÃ THANH TOÁN
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div class="bg-[#FAF7F2] p-3 rounded-2xl">
+          <span class="text-[#786C65] block mb-1">Mã đơn hàng:</span>
+          <strong class="font-mono text-sm text-[#2D2522]">
+            #{{ order()?.orderCode || 'MV2026' }}
+          </strong>
+        </div>
+
+        <div class="bg-[#FAF7F2] p-3 rounded-2xl">
+          <span class="text-[#786C65] block mb-1">Ngân hàng thụ hưởng:</span>
+          <strong class="text-[#2D2522] flex items-center gap-1.5">
+            <lucide-icon name="building-2" class="w-3.5 h-3.5 text-purple-600"></lucide-icon>
+            <span>TPBank ({{ sePayInfo()?.accountNumber || '00000546' }})</span>
+          </strong>
+        </div>
+
+        <div class="bg-[#FAF7F2] p-3 rounded-2xl">
+          <span class="text-[#786C65] block mb-1">Chủ tài khoản:</span>
+          <strong class="text-sm font-bold text-[#2D2522]">
+            {{ sePayInfo()?.accountName || 'HA BAO TRAN' }}
+          </strong>
+        </div>
+
+        <div class="bg-[#FAF7F2] p-3 rounded-2xl">
+          <span class="text-[#786C65] block mb-1">Số tiền thanh toán:</span>
+          <strong class="text-sm font-black text-emerald-700">
+            {{ formatVnd(order()?.totalAmount || sePayInfo()?.amount || 0) }}
+          </strong>
+        </div>
+      </div>
+
+      @if (order(); as ord) {
+        <div class="pt-2 border-t border-[#FAF7F2] text-xs text-[#786C65] space-y-1.5">
+          <div class="flex items-center gap-2">
+            <lucide-icon name="phone" class="w-3.5 h-3.5 text-[#6F4E37]"></lucide-icon>
+            <span>
+              Người nhận: <strong>{{ ord.customerName }}</strong> ({{ ord.customerPhone }})
+            </span>
+          </div>
+          <div class="flex items-center gap-2">
+            <lucide-icon name="map-pin" class="w-3.5 h-3.5 text-[#6F4E37]"></lucide-icon>
+            <span>Địa chỉ: {{ ord.shippingAddress }}</span>
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+      @if (order(); as ord) {
+        <a
+          [routerLink]="['/orders', ord.id]"
+          class="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-[#6F4E37] text-white font-bold text-xs hover:bg-[#4A3324] shadow-md transition-all flex items-center justify-center gap-2"
+        >
+          <lucide-icon name="package" class="w-4 h-4"></lucide-icon>
+          <span>Theo Dõi Đơn Hàng #{{ ord.orderCode }}</span>
+        </a>
+      }
+
+      <a
+        routerLink="/menu"
+        class="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-white border border-[#EFE6DC] text-[#2D2522] font-bold text-xs hover:bg-[#FAF7F2] transition-all flex items-center justify-center gap-2"
+      >
+        <span>Tiếp Tục Mua Sắm</span>
+        <lucide-icon name="arrow-right" class="w-4 h-4"></lucide-icon>
+      </a>
+    </div>
+  </div>
+}

@@ -1,0 +1,15 @@
+<div class="min-h-screen flex flex-col bg-[#FAF7F2] text-[#2D2522]">
+  <app-navbar></app-navbar>
+  <app-announcement-marquee></app-announcement-marquee>
+  <main class="flex-1">
+    <router-outlet></router-outlet>
+  </main>
+  <app-footer></app-footer>
+  <app-ai-barista-widget></app-ai-barista-widget>
+
+  <app-auth-required-modal
+    [isOpen]="cart.showAuthModal()"
+    [message]="cart.authModalMsg()"
+    (closeModal)="cart.closeAuthModal()"
+  ></app-auth-required-modal>
+</div>
