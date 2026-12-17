@@ -1,0 +1,182 @@
+@if (auth.user()) {
+  <div class="min-h-[60vh] flex flex-col items-center justify-center space-y-4">
+    <div class="w-12 h-12 border-4 border-[#6F4E37] border-t-transparent rounded-full animate-spin"></div>
+    <p class="text-xs font-bold text-[#786C65]">Bạn đã đăng nhập. Đang chuyển hướng...</p>
+  </div>
+} @else {
+  <div class="min-h-[75vh] flex items-center justify-center px-4 py-12">
+    <div class="w-full max-w-md space-y-6">
+      <!-- Header -->
+      <div class="text-center space-y-2">
+        <div class="w-16 h-16 rounded-full overflow-hidden bg-white border border-[#EFE6DC] shadow-md flex items-center justify-center mx-auto p-1">
+          <img
+            src="/logo.png"
+            alt="MilkyVerse Logo"
+            width="64"
+            height="64"
+            class="w-full h-full object-cover rounded-full"
+          />
+        </div>
+        <h1 class="text-2xl font-black text-[#2D2522]">
+          Đăng Nhập MilkyVerse
+        </h1>
+        <p class="text-xs text-[#786C65]">
+          Chào mừng bạn quay trở lại với thế giới trà sữa MilkyVerse
+        </p>
+      </div>
+
+      <!-- Error message -->
+      @if (error) {
+        <div class="p-3.5 rounded-2xl bg-red-50 text-red-700 border border-red-200 text-xs flex items-center gap-2">
+          <lucide-icon name="alert-circle" class="w-4 h-4 shrink-0"></lucide-icon>
+          <span>{{ error }}</span>
+        </div>
+      }
+
+      <!-- Login Form -->
+      <form
+        (ngSubmit)="handleSubmit()"
+        class="bg-white p-6 sm:p-8 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-4"
+      >
+        <div>
+          <label for="login-email" class="text-xs font-bold text-[#2D2522] block mb-1">
+            Email
+          </label>
+          <div class="relative">
+            <input
+              #emailInput
+              id="login-email"
+              name="email"
+              type="email"
+              required
+              autocomplete="username"
+              placeholder="ten@vidu.com"
+              [(ngModel)]="email"
+              class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+            />
+            <lucide-icon name="mail" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3 pointer-events-none"></lucide-icon>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="login-password" class="text-xs font-bold text-[#2D2522]">
+              Mật khẩu
+            </label>
+            <a
+              routerLink="/auth/forgot-password"
+              class="text-[11px] font-semibold text-[#6F4E37] hover:underline"
+            >
+              Quên mật khẩu?
+            </a>
+          </div>
+          <div class="relative">
+            <input
+              id="login-password"
+              name="password"
+              [type]="showPassword ? 'text' : 'password'"
+              required
+              autocomplete="current-password"
+              placeholder="••••••••"
+              [(ngModel)]="password"
+              class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+            />
+            <lucide-icon name="lock" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3 pointer-events-none"></lucide-icon>
+            <button
+              type="button"
+              (click)="toggleShowPassword()"
+              class="absolute right-3.5 top-3 text-[#786C65] hover:text-[#2D2522] transition-colors"
+              [attr.aria-label]="showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'"
+            >
+              @if (showPassword) {
+                <lucide-icon name="eye-off" class="w-4 h-4"></lucide-icon>
+              } @else {
+                <lucide-icon name="eye" class="w-4 h-4"></lucide-icon>
+              }
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          [disabled]="loading"
+          class="w-full py-3.5 rounded-2xl bg-[#6F4E37] text-white font-bold text-xs hover:bg-[#4A3324] shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+        >
+          <span>{{ loading ? 'Đang đăng nhập...' : 'Đăng Nhập' }}</span>
+          <lucide-icon name="arrow-right" class="w-4 h-4"></lucide-icon>
+        </button>
+
+        <p class="text-center text-xs text-[#786C65] pt-2">
+          Chưa có tài khoản?
+          <a routerLink="/auth/register" class="font-bold text-[#6F4E37] hover:underline">
+            Đăng ký ngay
+          </a>
+        </p>
+      </form>
+
+      <!-- Quick Role Fillers (Dành cho kiểm thử đồ án / thuyết trình) -->
+      <div class="hidden bg-[#FAF7F2] p-4 rounded-3xl border border-[#EFE6DC] space-y-2.5">
+        <p class="text-[11px] font-black text-[#6F4E37] uppercase tracking-wider text-center">
+          ⚡ Chọn Nhanh Tài Khoản Theo Vai Trò
+        </p>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[10px]">
+          <button
+            type="button"
+            (click)="fillAccount('admin@milkyverse.com', 'Admin@123')"
+            class="p-2 rounded-xl bg-white border border-[#EFE6DC] hover:border-[#6F4E37] text-left hover:shadow-xs transition-all font-bold text-[#2D2522]"
+          >
+            👑 Quản trị viên
+            <span class="block text-[9px] text-[#786C65] font-normal truncate">/admin</span>
+          </button>
+          <button
+            type="button"
+            (click)="fillAccount('manager@milkyverse.com', 'Manager@123')"
+            class="p-2 rounded-xl bg-white border border-[#EFE6DC] hover:border-[#6F4E37] text-left hover:shadow-xs transition-all font-bold text-[#2D2522]"
+          >
+            💼 Quản lý CH
+            <span class="block text-[9px] text-[#786C65] font-normal truncate">/admin</span>
+          </button>
+          <button
+            type="button"
+            (click)="fillAccount('quay@milkyverse.com', 'Staff@123')"
+            class="p-2 rounded-xl bg-white border border-[#EFE6DC] hover:border-[#6F4E37] text-left hover:shadow-xs transition-all font-bold text-[#2D2522]"
+          >
+            🛎️ NV Quầy (POS)
+            <span class="block text-[9px] text-[#786C65] font-normal truncate">/counter</span>
+          </button>
+          <button
+            type="button"
+            (click)="fillAccount('staff@milkyverse.com', 'Staff@123')"
+            class="p-2 rounded-xl bg-white border border-[#EFE6DC] hover:border-[#6F4E37] text-left hover:shadow-xs transition-all font-bold text-[#2D2522]"
+          >
+            ☕ Bếp &amp; Barista
+            <span class="block text-[9px] text-[#786C65] font-normal truncate">/staff</span>
+          </button>
+          <button
+            type="button"
+            (click)="fillAccount('warehouse@milkyverse.com', 'Warehouse@123')"
+            class="p-2 rounded-xl bg-white border border-[#EFE6DC] hover:border-[#6F4E37] text-left hover:shadow-xs transition-all font-bold text-[#2D2522]"
+          >
+            📦 Thủ kho FEFO
+            <span class="block text-[9px] text-[#786C65] font-normal truncate">/warehouse</span>
+          </button>
+          <button
+            type="button"
+            (click)="fillAccount('shipper@milkyverse.com', 'Shipper@123')"
+            class="p-2 rounded-xl bg-white border border-[#EFE6DC] hover:border-[#6F4E37] text-left hover:shadow-xs transition-all font-bold text-[#2D2522]"
+          >
+            🛵 Shipper
+            <span class="block text-[9px] text-[#786C65] font-normal truncate">/delivery</span>
+          </button>
+        </div>
+        <button
+          type="button"
+          (click)="fillAccount('khachhang@milkyverse.com', 'Customer@123')"
+          class="w-full p-2 rounded-xl bg-white border border-[#EFE6DC] hover:border-[#6F4E37] text-center hover:shadow-xs transition-all font-bold text-xs text-[#6F4E37]"
+        >
+          🛍️ Khách Hàng VIP (khachhang&#64;milkyverse.com) → Trang chủ / Menu
+        </button>
+      </div>
+    </div>
+  </div>
+}

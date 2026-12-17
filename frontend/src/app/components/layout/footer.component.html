@@ -1,0 +1,222 @@
+<footer class="bg-[#2D2522] text-[#EFE6DC] pt-16 pb-8 border-t border-[#4A3324]">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-10 mb-12">
+      <!-- 1. Brand Info -->
+      <div class="space-y-4">
+        <div class="flex items-center gap-3">
+          <div class="relative w-11 h-11 rounded-full overflow-hidden bg-white border border-[#4A3324] shadow-sm flex items-center justify-center p-0.5">
+            <img
+              src="/logo.png"
+              alt="MilkyVerse Logo"
+              width="44"
+              height="44"
+              class="w-full h-full object-cover rounded-full"
+            />
+          </div>
+          <span class="font-extrabold text-2xl tracking-wider text-white">
+            MILKYVERSE
+          </span>
+        </div>
+        <p class="text-sm text-[#A89F91] leading-relaxed">
+          Vũ trụ trà sữa công nghệ cao kết hợp hương vị trà truyền thống Đài Loan cùng trợ lý pha chế thông minh AI Barista.
+        </p>
+        <div class="flex items-center gap-2 text-xs text-[#D4A373]">
+          <lucide-icon name="sparkles" class="w-3.5 h-3.5 text-[#F7D6D0]"></lucide-icon>
+          <span>100% Sữa Tươi Thanh Trùng &amp; Trà Thượng Hạng</span>
+        </div>
+      </div>
+
+      <!-- 2. Quick Links -->
+      <div>
+        <h4 class="text-base font-bold text-white mb-4 tracking-wide">Khám Phá</h4>
+        <ul class="space-y-2.5 text-sm text-[#A89F91]">
+          <li>
+            <a routerLink="/menu" class="hover:text-[#F7D6D0] transition-colors flex items-center gap-1.5">
+              <span>Thực Đơn Signature &amp; Đồ Ăn Vặt</span>
+            </a>
+          </li>
+          <li>
+            <a routerLink="/diy" class="hover:text-[#F7D6D0] transition-colors flex items-center gap-1.5">
+              <span>DIY Drink Studio</span>
+              <span class="text-[10px] bg-[#6F4E37] text-white px-1.5 py-0.5 rounded font-bold">HOT</span>
+            </a>
+          </li>
+          <li>
+            <a routerLink="/ai-barista" class="hover:text-[#F7D6D0] transition-colors flex items-center gap-1.5">
+              <span>AI Barista Tư Vấn Đồ Uống</span>
+              <span class="text-[10px] bg-[#F7D6D0] text-[#6F4E37] px-1.5 py-0.5 rounded font-bold">AI</span>
+            </a>
+          </li>
+          <li>
+            <a routerLink="/orders" class="hover:text-[#F7D6D0] transition-colors">
+              Tra Cứu Lịch Sử Đơn Hàng
+            </a>
+          </li>
+        </ul>
+      </div>
+
+      <!-- 3. Policies & Commitment -->
+      <div>
+        <h4 class="text-base font-bold text-white mb-4 tracking-wide">Chính Sách</h4>
+        <ul class="space-y-2.5 text-sm text-[#A89F91]">
+          <li>
+            <button
+              type="button"
+              (click)="openPolicy('privacy')"
+              class="hover:text-[#F7D6D0] transition-colors text-left flex items-center gap-2 group w-full cursor-pointer"
+            >
+              <lucide-icon name="shield-check" class="w-4 h-4 text-[#C5A059] group-hover:scale-110 transition-transform shrink-0"></lucide-icon>
+              <span>Chính sách bảo mật thông tin</span>
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              (click)="openPolicy('refund')"
+              class="hover:text-[#F7D6D0] transition-colors text-left flex items-center gap-2 group w-full cursor-pointer"
+            >
+              <lucide-icon name="refresh-ccw" class="w-4 h-4 text-[#C5A059] group-hover:scale-110 transition-transform shrink-0"></lucide-icon>
+              <span>Quy chế đổi trả &amp; hoàn tiền</span>
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              (click)="openPolicy('hygiene')"
+              class="hover:text-[#F7D6D0] transition-colors text-left flex items-center gap-2 group w-full cursor-pointer"
+            >
+              <lucide-icon name="award" class="w-4 h-4 text-[#C5A059] group-hover:scale-110 transition-transform shrink-0"></lucide-icon>
+              <span>Cam kết an toàn vệ sinh thực phẩm</span>
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              (click)="openPolicy('rewards')"
+              class="hover:text-[#F7D6D0] transition-colors text-left flex items-center gap-2 group w-full cursor-pointer"
+            >
+              <lucide-icon name="coins" class="w-4 h-4 text-[#C5A059] group-hover:scale-110 transition-transform shrink-0"></lucide-icon>
+              <span>Hướng dẫn tích điểm thành viên</span>
+            </button>
+          </li>
+        </ul>
+      </div>
+
+      <!-- 4. Contact Details -->
+      <div>
+        <h4 class="text-base font-bold text-white mb-4 tracking-wide">Liên Hệ Cửa Hàng</h4>
+        <ul class="space-y-3 text-sm text-[#A89F91]">
+          <li>
+            <a
+              href="https://maps.google.com/?q=Thôn+Ngọc+Thạnh+2,+Xã+Tuy+Phước+Tây,+Tỉnh+Gia+Lai"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="flex items-start gap-2.5 hover:text-[#F7D6D0] transition-colors group"
+              title="Mở trên Google Maps"
+            >
+              <lucide-icon name="map-pin" class="w-4 h-4 text-[#F7D6D0] mt-0.5 shrink-0 group-hover:scale-110 transition-transform"></lucide-icon>
+              <span class="flex-1">Thôn Ngọc Thạnh 2, Xã Tuy Phước Tây, Tỉnh Gia Lai</span>
+              <lucide-icon name="external-link" class="w-3.5 h-3.5 opacity-50 group-hover:opacity-100 shrink-0 mt-0.5"></lucide-icon>
+            </a>
+          </li>
+          <li>
+            <a
+              href="tel:1900888999"
+              class="flex items-center gap-2.5 hover:text-[#F7D6D0] transition-colors group"
+              title="Gọi Hotline đặt món"
+            >
+              <lucide-icon name="phone" class="w-4 h-4 text-[#F7D6D0] shrink-0 group-hover:scale-110 transition-transform"></lucide-icon>
+              <span class="font-semibold text-white group-hover:text-[#F7D6D0]">
+                Hotline: 1900 1003
+              </span>
+              <span class="text-xs text-[#A89F91]">(08:00 - 22:30)</span>
+            </a>
+          </li>
+          <li>
+            <a
+              href="mailto:milkyverse103@gmail.com"
+              class="flex items-center gap-2.5 hover:text-[#F7D6D0] transition-colors group"
+              title="Gửi email cho bộ phận CSKH"
+            >
+              <lucide-icon name="mail" class="w-4 h-4 text-[#F7D6D0] shrink-0 group-hover:scale-110 transition-transform"></lucide-icon>
+              <span>milkyverse103@gmail.com</span>
+            </a>
+          </li>
+          <li class="flex items-center gap-2.5 text-[#A89F91]">
+            <lucide-icon name="clock" class="w-4 h-4 text-[#F7D6D0] shrink-0"></lucide-icon>
+            <span>Mở cửa: 07:30 - 21:00 Hàng ngày</span>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="pt-8 border-t border-[#4A3324] flex flex-col sm:flex-row items-center justify-between text-xs text-[#786C65] gap-4">
+      <p>© 2026 MILKYVERSE Inc. Bản quyền thuộc về Vũ Trụ Trà Sữa Milkyverse.</p>
+      <p class="flex items-center gap-1">
+        Được phát triển với <lucide-icon name="heart" class="w-3.5 h-3.5 text-red-500 fill-red-500"></lucide-icon> bằng Angular 21 &amp; ASP.NET Core Web API
+      </p>
+    </div>
+  </div>
+</footer>
+
+<!-- Interactive Policy Modal -->
+@if (activePolicy) {
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn"
+    (click)="closePolicy()"
+  >
+    <div
+      class="bg-white text-[#2D2522] rounded-3xl max-w-lg w-full max-h-[85vh] overflow-y-auto p-6 sm:p-8 shadow-2xl border border-[#EFE6DC] relative space-y-5 animate-scale"
+      (click)="stopProp($event)"
+    >
+      <!-- Header -->
+      <div class="flex items-start justify-between gap-4 border-b border-[#FAF7F2] pb-4">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-[#FAF7F2] border border-[#EFE6DC] flex items-center justify-center text-[#6F4E37] shrink-0">
+            <lucide-icon [name]="activePolicy.iconName" class="w-6 h-6"></lucide-icon>
+          </div>
+          <div>
+            <h3 class="font-extrabold text-lg sm:text-xl text-[#2D2522]">
+              {{ activePolicy.title }}
+            </h3>
+            <p class="text-xs text-[#786C65] mt-0.5">{{ activePolicy.tagline }}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          (click)="closePolicy()"
+          class="p-2 rounded-xl text-[#786C65] hover:bg-[#FAF7F2] hover:text-[#2D2522] transition-colors cursor-pointer"
+          title="Đóng cửa sổ"
+        >
+          <lucide-icon name="x" class="w-5 h-5"></lucide-icon>
+        </button>
+      </div>
+
+      <!-- Body -->
+      <div class="space-y-4 text-sm leading-relaxed text-[#4A3324]">
+        @for (sec of activePolicy.sections; track sec.heading) {
+          <div class="bg-[#FAF7F2] p-4 rounded-2xl border border-[#EFE6DC]/60 space-y-1">
+            <h4 class="font-bold text-[#2D2522] text-sm flex items-center gap-1.5">
+              <lucide-icon name="sparkles" class="w-3.5 h-3.5 text-[#C5A059]"></lucide-icon>
+              <span>{{ sec.heading }}</span>
+            </h4>
+            <p class="text-xs text-[#786C65] whitespace-pre-line leading-relaxed">
+              {{ sec.body }}
+            </p>
+          </div>
+        }
+      </div>
+
+      <!-- Footer action -->
+      <div class="pt-2 flex justify-end">
+        <button
+          type="button"
+          (click)="closePolicy()"
+          class="px-6 py-2.5 rounded-xl bg-[#6F4E37] text-white text-xs font-bold hover:bg-[#4A3324] transition-colors shadow-md cursor-pointer"
+        >
+          Đã hiểu &amp; Đóng
+        </button>
+      </div>
+    </div>
+  </div>
+}

@@ -1,0 +1,43 @@
+<div class="space-y-16 pb-16">
+  <!-- 1. Hero Section -->
+  <app-hero-section [featuredProducts]="signatureProducts"></app-hero-section>
+
+  <!-- 2. 5 Món Signature Mỗi Ngày -->
+  <app-signature-section
+    [products]="signatureProducts"
+    [loading]="loading"
+    [addedId]="addedId"
+    (selectProduct)="handleSelectProduct($event)"
+    (quickAdd)="handleQuickAdd($event)"
+    (quickBuyNow)="handleQuickBuyNow($event)"
+  ></app-signature-section>
+
+  <!-- 3. Đánh Giá Số Sao & Bình Luận Toàn Bộ Món -->
+  <app-review-section
+    [comments]="comments"
+    [user]="auth.user()"
+    [(newCommentText)]="newCommentText"
+    [(newCommentRating)]="newCommentRating"
+    (addReview)="handleAddReview()"
+  ></app-review-section>
+
+  <!-- 4. Danh Mục Trà Sữa Đa Dạng -->
+  <app-category-section [categories]="categories"></app-category-section>
+
+  <!-- 5. Khuyến Mãi / Voucher -->
+  <app-promo-banner></app-promo-banner>
+
+  <!-- Modal Xem Chi Tiết Món Signature -->
+  <app-product-detail-modal
+    [selectedProduct]="selectedProduct"
+    (closeModal)="handleCloseModal()"
+    [user]="auth.user()"
+    [comments]="comments"
+    (quickAdd)="handleQuickAdd($event)"
+    (quickBuyNow)="handleQuickBuyNow($event)"
+    [(dishReviewText)]="dishReviewText"
+    [(dishReviewRating)]="dishReviewRating"
+    [dishReviewSuccess]="dishReviewSuccess"
+    (dishReviewSubmit)="handleDishReviewSubmit()"
+  ></app-product-detail-modal>
+</div>
