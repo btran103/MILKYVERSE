@@ -39,8 +39,11 @@ public static class OrderWorkflow
     public static bool IsCod(string? paymentMethod)
         => string.Equals(paymentMethod?.Trim(), "COD", StringComparison.OrdinalIgnoreCase);
 
+    public static bool IsCashAtCounter(string? paymentMethod)
+        => string.Equals(paymentMethod?.Trim(), "CASH", StringComparison.OrdinalIgnoreCase);
+
     public static bool IsOnlinePayment(string? paymentMethod)
-        => !IsCod(paymentMethod);
+        => !IsCod(paymentMethod) && !IsCashAtCounter(paymentMethod);
 
     public static bool IsPaid(string? paymentStatus)
         => string.Equals(paymentStatus, PaymentPaid, StringComparison.OrdinalIgnoreCase)

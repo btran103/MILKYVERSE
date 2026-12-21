@@ -1,11 +1,11 @@
-import { Component, OnDestroy, effect, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, effect, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { ApiService } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
-import { OrderDetailResponse, OrderResponse, Product, Topping, User } from '../../models';
+import { OrderDetailResponse, OrderResponse, Product, SePayQrResponse, Topping, User } from '../../models';
 import { getDistinctOrderItemImage } from '../../utils/order-image';
 
 interface PosCartItem {
@@ -31,6 +31,7 @@ interface ChatMessage {
 export class CounterComponent implements OnDestroy {
   private router = inject(Router);
   private api = inject(ApiService);
+  private cdr = inject(ChangeDetectorRef);
   auth = inject(AuthService);
 
   readonly ITEMS_PER_PAGE = 5;
@@ -56,17 +57,33 @@ export class CounterComponent implements OnDestroy {
   // POS Order Form State
   posCustomerName = 'Khách T';
   posCustomerPhone = '0908888777';
-  posPaymentMethod: 'COD' | 'VIETQR' = 'VIETQR';
+  posPaymentMethod: 'SEPAY' | 'CASH' = 'SEPAY';
   posPromoCode = '#MK2095F54';
   posDiscount = 25000;
   posCart: PosCartItem[] = [];
   posCreating = false;
   posSuccessMsg: string | null = null;
 
+  // POS SePay QR Auto-Detect Modal State
+  qrModalOrder: OrderResponse | null = null;
+  qrSession: SePayQrResponse | null = null;
+  qrCountdown = 900;
+  qrPaidSuccess = false;
+  qrChecking = false;
+  qrCheckMsg: string | null = null;
+  copiedQrContent = false;
+
+  // POS Cash Confirmation Modal State
+  cashModalOrder: OrderResponse | null = null;
+  confirmingCash = false;
+
   // Orders Pagination
   currentPage = 1;
 
   private pollInterval: ReturnType<typeof setInterval> | null = null;
+  private qrCountdownTimer: ReturnType<typeof setInterval> | null = null;
+  private qrPollTimer: ReturnType<typeof setInterval> | null = null;
+  private qrAutoCloseTimer: ReturnType<typeof setTimeout> | null = null;
   private hasLoaded = false;
 
   constructor() {
@@ -90,6 +107,10 @@ export class CounterComponent implements OnDestroy {
     if (this.pollInterval) {
       clearInterval(this.pollInterval);
     }
+    this.stopQrTimers();
+    if (this.qrAutoCloseTimer) {
+      clearTimeout(this.qrAutoCloseTimer);
+    }
   }
 
   async loadData() {
@@ -112,20 +133,25 @@ export class CounterComponent implements OnDestroy {
       console.error('Lỗi khi tải dữ liệu quầy:', err);
     } finally {
       this.loading = false;
+      this.cdr.markForCheck();
     }
   }
 
   async handleConfirmOrderOnly(orderId: number, paymentMethod: string) {
     this.actionLoading = true;
     try {
-      const isCod = (paymentMethod || '').toUpperCase() === 'COD';
+      const normalized = (paymentMethod || '').toUpperCase();
+      const isCod = normalized === 'COD';
+      const isCash = normalized === 'CASH';
       await this.api.updateOrderStatus(
         orderId,
         'Confirmed',
         isCod ? undefined : 'Paid',
-        isCod
-          ? 'Quầy đã xác nhận đơn COD (Giữ trạng thái Unpaid, thu tiền mặt khi giao hàng)'
-          : 'Quầy đã xác nhận thanh toán thành công'
+        isCash
+          ? 'Nhân viên thu ngân đã xác nhận thu đủ tiền mặt tại quầy'
+          : isCod
+            ? 'Quầy đã xác nhận đơn COD (Giữ trạng thái Unpaid, thu tiền mặt khi giao hàng)'
+            : 'Quầy đã xác nhận thanh toán thành công'
       );
       await this.loadData();
     } catch (err) {
@@ -133,12 +159,214 @@ export class CounterComponent implements OnDestroy {
       console.error('Lỗi xác nhận đơn:', err);
     } finally {
       this.actionLoading = false;
+      this.cdr.markForCheck();
     }
+  }
+
+  async handleConfirmCashAtCounter(order: OrderResponse) {
+    if (this.confirmingCash) return;
+    this.confirmingCash = true;
+    this.cdr.markForCheck();
+    try {
+      await this.api.updateOrderStatus(
+        order.id,
+        'Confirmed',
+        'Paid',
+        `Nhân viên thu ngân ${this.auth.user()?.fullName || 'Quầy POS'} đã xác nhận thu đủ tiền mặt ${this.formatVnd(order.totalAmount)} tại quầy`
+      );
+      this.cashModalOrder = null;
+      this.confirmingCash = false;
+      this.cdr.markForCheck();
+      this.showSuccessBanner(
+        `Đã xác nhận thu tiền mặt tại quầy (${this.formatVnd(order.totalAmount)}) cho đơn #${order.orderCode}! Đơn đã chuyển sang Bếp.`
+      );
+      void this.loadData();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Lỗi xác nhận thu tiền mặt tại quầy');
+    } finally {
+      this.confirmingCash = false;
+      this.cdr.markForCheck();
+    }
+  }
+
+  private showSuccessBanner(msg: string) {
+    this.posSuccessMsg = msg;
+    this.cdr.markForCheck();
+    setTimeout(() => {
+      if (this.posSuccessMsg === msg) {
+        this.posSuccessMsg = null;
+        this.cdr.markForCheck();
+      }
+    }, 5000);
+  }
+
+  private stopQrTimers() {
+    if (this.qrCountdownTimer) {
+      clearInterval(this.qrCountdownTimer);
+      this.qrCountdownTimer = null;
+    }
+    if (this.qrPollTimer) {
+      clearInterval(this.qrPollTimer);
+      this.qrPollTimer = null;
+    }
+  }
+
+  async openPosQrModal(order: OrderResponse) {
+    this.stopQrTimers();
+    if (this.qrAutoCloseTimer) {
+      clearTimeout(this.qrAutoCloseTimer);
+      this.qrAutoCloseTimer = null;
+    }
+
+    const accountNumber = '00000107071';
+    const bank = 'TPBank';
+    const accountName = 'HA BAO TRAN';
+    const description = `MILKY ${order.orderCode}`;
+    const qrUrl = `https://qr.sepay.vn/img?acc=${encodeURIComponent(accountNumber)}&bank=${encodeURIComponent(bank)}&amount=${Math.round(order.totalAmount)}&des=${encodeURIComponent(description)}&template=compact`;
+
+    let session: SePayQrResponse = {
+      orderId: order.id,
+      orderCode: order.orderCode,
+      amount: order.totalAmount,
+      description,
+      bank,
+      accountNumber,
+      accountName,
+      qrUrl,
+      paymentStatus: order.paymentStatus || 'Pending',
+      expiredSeconds: 900,
+    };
+
+    try {
+      const apiSession = await this.api.getSePayQr(order.id);
+      if (apiSession) session = apiSession;
+    } catch (err) {
+      console.warn('Lấy QR SePay từ backend thất bại, dùng fallback:', err);
+    }
+
+    this.qrModalOrder = order;
+    this.qrSession = session;
+    this.qrCountdown = session.expiredSeconds || 900;
+    this.qrPaidSuccess = false;
+    this.qrCheckMsg = null;
+    this.copiedQrContent = false;
+    this.cdr.markForCheck();
+
+    const payStatus = (session.paymentStatus || '').toLowerCase();
+    if (payStatus === 'paid' || payStatus === 'success') {
+      this.handleQrAutoConfirmed(order);
+      return;
+    }
+
+    this.startPosQrPolling(order);
+  }
+
+  private startPosQrPolling(order: OrderResponse) {
+    this.stopQrTimers();
+
+    this.qrCountdownTimer = setInterval(() => {
+      this.qrCountdown = this.qrCountdown > 0 ? this.qrCountdown - 1 : 0;
+      this.cdr.markForCheck();
+    }, 1000);
+
+    let stopped = false;
+    this.qrPollTimer = setInterval(async () => {
+      if (stopped || this.qrPaidSuccess || !this.qrModalOrder) return;
+      try {
+        const sepay = await this.api.getSePayStatus(order.id);
+        const payStatus = (sepay.paymentStatus || '').toLowerCase();
+        if (payStatus === 'paid' || payStatus === 'success') {
+          stopped = true;
+          this.handleQrAutoConfirmed(order);
+          return;
+        }
+      } catch {
+        try {
+          const ord = await this.api.getOrderById(order.id);
+          const payStatus = (ord.paymentStatus || '').toLowerCase();
+          if (payStatus === 'paid' || payStatus === 'success') {
+            stopped = true;
+            this.handleQrAutoConfirmed(order);
+          }
+        } catch {
+          // ignore transient retry
+        }
+      }
+    }, 2000);
+  }
+
+  private handleQrAutoConfirmed(order: OrderResponse) {
+    this.stopQrTimers();
+    this.qrPaidSuccess = true;
+    this.qrCheckMsg = null;
+    this.cdr.markForCheck();
+    this.loadData();
+
+    this.qrAutoCloseTimer = setTimeout(() => {
+      this.closePosQrModal();
+      this.showSuccessBanner(
+        `Hệ thống đã tự động nhận chuyển khoản thành công (${this.formatVnd(order.totalAmount)}) cho đơn #${order.orderCode}! Đơn đã chuyển sang Bếp.`
+      );
+    }, 1800);
+  }
+
+  async handleCheckSePayNow() {
+    const ord = this.qrModalOrder;
+    if (!ord || this.qrChecking || this.qrPaidSuccess) return;
+    this.qrChecking = true;
+    this.qrCheckMsg = null;
+    this.cdr.markForCheck();
+    try {
+      const res = await this.api.confirmSePayPayment(ord.id);
+      const status = (res.paymentStatus || '').toLowerCase();
+      if (status === 'paid' || status === 'success') {
+        this.handleQrAutoConfirmed(ord);
+      } else {
+        this.qrCheckMsg = 'Chưa thấy giao dịch chuyển khoản mới. Hệ thống vẫn đang tự động lắng nghe...';
+      }
+    } catch (err: unknown) {
+      this.qrCheckMsg =
+        err instanceof Error
+          ? err.message
+          : 'Chưa nhận được tín hiệu chuyển khoản. Vui lòng đợi vài giây.';
+    } finally {
+      this.qrChecking = false;
+      this.cdr.markForCheck();
+    }
+  }
+
+  copyQrDescription(text: string) {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(text);
+    }
+    this.copiedQrContent = true;
+    this.cdr.markForCheck();
+    setTimeout(() => {
+      this.copiedQrContent = false;
+      this.cdr.markForCheck();
+    }, 2000);
+  }
+
+  closePosQrModal() {
+    this.stopQrTimers();
+    this.qrModalOrder = null;
+    this.qrSession = null;
+    this.qrPaidSuccess = false;
+    this.qrCheckMsg = null;
+    this.cdr.markForCheck();
+  }
+
+  get qrCountdownFormatted(): string {
+    const mins = Math.floor(this.qrCountdown / 60);
+    const rem = this.qrCountdown % 60;
+    return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
   }
 
   async handleAssignShipper() {
     if (!this.assigningOrder || !this.selectedShipperId) return;
+    const orderCode = this.assigningOrder.orderCode;
     this.actionLoading = true;
+    this.cdr.markForCheck();
     try {
       await this.api.assignShipper({
         orderId: this.assigningOrder.id,
@@ -146,11 +374,16 @@ export class CounterComponent implements OnDestroy {
         notes: 'Đơn quầy giao cho shipper',
       });
       this.assigningOrder = null;
+      this.actionLoading = false;
+      this.cdr.markForCheck();
+      this.showSuccessBanner(`Đã bàn giao đơn #${orderCode} cho shipper thành công!`);
       await this.loadData();
     } catch (err) {
       console.error('Lỗi bàn giao shipper:', err);
+      alert(err instanceof Error ? err.message : 'Bàn giao shipper thất bại. Vui lòng thử lại.');
     } finally {
       this.actionLoading = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -183,6 +416,7 @@ export class CounterComponent implements OnDestroy {
           time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
         },
       ];
+      this.cdr.markForCheck();
     }, 1000);
   }
 
@@ -231,7 +465,7 @@ export class CounterComponent implements OnDestroy {
         toppings: [],
       }));
 
-      await this.api.createOrder({
+      const createdOrder = await this.api.createOrder({
         customerName: this.posCustomerName.trim() || 'Khách Hàng T',
         customerPhone: this.posCustomerPhone.trim() || '0908888777',
         shippingAddress: 'Dùng tại quầy / Mang đi (Chi nhánh Quận 1)',
@@ -241,16 +475,23 @@ export class CounterComponent implements OnDestroy {
         items: itemsPayload,
       });
 
-      this.posSuccessMsg = `Đã tạo đơn tại quầy thành công cho ${this.posCustomerName}! Đơn đã được chuyển tức thời đến Bếp nấu.`;
       this.posCart = [];
-      await this.loadData();
-      setTimeout(() => {
-        this.posSuccessMsg = null;
-      }, 4000);
+
+      if (this.posPaymentMethod === 'SEPAY') {
+        // Khách chuyển khoản: mở mã QR ngay và tải lại danh sách nền
+        await this.openPosQrModal(createdOrder);
+      } else {
+        // Khách trả tiền mặt: mở modal xác nhận tại quầy ngay lập tức
+        this.cashModalOrder = createdOrder;
+        this.cdr.markForCheck();
+      }
+
+      void this.loadData();
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : 'Tạo đơn quầy thất bại');
     } finally {
       this.posCreating = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -309,6 +550,22 @@ export class CounterComponent implements OnDestroy {
 
   isCod(o: OrderResponse): boolean {
     return (o.paymentMethod || '').toUpperCase() === 'COD';
+  }
+
+  isCash(o: OrderResponse): boolean {
+    return (o.paymentMethod || '').toUpperCase() === 'CASH';
+  }
+
+  isBankTransfer(o: OrderResponse): boolean {
+    const m = (o.paymentMethod || '').toUpperCase();
+    return m === 'SEPAY' || m === 'VIETQR';
+  }
+
+  getPaymentMethodLabel(method: string): string {
+    const m = (method || '').toUpperCase();
+    if (m === 'CASH') return 'Tiền mặt tại quầy';
+    if (m === 'COD') return 'Tiền mặt COD (Shipper thu)';
+    return 'Chuyển khoản SePay (VietQR)';
   }
 
   isAwaitingConfirm(o: OrderResponse): boolean {

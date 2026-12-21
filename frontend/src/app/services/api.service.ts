@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { ApplicationRef, Injectable, inject } from '@angular/core';
 import {
   AIChatResponsePayload,
   AIConversationDetail,
@@ -32,6 +32,21 @@ export const API_BASE_URL = 'http://localhost:5000/api';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
+  private appRef = inject(ApplicationRef);
+  private tickTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private scheduleTick(): void {
+    if (this.tickTimer) return;
+    this.tickTimer = setTimeout(() => {
+      this.tickTimer = null;
+      try {
+        this.appRef.tick();
+      } catch {
+        // Ignore if app is already destroyed or ticking
+      }
+    }, 0);
+  }
+
   private async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
     const url = `${API_BASE_URL}${endpoint}`;
     const token = typeof window !== 'undefined' ? localStorage.getItem('milky_token') : null;
@@ -72,6 +87,7 @@ export class ApiService {
       throw new Error(message);
     } finally {
       if (timeoutId) clearTimeout(timeoutId);
+      this.scheduleTick();
     }
   }
 
@@ -149,7 +165,7 @@ export class ApiService {
 
   // Products & Categories
   getCategories() {
-    return this.request<Category[]>('/categories');
+    return this.request<Category[]>('/products/categories');
   }
 
   getProducts(params?: {
@@ -541,5 +557,46 @@ export class ApiService {
     return this.request<SePayQrResponse>(`/payments/sepay/confirm/${orderId}`, {
       method: 'POST',
     });
+  }
+
+  // Staff Operational Dashboard & Admin Audit Logs
+  getStaffDashboard() {
+    return this.request<{
+      pendingCount: number;
+      confirmedCount: number;
+      preparingCount: number;
+      readyCount: number;
+      deliveringCount: number;
+      completedTodayCount: number;
+      unpaidCount: number;
+      lowStockCount: number;
+      totalIngredients: number;
+      lowStockIngredients: Ingredient[];
+      activeOrders: OrderResponse[];
+    }>('/admin/staff-dashboard');
+  }
+
+  getAuditLogs(params?: { action?: string; role?: string; search?: string; limit?: number }) {
+    const q = new URLSearchParams();
+    if (params?.action) q.set('action', params.action);
+    if (params?.role) q.set('role', params.role);
+    if (params?.search) q.set('search', params.search);
+    if (params?.limit) q.set('limit', params.limit.toString());
+    const qs = q.toString();
+    return this.request<
+      Array<{
+        id: number;
+        actorUserId?: number;
+        actorName: string;
+        actorEmail: string;
+        actorRole: string;
+        action: string;
+        entityType: string;
+        entityId: string;
+        description: string;
+        ipAddress: string;
+        createdAt: string;
+      }>
+    >(`/admin/audit-logs${qs ? `?${qs}` : ''}`);
   }
 }

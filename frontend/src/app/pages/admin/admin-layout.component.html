@@ -1,4 +1,4 @@
-@if (auth.isLoading() || !auth.user() || !auth.isManager()) {
+@if (auth.isLoading() || !auth.user() || !auth.isAdmin()) {
   <div class="max-w-md mx-auto py-20 px-4 text-center space-y-4">
     <div class="w-10 h-10 border-4 border-[#6F4E37] border-t-transparent rounded-full animate-spin mx-auto"></div>
     <p class="text-sm font-bold text-[#786C65]">Đang kiểm tra quyền Quản lý / Quản trị viên...</p>

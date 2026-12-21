@@ -22,7 +22,7 @@ public interface IMilkyAIOrchestrator
 
 public class MilkyAIOrchestrator : IMilkyAIOrchestrator
 {
-    private const int MaxToolCallLoops = 5;
+    private const int MaxToolCallLoops = 3;
 
     private readonly MilkyVerseDbContext _db;
     private readonly IGeminiService _geminiService;
@@ -31,6 +31,7 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
     private readonly IConversationService _conversationService;
     private readonly ILogger<MilkyAIOrchestrator> _logger;
     private readonly Dictionary<string, IAgentTool> _diAgentTools;
+    private readonly ISkillLoaderService? _skillLoader;
 
     public MilkyAIOrchestrator(
         MilkyVerseDbContext db,
@@ -39,7 +40,8 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
         IToolExecutionService toolExecutor,
         IConversationService conversationService,
         ILogger<MilkyAIOrchestrator> logger,
-        IEnumerable<IAgentTool>? agentTools = null)
+        IEnumerable<IAgentTool>? agentTools = null,
+        ISkillLoaderService? skillLoader = null)
     {
         _db = db;
         _geminiService = geminiService;
@@ -49,6 +51,7 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
         _logger = logger;
         _diAgentTools = (agentTools ?? Enumerable.Empty<IAgentTool>())
             .ToDictionary(t => t.Name, t => t, StringComparer.OrdinalIgnoreCase);
+        _skillLoader = skillLoader;
     }
 
     public async Task<AIChatResponse> ProcessChatAsync(
@@ -61,7 +64,7 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
         CancellationToken cancellationToken = default)
     {
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeoutCts.CancelAfter(TimeSpan.FromSeconds(45));
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(25));
         var ct = timeoutCts.Token;
 
         // Normalize Windows IME decomposed Unicode (NFD -> NFC) so all Vietnamese strings match reliably
@@ -116,19 +119,21 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
             ? $"{execContext.WorkingCart.Sum(i => i.Quantity)} món ({string.Join(", ", execContext.WorkingCart.Select(i => $"{i.Quantity}x {i.Name}"))}) - Tạm tính: {execContext.WorkingCart.Sum(i => i.TotalPrice):N0}đ"
             : "Giỏ hàng đang trống";
 
+        var skillsSection = _skillLoader?.BuildSkillsPromptSection(request.Message);
         var systemPrompt = MilkySystemPrompt.Build(
             effectiveRole,
             user?.FullName,
             userId,
             activeMenuCount,
             activeToppingCount,
-            cartSummary);
+            cartSummary,
+            skillsSection);
 
         // Build multi-turn history from session (excluding the just-added user message)
         var historyTurns = session.Messages
             .OrderByDescending(m => m.CreatedAt)
             .Skip(1)
-            .Take(8)
+            .Take(6)
             .OrderBy(m => m.CreatedAt)
             .Select(m => new LlmChatHistoryTurn
             {
@@ -293,6 +298,16 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
             await EnrichWithImplicitToolsIfNeededAsync(userMessage, finalReply, execContext, ct);
         }
 
+        // Final allergy safety filter: NEVER return a suggested drink containing any user-excluded allergen!
+        var userExclusions = VietnameseNlpHelper.AnalyzeMenuQuery(userMessage).ExcludedKeywords;
+        if (userExclusions.Count > 0 && execContext.SuggestedDrinks.Count > 0)
+        {
+            execContext.SuggestedDrinks = execContext.SuggestedDrinks
+                .Where(d => !VietnameseNlpHelper.ContainsAnyExcludedTerm(
+                    d.Name, d.Slug, d.Description, d.CategoryName, userExclusions))
+                .ToList();
+        }
+
         return BuildFinalChatResponse(execContext, finalReply, isLive: true, modelName: $"{provider} ({usedModel})", apiError: null);
     }
 
@@ -302,11 +317,21 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
         AgentExecutionContext execContext,
         CancellationToken ct)
     {
-        var activeProducts = await _db.Products.Include(p => p.Category).Where(p => p.IsActive && p.StockStatus == 1).ToListAsync(ct);
+        var userExclusions = VietnameseNlpHelper.AnalyzeMenuQuery(userMessage).ExcludedKeywords;
+        var activeProducts = await _db.Products
+            .Include(p => p.Category)
+            .Where(p => p.IsActive && p.StockStatus == 1 && p.ProductType == "DRINK")
+            .ToListAsync(ct);
         var normalizedReply = VietnameseNlpHelper.NormalizeNfc(replyText);
 
         foreach (var p in activeProducts)
         {
+            if (userExclusions.Count > 0 && VietnameseNlpHelper.ContainsAnyExcludedTerm(
+                    p.Name, p.Slug, p.Description, p.Category?.Name, userExclusions))
+            {
+                continue;
+            }
+
             var pName = VietnameseNlpHelper.NormalizeNfc(p.Name);
             if (normalizedReply.Contains(pName, StringComparison.OrdinalIgnoreCase) &&
                 execContext.SuggestedDrinks.All(s => s.ProductId != p.Id))
@@ -346,7 +371,7 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
 
         var activeProducts = await _db.Products
             .Include(p => p.Category)
-            .Where(p => p.IsActive)
+            .Where(p => p.IsActive && p.ProductType == "DRINK")
             .ToListAsync(ct);
 
         // ---------------------------------------------------------------------
@@ -713,43 +738,49 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
                 .Take(6)
                 .ToList();
 
-            foreach (var sn in snacks)
+            var drinkSuggestions = activeProducts
+                .Where(p => p.ProductType == "DRINK" && p.StockStatus == 1)
+                .OrderByDescending(p => p.IsBestSeller)
+                .Take(6)
+                .ToList();
+
+            foreach (var d in drinkSuggestions)
             {
                 execContext.SuggestedDrinks.Add(new SuggestedDrinkDto
                 {
-                    ProductId = sn.Id,
-                    Name = sn.Name,
-                    Slug = sn.Slug,
-                    ImageUrl = sn.ImageUrl,
-                    Description = sn.Description,
-                    EstimatedPrice = sn.BasePrice,
-                    ProductType = sn.ProductType ?? "FOOD",
-                    CategoryName = sn.Category?.Name ?? "",
+                    ProductId = d.Id,
+                    Name = d.Name,
+                    Slug = d.Slug,
+                    ImageUrl = d.ImageUrl,
+                    Description = d.Description,
+                    EstimatedPrice = d.BasePrice,
+                    ProductType = "DRINK",
+                    CategoryName = d.Category?.Name ?? "",
                     IsInStock = true,
-                    SugarRecommend = "Không áp dụng",
-                    IceRecommend = "Không áp dụng",
-                    RecommendedToppings = new List<string> { sn.DefaultSauce },
-                    Reason = "Món ăn vặt thay thế cực ngon có sẵn tại MilkyVerse."
+                    SugarRecommend = "50%",
+                    IceRecommend = "70%",
+                    RecommendedToppings = new List<string> { "Trân châu hoàng kim", "Kem cheese" },
+                    Reason = "Đồ uống bán chạy có sẵn tại MilkyVerse."
                 });
             }
 
             execContext.ExecutedTools.Add(new AIToolExecutionLogDto
             {
                 ToolName = "search_menu",
-                ArgumentsJson = JsonSerializer.Serialize(new { productType = "FOOD", limit = 6 }),
-                ResultSummary = $"Từ chối lịch sự món không bán và gợi ý {snacks.Count} món ăn vặt có sẵn.",
+                ArgumentsJson = JsonSerializer.Serialize(new { productType = "DRINK", limit = 6 }),
+                ResultSummary = $"Từ chối lịch sự món không bán và gợi ý {drinkSuggestions.Count} đồ uống nổi bật.",
                 Success = true
             });
 
-            replyBuilder.AppendLine("Dạ MilkyVerse rất tiếc là quán hiện chưa phục vụ các món đó ạ! Nhưng quán có nguyên thực đơn **37 món ăn vặt nóng giòn** cực kỳ hấp dẫn để bạn lựa chọn:\n");
+            replyBuilder.AppendLine("Dạ MilkyVerse chuyên phục vụ **trà sữa & đồ uống thủ công**, hiện không bán đồ ăn ạ! Bạn tham khảo các món nước bán chạy nhất của quán nhé:\n");
             foreach (var s in execContext.SuggestedDrinks)
             {
-                replyBuilder.AppendLine($"• 🍟 **{s.Name}** — **`{s.EstimatedPrice:N0}đ`**: {s.Description}");
+                replyBuilder.AppendLine($"• 🧋 **{s.Name}** — **`{s.EstimatedPrice:N0}đ`**: {s.Description}");
             }
-            return BuildFinalChatResponse(execContext, replyBuilder.ToString().Trim(), !isFallback, "MilkyVerse AI Agent Engine (213 Items Dynamic Search)", apiError);
+            return BuildFinalChatResponse(execContext, replyBuilder.ToString().Trim(), !isFallback, "MilkyVerse AI Agent Engine", apiError);
         }
 
-        // Dynamic Semantic Search across ALL 213 items
+        // Dynamic Semantic Search across active drinks
         var intent = VietnameseNlpHelper.AnalyzeMenuQuery(message);
         var rankedMatches = VietnameseNlpHelper.ScoreAndRankProducts(activeProducts, intent, message);
 
@@ -761,23 +792,29 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
             ArgumentsJson = JsonSerializer.Serialize(new
             {
                 query = string.Join(" ", intent.MeaningfulKeywords),
+                excludeKeywords = string.Join(", ", intent.ExcludedKeywords),
                 minPrice = intent.MinPrice,
                 maxPrice = intent.MaxPrice,
-                productType = intent.ProductType,
+                productType = "DRINK",
                 noCaffeine = intent.NoCaffeine,
                 vegan = intent.VeganOrNoMilk,
                 totalCandidatesMatched = rankedMatches.Count
             }),
-            ResultSummary = $"Tìm thấy {rankedMatches.Count} món khớp từ kho thực đơn 213 món.",
+            ResultSummary = $"Tìm thấy {rankedMatches.Count} đồ uống khớp từ thực đơn {activeProducts.Count} món.",
             Success = true
         });
+
+        // Safe pool always respects allergy/exclusion keywords
+        var safeActiveProducts = activeProducts
+            .Where(p => p.IsActive && p.StockStatus == 1 && !VietnameseNlpHelper.ContainsAnyExcludedTerm(
+                p.Name, p.Slug, p.Description, p.Category?.Name, intent.ExcludedKeywords))
+            .ToList();
 
         // If user asks for full menu overview without specific constraints, showcase diverse items across categories
         List<(Product Product, int Score, string MatchReason)> displayList;
         if (rankedMatches.Count == 0 && ContainsAny(ascii, "menu", "thuc don", "tat ca mon", "co gi ngon", "ban gi"))
         {
-            displayList = activeProducts
-                .Where(p => p.IsActive && p.StockStatus == 1)
+            displayList = safeActiveProducts
                 .GroupBy(p => p.CategoryId)
                 .Select(g => g.OrderByDescending(p => p.IsBestSeller).First())
                 .Take(8)
@@ -790,13 +827,11 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
         }
         else
         {
-            // No exact match across 213 items -> politely inform user AND suggest closest/diverse drinks by category instead of fixed 5 items
-            displayList = activeProducts
-                .Where(p => p.IsActive && p.StockStatus == 1)
+            displayList = safeActiveProducts
                 .GroupBy(p => p.CategoryId)
-                .Select(g => g.First())
+                .Select(g => g.OrderByDescending(p => p.IsBestSeller).First())
                 .Take(6)
-                .Select(p => (p, 5, $"Gợi ý đa dạng từ nhóm {p.Category?.Name}"))
+                .Select(p => (p, 5, $"Gợi ý an toàn từ nhóm {p.Category?.Name}"))
                 .ToList();
         }
 
@@ -805,7 +840,6 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
 
         foreach (var (prod, _, matchReason) in displayList)
         {
-            var isFood = string.Equals(prod.ProductType, "FOOD", StringComparison.OrdinalIgnoreCase);
             execContext.SuggestedDrinks.Add(new SuggestedDrinkDto
             {
                 ProductId = prod.Id,
@@ -814,26 +848,25 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
                 ImageUrl = prod.ImageUrl,
                 Description = prod.Description,
                 EstimatedPrice = prod.BasePrice,
-                ProductType = prod.ProductType ?? "DRINK",
+                ProductType = "DRINK",
                 CategoryName = prod.Category?.Name ?? "",
                 IsInStock = prod.IsActive && prod.StockStatus == 1,
-                SugarRecommend = isFood ? "Không áp dụng" : recSugar,
-                IceRecommend = isFood ? "Không áp dụng" : recIce,
-                RecommendedToppings = isFood
-                    ? new List<string> { !string.IsNullOrWhiteSpace(prod.DefaultSauce) ? prod.DefaultSauce : "Tương ớt" }
-                    : new List<string> { "Trân châu hoàng kim", "Kem cheese" },
+                SugarRecommend = recSugar,
+                IceRecommend = recIce,
+                RecommendedToppings = new List<string> { "Trân châu hoàng kim", "Kem cheese" },
                 Reason = matchReason
             });
         }
 
         if (rankedMatches.Count == 0 && !ContainsAny(ascii, "menu", "thuc don", "co gi", "ban gi"))
         {
-            replyBuilder.AppendLine($"Milky đã tìm kiếm khắp **213 món** trong thực đơn nhưng chưa thấy món nào khớp chính xác hoàn toàn với **\"{message}\"**. Dưới đây là **6 món nổi bật từ các danh mục khác nhau** để bạn tham khảo hoặc xem toàn bộ tại [Thực đơn (/menu)](/menu):\n");
+            replyBuilder.AppendLine($"Milky đã tìm kiếm khắp **{activeProducts.Count} đồ uống** trong thực đơn nhưng chưa thấy món nào khớp chính xác hoàn toàn với **\"{message}\"**. Dưới đây là **6 đồ uống nổi bật** để bạn tham khảo hoặc xem toàn bộ tại [Thực đơn (/menu)](/menu):\n");
         }
         else
         {
             var filterNotes = new List<string>();
             if (intent.MeaningfulKeywords.Any()) filterNotes.Add($"từ khóa `{string.Join(", ", intent.MeaningfulKeywords)}`");
+            if (intent.ExcludedKeywords.Any()) filterNotes.Add($"loại bỏ `{string.Join(", ", intent.ExcludedKeywords.Take(4))}`");
             if (intent.MinPrice.HasValue && intent.MinPrice > 0 && intent.MaxPrice.HasValue)
                 filterNotes.Add($"giá `{intent.MinPrice:N0}đ - {intent.MaxPrice:N0}đ`");
             else if (intent.MaxPrice.HasValue)
@@ -843,7 +876,7 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
             if (intent.LowSugar || intent.VeganOrNoMilk) filterNotes.Add("`ít đường / healthy`");
 
             var noteStr = filterNotes.Any() ? $" theo tiêu chí {string.Join(" • ", filterNotes)}" : "";
-            replyBuilder.AppendLine($"✨ Milky đã tìm trong **213 món** của MilkyVerse{noteStr} và chọn ra **{rankedMatches.Count} kết quả** (hiển thị **{execContext.SuggestedDrinks.Count} món phù hợp nhất**):\n");
+            replyBuilder.AppendLine($"✨ Milky đã tìm trong **{activeProducts.Count} đồ uống** của MilkyVerse{noteStr} và chọn ra **{rankedMatches.Count} kết quả** (hiển thị **{execContext.SuggestedDrinks.Count} món phù hợp nhất**):\n");
         }
 
         foreach (var s in execContext.SuggestedDrinks)

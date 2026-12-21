@@ -12,10 +12,12 @@ namespace MilkyVerse.Api.Controllers;
 public class OrdersController : ControllerBase
 {
     private readonly IOrderService _orderService;
+    private readonly IAuditLogService? _auditLog;
 
-    public OrdersController(IOrderService orderService)
+    public OrdersController(IOrderService orderService, IAuditLogService? auditLog = null)
     {
         _orderService = orderService;
+        _auditLog = auditLog;
     }
 
     [HttpPost]
@@ -91,7 +93,7 @@ public class OrdersController : ControllerBase
     }
 
     [HttpPut("{id:int}/status")]
-    [Authorize(Roles = Roles.AdminOrStaff)]
+    [Authorize(Policy = AuthPolicies.StaffOrAdmin)]
     public async Task<IActionResult> UpdateStatus(int id, [FromBody] UpdateOrderStatusRequest request)
     {
         int? actorId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : null;
@@ -105,10 +107,23 @@ public class OrdersController : ControllerBase
                 return StatusCode(403, result);
             return BadRequest(result);
         }
+
+        if (_auditLog != null)
+        {
+            await _auditLog.LogAsync(
+                User,
+                "UPDATE_ORDER_STATUS",
+                "Order",
+                id.ToString(),
+                $"Cập nhật đơn #{id}: Status='{request.Status}', PaymentStatus='{request.PaymentStatus ?? "(giữ nguyên)"}'. Ghi chú: {request.Note}",
+                HttpContext?.Connection?.RemoteIpAddress?.ToString());
+        }
+
         return Ok(result);
     }
 
     [HttpPost("{id:int}/cancel")]
+    [Authorize(Policy = AuthPolicies.AuthenticatedUser)]
     public async Task<IActionResult> CancelOrder(int id, [FromBody] CancelOrderRequest request)
     {
         int? userId = null;
@@ -127,6 +142,18 @@ public class OrdersController : ControllerBase
                 return StatusCode(403, result);
             return BadRequest(result);
         }
+
+        if (_auditLog != null)
+        {
+            await _auditLog.LogAsync(
+                User,
+                "CANCEL_ORDER",
+                "Order",
+                id.ToString(),
+                $"Hủy đơn hàng #{id}. Lý do: {request?.Reason}",
+                HttpContext?.Connection?.RemoteIpAddress?.ToString());
+        }
+
         return Ok(result);
     }
 

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using MilkyVerse.Api.DTOs;
+using MilkyVerse.Api.Models;
 using MilkyVerse.Api.Services;
 using MilkyVerse.Api.Services.AI;
 
@@ -15,15 +16,21 @@ public class AIController : ControllerBase
     private readonly IAIBaristaService _aiService;
     private readonly IConversationService _conversationService;
     private readonly IToolRegistry _toolRegistry;
+    private readonly IAuditLogService? _auditLog;
+    private readonly ISkillLoaderService? _skillLoader;
 
     public AIController(
         IAIBaristaService aiService,
         IConversationService conversationService,
-        IToolRegistry toolRegistry)
+        IToolRegistry toolRegistry,
+        IAuditLogService? auditLog = null,
+        ISkillLoaderService? skillLoader = null)
     {
         _aiService = aiService;
         _conversationService = conversationService;
         _toolRegistry = toolRegistry;
+        _auditLog = auditLog;
+        _skillLoader = skillLoader;
     }
 
     private (int? UserId, string Role) GetCurrentUserIdentity()
@@ -46,7 +53,28 @@ public class AIController : ControllerBase
         return Ok(result);
     }
 
+    [HttpGet("skills")]
+    public IActionResult GetInstalledSkills()
+    {
+        var skills = (_skillLoader?.GetSkills() ?? Array.Empty<AgentSkillInfo>())
+            .Select(s => new
+            {
+                s.Name,
+                s.Version,
+                s.Description,
+                s.HasCli
+            })
+            .ToList();
+
+        return Ok(ApiResponse<object>.Ok(new
+        {
+            count = skills.Count,
+            skills
+        }));
+    }
+
     [HttpPost("verify")]
+    [Authorize(Policy = AuthPolicies.AdminOnly)]
     public async Task<IActionResult> VerifyConnection()
     {
         var result = await _aiService.VerifyConnectionAsync();
@@ -54,6 +82,7 @@ public class AIController : ControllerBase
     }
 
     [HttpGet("tools")]
+    [Authorize(Policy = AuthPolicies.AdminOnly)]
     public IActionResult GetAvailableTools()
     {
         var (_, role) = GetCurrentUserIdentity();
@@ -75,11 +104,23 @@ public class AIController : ControllerBase
     }
 
     [HttpPost("config")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Policy = AuthPolicies.AdminOnly)]
     public async Task<IActionResult> Configure([FromBody] AIConfigRequest request)
     {
         var result = await _aiService.ConfigureApiKeyAsync(request);
         if (!result.Success) return BadRequest(result);
+
+        if (_auditLog != null)
+        {
+            await _auditLog.LogAsync(
+                User,
+                "UPDATE_AI_CONFIG",
+                "AIConfig",
+                request.Provider ?? "Gemini",
+                $"Cập nhật cấu hình AI Barista (Provider={request.Provider}, Model={request.Model})",
+                HttpContext?.Connection?.RemoteIpAddress?.ToString());
+        }
+
         return Ok(result);
     }
 

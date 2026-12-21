@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { ApiService } from '../../services/api.service';
@@ -32,6 +32,7 @@ export class HomeComponent implements OnInit {
   private api = inject(ApiService);
   readonly auth = inject(AuthService);
   private cart = inject(CartService);
+  private cdr = inject(ChangeDetectorRef);
 
   categories: Category[] = [];
   signatureProducts: Product[] = [];
@@ -86,6 +87,7 @@ export class HomeComponent implements OnInit {
       this.signatureProducts = [];
     } finally {
       this.loading = false;
+      this.cdr.markForCheck();
     }
   }
 

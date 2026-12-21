@@ -37,7 +37,7 @@ public class InventoryService : IInventoryService
     public async Task<ApiResponse<List<IngredientDto>>> GetIngredientsAsync()
     {
         var ingredients = await _context.Ingredients
-            .Where(i => i.IsActive)
+            .Where(i => i.IsActive && i.CategoryType != "FOOD")
             .OrderBy(i => i.Name)
             .Select(i => new IngredientDto
             {

@@ -96,6 +96,9 @@ public class MockSePayService : ISePayService
 
     public Task<ApiResponse<SePayQrResponse>> GetSePayStatusAsync(int orderId, int? userId = null)
         => GetOrCreateSePayQrAsync(orderId, userId);
+
+    public Task<ApiResponse<SePayQrResponse>> ConfirmSePayPaymentAsync(int orderId, int? userId = null, string? userRole = null)
+        => GetOrCreateSePayQrAsync(orderId, userId);
 }
 
 public class AIAgentTests

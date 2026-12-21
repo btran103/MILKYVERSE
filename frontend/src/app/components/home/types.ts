@@ -27,7 +27,7 @@ export const INITIAL_COMMENTS: CommentItem[] = [
     rating: 5,
     date: 'Hôm qua',
     content:
-      'Mì cay 7 cấp độ ăn kèm trà dâu macchiato là combo chân ái luôn. Cửa hàng giao nhanh đúng 20 phút là có hàng nóng hổi.',
+      'Trà sữa đường đen trân châu dẻo kết hợp trà dâu macchiato là combo chân ái luôn. Cửa hàng giao nhanh đúng 20 phút, đá vừa đủ không bị loãng vị.',
   },
   {
     id: 3,
@@ -47,6 +47,6 @@ export const INITIAL_COMMENTS: CommentItem[] = [
     rating: 4,
     date: '3 ngày trước',
     content:
-      'Cá viên chiên mẹt thập cẩm sốt Thái đậm đà, nước sốt chấm thần thánh ăn cuốn miệng dã man. 5 sao cho chất lượng phục vụ!',
+      'Trà sữa Oolong nướng khói kem cheese béo ngậy kết hợp trân châu hoàng kim dẻo thơm cuốn miệng dã man. 5 sao cho chất lượng phục vụ!',
   },
 ];

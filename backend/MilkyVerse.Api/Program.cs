@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using MilkyVerse.Api.Data;
+using MilkyVerse.Api.Models;
 using MilkyVerse.Api.Services;
 using MilkyVerse.Api.Services.AI;
 
@@ -96,10 +97,12 @@ builder.Services.AddScoped<IOrderService, OrderService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IAIBaristaService, AIBaristaService>();
 builder.Services.AddSingleton<IToolRegistry, ToolRegistry>();
+builder.Services.AddSingleton<ISkillLoaderService, SkillLoaderService>();
 builder.Services.AddScoped<IConversationService, ConversationService>();
 builder.Services.AddScoped<IGeminiService, GeminiService>();
 builder.Services.AddScoped<IToolExecutionService, ToolExecutionService>();
 builder.Services.AddScoped<IMilkyAIOrchestrator, MilkyAIOrchestrator>();
+builder.Services.AddScoped<IAgentTool, GetSkillGuideTool>();
 builder.Services.AddScoped<IAgentTool, SearchMenuTool>();
 builder.Services.AddScoped<IAgentTool, GetProductDetailTool>();
 builder.Services.AddScoped<IAgentTool, ListToppingsTool>();
@@ -109,6 +112,7 @@ builder.Services.AddScoped<IAgentTool, GetMyOrdersTool>();
 builder.Services.AddScoped<IAgentTool, GetOrderStatusTool>();
 builder.Services.AddScoped<IAgentTool, AddToCartTool>();
 builder.Services.AddScoped<IAdminService, AdminService>();
+builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 builder.Services.AddScoped<IDeliveryService, DeliveryService>();
 builder.Services.AddScoped<ISePayService, SePayService>();
 builder.Services.AddHostedService<OnlinePaymentExpirationService>();
@@ -142,7 +146,13 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(AuthPolicies.AdminOnly, policy => policy.RequireRole(Roles.Admin));
+    options.AddPolicy(AuthPolicies.StaffOrAdmin, policy => policy.RequireRole(Roles.Admin, Roles.Staff));
+    options.AddPolicy(AuthPolicies.CustomerOnly, policy => policy.RequireRole(Roles.Customer));
+    options.AddPolicy(AuthPolicies.AuthenticatedUser, policy => policy.RequireAuthenticatedUser());
+});
 
 // 4b. Rate Limiting for POST /api/ai/chat (20 requests / minute / userId or IP)
 builder.Services.AddRateLimiter(options =>
@@ -225,6 +235,50 @@ using (var scope = app.Services.CreateScope())
     {
         var context = services.GetRequiredService<MilkyVerseDbContext>();
         await DbInitializer.SeedAsync(context);
+
+        // Ensure AuditLogs table exists for both SQLite and MySQL without requiring manual migration
+        try
+        {
+            if (context.Database.IsSqlite())
+            {
+                await context.Database.ExecuteSqlRawAsync(@"
+                    CREATE TABLE IF NOT EXISTS AuditLogs (
+                        Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        ActorUserId INTEGER NULL,
+                        ActorName TEXT NOT NULL DEFAULT '',
+                        ActorEmail TEXT NOT NULL DEFAULT '',
+                        ActorRole TEXT NOT NULL DEFAULT '',
+                        Action TEXT NOT NULL DEFAULT '',
+                        EntityType TEXT NOT NULL DEFAULT '',
+                        EntityId TEXT NOT NULL DEFAULT '',
+                        Description TEXT NOT NULL DEFAULT '',
+                        IpAddress TEXT NOT NULL DEFAULT '',
+                        CreatedAt TEXT NOT NULL
+                    );");
+            }
+            else
+            {
+                await context.Database.ExecuteSqlRawAsync(@"
+                    CREATE TABLE IF NOT EXISTS AuditLogs (
+                        Id INT AUTO_INCREMENT PRIMARY KEY,
+                        ActorUserId INT NULL,
+                        ActorName VARCHAR(150) NOT NULL DEFAULT '',
+                        ActorEmail VARCHAR(150) NOT NULL DEFAULT '',
+                        ActorRole VARCHAR(50) NOT NULL DEFAULT '',
+                        Action VARCHAR(80) NOT NULL DEFAULT '',
+                        EntityType VARCHAR(80) NOT NULL DEFAULT '',
+                        EntityId VARCHAR(80) NOT NULL DEFAULT '',
+                        Description VARCHAR(1000) NOT NULL DEFAULT '',
+                        IpAddress VARCHAR(64) NOT NULL DEFAULT '',
+                        CreatedAt DATETIME NOT NULL
+                    );");
+            }
+        }
+        catch (Exception auditEx)
+        {
+            Console.WriteLine($"[MilkyVerse Warning] Không thể đảm bảo bảng AuditLogs: {auditEx.Message}");
+        }
+
         Console.WriteLine("[MilkyVerse Info] Dữ liệu mẫu khởi tạo thành công!");
     }
     catch (Exception ex)

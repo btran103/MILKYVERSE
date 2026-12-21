@@ -196,12 +196,14 @@ public class OrderService : IOrderService
                 return ApiResponse<OrderResponse>.Fail("Phương thức thanh toán MoMo đã ngừng hỗ trợ. Vui lòng chọn SePay (VietQR) hoặc COD.");
             }
             bool isCod = OrderWorkflow.IsCod(paymentMethodNormalized);
+            bool isCash = OrderWorkflow.IsCashAtCounter(paymentMethodNormalized);
+            bool isOffline = isCod || isCash;
 
-            // COD never has an online payment expiry timer and starts with PendingConfirmation + Unpaid.
-            DateTime? paymentExpiresAt = isCod ? null : nowUtc.AddMinutes(15);
+            // COD and CASH at counter never have an online payment expiry timer and start with PendingConfirmation + Unpaid.
+            DateTime? paymentExpiresAt = isOffline ? null : nowUtc.AddMinutes(15);
 
-            var initialStatus = isCod ? OrderWorkflow.StatusPendingConfirmation : OrderWorkflow.StatusPending;
-            var initialPaymentStatus = isCod ? OrderWorkflow.PaymentUnpaid : OrderWorkflow.PaymentPending;
+            var initialStatus = isOffline ? OrderWorkflow.StatusPendingConfirmation : OrderWorkflow.StatusPending;
+            var initialPaymentStatus = isOffline ? OrderWorkflow.PaymentUnpaid : OrderWorkflow.PaymentPending;
 
             var order = new Order
             {
@@ -232,9 +234,11 @@ public class OrderService : IOrderService
             {
                 OrderId = order.Id,
                 Status = initialStatus,
-                Note = isCod
-                    ? "Đặt hàng COD thành công. Chờ cửa hàng xác nhận (thanh toán tiền mặt khi nhận hàng)."
-                    : $"Đơn hàng mới được tạo thành công ({paymentMethodNormalized}). Thời hạn thanh toán 15:00 (hết hạn lúc {paymentExpiresAt!.Value:HH:mm:ss} UTC).",
+                Note = isCash
+                    ? "Đơn tiền mặt tại quầy được tạo. Chờ nhân viên thu ngân xác nhận đã thu tiền mặt tại quầy."
+                    : isCod
+                        ? "Đặt hàng COD thành công. Chờ cửa hàng xác nhận (thanh toán tiền mặt khi nhận hàng)."
+                        : $"Đơn hàng mới được tạo thành công ({paymentMethodNormalized}). Thời hạn thanh toán 15:00 (hết hạn lúc {paymentExpiresAt!.Value:HH:mm:ss} UTC).",
                 ChangedByUserId = userId,
                 ChangedByName = request.CustomerName.Trim(),
                 ChangedByRole = userId.HasValue ? "Customer" : "Guest",
@@ -296,6 +300,7 @@ public class OrderService : IOrderService
         var overdueOnlineOrders = await _context.Orders
             .Include(o => o.PaymentTransactions)
             .Where(o => o.PaymentMethod != "COD"
+                     && o.PaymentMethod != "CASH"
                      && o.PaymentStatus == OrderWorkflow.PaymentPending
                      && o.PaymentExpiresAt != null
                      && o.PaymentExpiresAt <= now
@@ -450,11 +455,24 @@ public class OrderService : IOrderService
 
             var now = DateTime.UtcNow;
             bool isCod = OrderWorkflow.IsCod(order.PaymentMethod);
+            bool isCash = OrderWorkflow.IsCashAtCounter(order.PaymentMethod);
             var targetPaymentStatus = !string.IsNullOrWhiteSpace(request.PaymentStatus) ? request.PaymentStatus.Trim() : null;
 
             if (targetPaymentStatus != null)
             {
-                if (isCod)
+                if (isCash)
+                {
+                    if (string.Equals(targetPaymentStatus, OrderWorkflow.PaymentExpired, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return ApiResponse<OrderResponse>.Fail("Đơn hàng tiền mặt tại quầy không áp dụng trạng thái hết hạn thanh toán online.");
+                    }
+
+                    if (OrderWorkflow.IsPaid(targetPaymentStatus) && OrderWorkflow.IsPaid(order.PaymentStatus))
+                    {
+                        return ApiResponse<OrderResponse>.Fail("Đơn hàng tiền mặt tại quầy này đã được xác nhận thanh toán trước đó, không thể xác nhận hai lần.");
+                    }
+                }
+                else if (isCod)
                 {
                     if (string.Equals(targetPaymentStatus, OrderWorkflow.PaymentExpired, StringComparison.OrdinalIgnoreCase))
                     {
@@ -701,10 +719,11 @@ public class OrderService : IOrderService
     {
         var now = DateTime.UtcNow;
         bool isCod = OrderWorkflow.IsCod(o.PaymentMethod);
+        bool isOnline = OrderWorkflow.IsOnlinePayment(o.PaymentMethod);
         var canCancel = OrderWorkflow.IsCustomerCancellableStatus(o.Status);
 
-        DateTime? activeExpiresAt = isCod ? null : o.PaymentExpiresAt;
-        var latestTx = !isCod
+        DateTime? activeExpiresAt = isOnline ? o.PaymentExpiresAt : null;
+        var latestTx = isOnline
             ? o.PaymentTransactions?.OrderByDescending(pt => pt.CreatedAt).FirstOrDefault()
             : null;
         if (latestTx != null)
@@ -713,13 +732,13 @@ public class OrderService : IOrderService
         }
 
         int remainingPaymentSecs = 0;
-        if (!isCod && o.PaymentStatus == OrderWorkflow.PaymentPending && activeExpiresAt.HasValue)
+        if (isOnline && o.PaymentStatus == OrderWorkflow.PaymentPending && activeExpiresAt.HasValue)
         {
             remainingPaymentSecs = Math.Max(0, (int)Math.Ceiling((activeExpiresAt.Value - now).TotalSeconds));
         }
 
         var effectivePaymentStatus = o.PaymentStatus;
-        if (!isCod && effectivePaymentStatus == OrderWorkflow.PaymentPending && activeExpiresAt.HasValue && remainingPaymentSecs <= 0)
+        if (isOnline && effectivePaymentStatus == OrderWorkflow.PaymentPending && activeExpiresAt.HasValue && remainingPaymentSecs <= 0)
         {
             effectivePaymentStatus = OrderWorkflow.PaymentExpired;
         }
@@ -753,10 +772,10 @@ public class OrderService : IOrderService
             PaymentTransactions = o.PaymentTransactions != null
                 ? o.PaymentTransactions.OrderByDescending(pt => pt.CreatedAt).Select(pt =>
                 {
-                    int rem = !isCod && pt.PaymentStatus == OrderWorkflow.PaymentPending
+                    int rem = isOnline && pt.PaymentStatus == OrderWorkflow.PaymentPending
                         ? Math.Max(0, (int)Math.Ceiling((pt.PaymentExpiresAt - now).TotalSeconds))
                         : 0;
-                    bool exp = !isCod && (pt.PaymentStatus == OrderWorkflow.PaymentExpired || (pt.PaymentStatus == OrderWorkflow.PaymentPending && rem <= 0));
+                    bool exp = isOnline && (pt.PaymentStatus == OrderWorkflow.PaymentExpired || (pt.PaymentStatus == OrderWorkflow.PaymentPending && rem <= 0));
                     return new PaymentTransactionDto
                     {
                         Id = pt.Id,

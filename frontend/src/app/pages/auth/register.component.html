@@ -1,4 +1,5 @@
-<div class="max-w-md mx-auto px-4 py-16 space-y-6">
+<div class="min-h-[75vh] flex items-center justify-center px-4 py-12">
+<div class="w-full max-w-md mx-auto space-y-6">
   <!-- Header Banner -->
   <div class="text-center space-y-2">
     <div class="w-16 h-16 rounded-full overflow-hidden bg-white border border-[#EFE6DC] shadow-md flex items-center justify-center mx-auto p-1">
@@ -68,7 +69,7 @@
             [(ngModel)]="fullName"
             class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
           />
-          <lucide-icon name="user" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3"></lucide-icon>
+          <lucide-icon name="user" class="w-4 h-4 text-[#786C65] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></lucide-icon>
         </div>
       </div>
 
@@ -83,7 +84,7 @@
             [(ngModel)]="email"
             class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
           />
-          <lucide-icon name="mail" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3"></lucide-icon>
+          <lucide-icon name="mail" class="w-4 h-4 text-[#786C65] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></lucide-icon>
         </div>
       </div>
 
@@ -97,7 +98,7 @@
             [(ngModel)]="phoneNumber"
             class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
           />
-          <lucide-icon name="phone" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3"></lucide-icon>
+          <lucide-icon name="phone" class="w-4 h-4 text-[#786C65] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></lucide-icon>
         </div>
       </div>
 
@@ -113,11 +114,11 @@
             [(ngModel)]="password"
             class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
           />
-          <lucide-icon name="lock" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3"></lucide-icon>
+          <lucide-icon name="lock" class="w-4 h-4 text-[#786C65] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></lucide-icon>
           <button
             type="button"
             (click)="showPassword = !showPassword"
-            class="absolute right-3.5 top-3 text-[#786C65] hover:text-[#2D2522] transition-colors"
+            class="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#786C65] hover:text-[#2D2522] transition-colors inline-flex items-center justify-center"
             [attr.aria-label]="showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'"
           >
             @if (showPassword) {
@@ -167,11 +168,11 @@
             [(ngModel)]="confirmPassword"
             class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
           />
-          <lucide-icon name="lock" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3"></lucide-icon>
+          <lucide-icon name="lock" class="w-4 h-4 text-[#786C65] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></lucide-icon>
           <button
             type="button"
             (click)="showConfirmPassword = !showConfirmPassword"
-            class="absolute right-3.5 top-3 text-[#786C65] hover:text-[#2D2522] transition-colors"
+            class="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#786C65] hover:text-[#2D2522] transition-colors inline-flex items-center justify-center"
             [attr.aria-label]="showConfirmPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'"
           >
             @if (showConfirmPassword) {
@@ -193,7 +194,7 @@
             [(ngModel)]="address"
             class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
           />
-          <lucide-icon name="map-pin" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3"></lucide-icon>
+          <lucide-icon name="map-pin" class="w-4 h-4 text-[#786C65] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></lucide-icon>
         </div>
       </div>
 
@@ -292,4 +293,5 @@
       </div>
     </form>
   }
+</div>
 </div>

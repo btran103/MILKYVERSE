@@ -35,7 +35,7 @@ public class LlmTurnRequest
 {
     public string ApiKey { get; set; } = string.Empty;
     public string Provider { get; set; } = "Google Gemini API";
-    public string Model { get; set; } = "gemini-4-hydrogen";
+    public string Model { get; set; } = "gemini-2.5-flash";
     public string SystemPrompt { get; set; } = string.Empty;
     public string UserMessage { get; set; } = string.Empty;
     public List<LlmChatHistoryTurn> History { get; set; } = new();
@@ -50,7 +50,7 @@ public class LlmTurnResponse
     public bool Success { get; set; } = true;
     public string TextReply { get; set; } = string.Empty;
     public List<LlmFunctionCall> FunctionCalls { get; set; } = new();
-    public string UsedModel { get; set; } = "gemini-4-hydrogen";
+    public string UsedModel { get; set; } = "gemini-2.5-flash";
     public string? RawModelContentJson { get; set; }
     public string? ErrorMessage { get; set; }
     public bool HasFunctionCalls => FunctionCalls.Count > 0;
@@ -70,7 +70,7 @@ public class GeminiService : IGeminiService
     public GeminiService(IHttpClientFactory httpClientFactory, IToolRegistry toolRegistry, ILogger<GeminiService> logger)
     {
         _httpClient = httpClientFactory.CreateClient();
-        _httpClient.Timeout = TimeSpan.FromSeconds(25);
+        _httpClient.Timeout = TimeSpan.FromSeconds(12);
         _toolRegistry = toolRegistry;
         _logger = logger;
     }
@@ -103,14 +103,15 @@ public class GeminiService : IGeminiService
     {
         var defaults = new[]
         {
-            "gemini-4-hydrogen",
-            "gemini-3.5-flash-lite",
-            "gemini-3.1-flash-lite"
+            "gemini-2.5-flash",
+            "gemini-2.5-flash-lite",
+            "gemini-2.0-flash"
         };
 
         var list = new List<string>();
         if (!string.IsNullOrWhiteSpace(requestedModel) &&
-            !requestedModel.StartsWith("gemini-2.", StringComparison.OrdinalIgnoreCase) &&
+            !requestedModel.Equals("gemini-4-hydrogen", StringComparison.OrdinalIgnoreCase) &&
+            !requestedModel.StartsWith("gemini-3.", StringComparison.OrdinalIgnoreCase) &&
             !requestedModel.StartsWith("gemini-1.", StringComparison.OrdinalIgnoreCase))
         {
             list.Add(requestedModel.Trim());

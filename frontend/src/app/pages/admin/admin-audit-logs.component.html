@@ -1,0 +1,116 @@
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#EFE6DC]">
+    <div>
+      <div class="inline-flex items-center gap-1.5 text-xs font-black text-purple-700 uppercase tracking-wider">
+        <lucide-icon name="shield-check" class="w-4 h-4"></lucide-icon>
+        <span>Chỉ Dành Cho Quản Trị Viên (Admin Only)</span>
+      </div>
+      <h1 class="text-2xl font-black text-[#2D2522] mt-1">Nhật Ký Thao Tác Hệ Thống (Audit Logs)</h1>
+      <p class="text-xs text-[#786C65] mt-1">
+        Ghi nhận tự động các thao tác quan trọng: phân quyền, tạo tài khoản, chỉnh sửa sản phẩm, xử lý đơn hàng, nhập/kiểm kê kho, khuyến mãi và cấu hình AI.
+      </p>
+    </div>
+
+    <button
+      type="button"
+      (click)="loadLogs()"
+      class="self-start sm:self-auto px-4 py-2.5 rounded-xl bg-[#6F4E37] text-white text-xs font-bold hover:bg-[#4A3324] shadow-sm inline-flex items-center gap-2"
+    >
+      <lucide-icon name="refresh-cw" class="w-4 h-4"></lucide-icon>
+      <span>Tải lại nhật ký</span>
+    </button>
+  </div>
+
+  <!-- Filters -->
+  <div class="bg-white p-4 rounded-2xl border border-[#EFE6DC] shadow-sm grid grid-cols-1 md:grid-cols-4 gap-3">
+    <input
+      type="text"
+      [(ngModel)]="searchQuery"
+      (keyup.enter)="loadLogs()"
+      placeholder="Tìm theo tên, email, mô tả, mã đối tượng..."
+      class="md:col-span-2 px-3.5 py-2 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+    />
+
+    <select
+      [(ngModel)]="filterRole"
+      (change)="loadLogs()"
+      class="px-3.5 py-2 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs font-bold text-[#2D2522]"
+    >
+      <option value="">Tất cả vai trò</option>
+      <option value="Admin">Admin</option>
+      <option value="Staff">Staff</option>
+      <option value="Customer">Customer</option>
+    </select>
+
+    <select
+      [(ngModel)]="filterAction"
+      (change)="loadLogs()"
+      class="px-3.5 py-2 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs font-bold text-[#2D2522]"
+    >
+      @for (opt of actionOptions; track opt.value) {
+        <option [value]="opt.value">{{ opt.label }}</option>
+      }
+    </select>
+  </div>
+
+  @if (error) {
+    <div class="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold">
+      {{ error }}
+    </div>
+  }
+
+  <!-- Table -->
+  <div class="bg-white rounded-3xl border border-[#EFE6DC] shadow-sm overflow-hidden">
+    @if (loading) {
+      <div class="p-10 text-center text-xs text-[#786C65] font-semibold">Đang tải nhật ký thao tác...</div>
+    } @else if (logs.length === 0) {
+      <div class="p-10 text-center text-xs text-[#786C65]">Chưa có bản ghi nhật ký nào khớp bộ lọc.</div>
+    } @else {
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-[#FAF7F2] border-b border-[#EFE6DC] text-[#786C65] uppercase text-[11px]">
+              <th class="py-3 px-4 font-bold">Thời Gian</th>
+              <th class="py-3 px-4 font-bold">Người Thực Hiện</th>
+              <th class="py-3 px-4 font-bold">Vai Trò</th>
+              <th class="py-3 px-4 font-bold">Hành Động</th>
+              <th class="py-3 px-4 font-bold">Đối Tượng</th>
+              <th class="py-3 px-4 font-bold">Chi Tiết</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[#FAF7F2]">
+            @for (log of logs; track log.id) {
+              <tr class="hover:bg-[#FAF7F2]/60 transition-colors">
+                <td class="py-3 px-4 whitespace-nowrap font-mono text-[11px] text-[#786C65]">
+                  {{ formatDate(log.createdAt) }}
+                </td>
+                <td class="py-3 px-4">
+                  <p class="font-bold text-[#2D2522]">{{ log.actorName }}</p>
+                  @if (log.actorEmail) {
+                    <p class="text-[11px] text-[#786C65]">{{ log.actorEmail }}</p>
+                  }
+                </td>
+                <td class="py-3 px-4 whitespace-nowrap">
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold" [ngClass]="getRoleBadgeClass(log.actorRole)">
+                    {{ log.actorRole }}
+                  </span>
+                </td>
+                <td class="py-3 px-4 whitespace-nowrap">
+                  <span class="font-mono font-bold text-[#6F4E37] bg-[#FAF7F2] px-2 py-0.5 rounded-lg border border-[#EFE6DC]">
+                    {{ log.action }}
+                  </span>
+                </td>
+                <td class="py-3 px-4 whitespace-nowrap text-[#2D2522] font-semibold">
+                  {{ log.entityType }}{{ log.entityId ? ' #' + log.entityId : '' }}
+                </td>
+                <td class="py-3 px-4 text-[#2D2522] max-w-md">
+                  {{ log.description }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</div>

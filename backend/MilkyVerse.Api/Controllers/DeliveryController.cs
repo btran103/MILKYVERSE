@@ -9,17 +9,19 @@ namespace MilkyVerse.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Policy = AuthPolicies.StaffOrAdmin)]
 public class DeliveryController : ControllerBase
 {
     private readonly IDeliveryService _deliveryService;
+    private readonly IAuditLogService? _auditLog;
 
-    public DeliveryController(IDeliveryService deliveryService)
+    public DeliveryController(IDeliveryService deliveryService, IAuditLogService? auditLog = null)
     {
         _deliveryService = deliveryService;
+        _auditLog = auditLog;
     }
 
     [HttpGet("dashboard")]
-    [Authorize(Roles = Roles.AdminOrStaff)]
     public async Task<IActionResult> GetDashboard()
     {
         var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -77,7 +79,6 @@ public class DeliveryController : ControllerBase
     }
 
     [HttpPost("assign")]
-    [Authorize(Roles = Roles.AdminOrStaff)]
     public async Task<IActionResult> AssignShipper([FromBody] AssignShipperRequest request)
     {
         int? actorId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : null;
@@ -86,11 +87,21 @@ public class DeliveryController : ControllerBase
 
         var result = await _deliveryService.AssignShipperAsync(request, actorId, actorName, actorRole);
         if (!result.Success) return BadRequest(result);
+
+        if (_auditLog != null)
+        {
+            await _auditLog.LogAsync(
+                User,
+                "ASSIGN_SHIPPER",
+                "Order",
+                request.OrderId.ToString(),
+                $"Phân công shipper #{request.ShipperId} giao đơn #{request.OrderId}",
+                HttpContext?.Connection?.RemoteIpAddress?.ToString());
+        }
         return Ok(result);
     }
 
     [HttpPut("orders/{orderId:int}/status")]
-    [Authorize(Roles = Roles.AdminOrStaff)]
     public async Task<IActionResult> UpdateDeliveryStatus(int orderId, [FromBody] UpdateDeliveryStatusRequest request)
     {
         var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -108,15 +119,37 @@ public class DeliveryController : ControllerBase
             }
             return BadRequest(result);
         }
+
+        if (_auditLog != null)
+        {
+            await _auditLog.LogAsync(
+                User,
+                "UPDATE_DELIVERY_STATUS",
+                "Order",
+                orderId.ToString(),
+                $"Cập nhật giao hàng đơn #{orderId} sang '{request.Status}' (COD Collected={request.IsCodCollected})",
+                HttpContext?.Connection?.RemoteIpAddress?.ToString());
+        }
         return Ok(result);
     }
 
     [HttpPost("reconcile-cod")]
-    [Authorize(Roles = Roles.AdminOrStaff)]
     public async Task<IActionResult> ReconcileCod([FromBody] ReconcileCodRequest request)
     {
         var result = await _deliveryService.ReconcileCodAsync(request);
         if (!result.Success) return BadRequest(result);
+
+        if (_auditLog != null)
+        {
+            var idsStr = request.OrderIds != null ? string.Join(",", request.OrderIds) : string.Empty;
+            await _auditLog.LogAsync(
+                User,
+                "RECONCILE_COD",
+                "Order",
+                idsStr,
+                $"Đối soát tiền COD các đơn: [{idsStr}]",
+                HttpContext?.Connection?.RemoteIpAddress?.ToString());
+        }
         return Ok(result);
     }
 }

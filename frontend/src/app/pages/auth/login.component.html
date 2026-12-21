@@ -54,7 +54,7 @@
               [(ngModel)]="email"
               class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
             />
-            <lucide-icon name="mail" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3 pointer-events-none"></lucide-icon>
+            <lucide-icon name="mail" class="w-4 h-4 text-[#786C65] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></lucide-icon>
           </div>
         </div>
 
@@ -81,11 +81,11 @@
               [(ngModel)]="password"
               class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
             />
-            <lucide-icon name="lock" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3 pointer-events-none"></lucide-icon>
+            <lucide-icon name="lock" class="w-4 h-4 text-[#786C65] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></lucide-icon>
             <button
               type="button"
               (click)="toggleShowPassword()"
-              class="absolute right-3.5 top-3 text-[#786C65] hover:text-[#2D2522] transition-colors"
+              class="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#786C65] hover:text-[#2D2522] transition-colors inline-flex items-center justify-center"
               [attr.aria-label]="showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'"
             >
               @if (showPassword) {
