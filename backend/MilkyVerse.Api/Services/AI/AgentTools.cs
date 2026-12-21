@@ -169,7 +169,8 @@ public class SearchMenuTool : IAgentTool
     public string Description => "Tìm kiếm thực đơn MilkyVerse (chỉ các món đang kinh doanh IsActive). Hỗ trợ lọc theo từ khóa, ngân sách tối đa, loại món (DRINK/FOOD/COMBO), không caffeine, thuần chay (vegan), độ cay tối đa.";
     public Dictionary<string, AIToolParameterSchema> Parameters => new(StringComparer.OrdinalIgnoreCase)
     {
-        ["query"] = new() { Type = "string", Description = "Từ khóa tên món hoặc hương vị (VD: trà sữa, matcha, đào, cá viên)" },
+        ["query"] = new() { Type = "string", Description = "Từ khóa tên món hoặc hương vị (VD: trà sữa, matcha, đào)" },
+        ["excludeKeywords"] = new() { Type = "string", Description = "Các thành phần cần LOẠI BỎ tuyệt đối do khách bị dị ứng/kiêng (phân cách bằng dấu phẩy, VD: 'chanh, tắc')" },
         ["minPrice"] = new() { Type = "number", Description = "Giá tối thiểu (VNĐ)" },
         ["maxPrice"] = new() { Type = "number", Description = "Giá tối đa / Ngân sách (VNĐ)" },
         ["productType"] = new() { Type = "string", Description = "DRINK, FOOD, hoặc COMBO", EnumValues = new() { "DRINK", "FOOD", "COMBO" } },
@@ -183,6 +184,7 @@ public class SearchMenuTool : IAgentTool
     public async Task<AgentToolOutput> ExecuteAsync(Dictionary<string, JsonElement> args, AgentToolContext context, CancellationToken ct = default)
     {
         var query = AgentToolArgParser.GetString(args, "query");
+        var excludeKeywordsRaw = AgentToolArgParser.GetString(args, "excludeKeywords");
         var minPrice = AgentToolArgParser.GetDecimal(args, "minPrice");
         var maxPrice = AgentToolArgParser.GetDecimal(args, "maxPrice");
         var productType = AgentToolArgParser.GetString(args, "productType")?.ToUpperInvariant();
@@ -233,16 +235,32 @@ public class SearchMenuTool : IAgentTool
             items = items.Where(p => (p.SpicyLevel ?? 0) <= maxSpicy.Value).ToList();
         }
 
+        // Collect allergy/excluded keywords from both explicit parameter and natural query text
+        var excludedList = new List<string>();
+        if (!string.IsNullOrWhiteSpace(excludeKeywordsRaw))
+        {
+            excludedList.AddRange(excludeKeywordsRaw
+                .Split(new[] { ',', ';', '/' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        }
+
+        SemanticMenuIntent? parsedIntent = null;
         if (!string.IsNullOrWhiteSpace(query))
         {
-            var intent = VietnameseNlpHelper.AnalyzeMenuQuery(query);
-            var qAscii = VietnameseNlpHelper.RemoveDiacritics(query);
-            var cleanedQ = VietnameseNlpHelper.CleanKeywordsFromText(qAscii);
-            var tokens = cleanedQ.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
-            if (tokens.Count == 0)
-            {
-                tokens = qAscii.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length >= 2).ToList();
-            }
+            parsedIntent = VietnameseNlpHelper.AnalyzeMenuQuery(query);
+            excludedList.AddRange(parsedIntent.ExcludedKeywords);
+        }
+
+        if (excludedList.Count > 0)
+        {
+            items = items.Where(p => !VietnameseNlpHelper.ContainsAnyExcludedTerm(
+                p.Name, p.Slug, p.Description, p.CategoryName, excludedList)).ToList();
+        }
+
+        if (!string.IsNullOrWhiteSpace(query) && parsedIntent != null && parsedIntent.MeaningfulKeywords.Count > 0)
+        {
+            var intent = parsedIntent;
+            var qAscii = string.Join(" ", intent.MeaningfulKeywords);
+            var tokens = intent.MeaningfulKeywords;
 
             var scored = items
                 .Select(p =>

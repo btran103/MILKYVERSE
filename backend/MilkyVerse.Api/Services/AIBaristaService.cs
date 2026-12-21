@@ -16,7 +16,7 @@ public interface IAIBaristaService
 
 public class AIBaristaService : IAIBaristaService
 {
-    private const string DefaultModel = "gemini-4-hydrogen";
+    private const string DefaultModel = "gemini-2.5-flash";
 
     private readonly MilkyVerseDbContext _context;
     private readonly IConfiguration _config;
@@ -79,7 +79,7 @@ public class AIBaristaService : IAIBaristaService
         if (string.IsNullOrWhiteSpace(apiKey)) return "milky-agent-v3-tools";
         var k = apiKey.Trim();
         if (k.StartsWith("gsk_", StringComparison.OrdinalIgnoreCase)) return "llama-3.3-70b-versatile";
-        if (k.StartsWith("sk-or-", StringComparison.OrdinalIgnoreCase)) return "google/gemini-4-hydrogen";
+        if (k.StartsWith("sk-or-", StringComparison.OrdinalIgnoreCase)) return "google/gemini-2.5-flash";
         if (k.StartsWith("sk-", StringComparison.OrdinalIgnoreCase)) return "gpt-4o-mini";
         return DefaultModel;
     }

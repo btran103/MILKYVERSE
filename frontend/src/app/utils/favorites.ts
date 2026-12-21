@@ -1,31 +1,45 @@
-// Simple reactive favorites manager using localStorage and CustomEvent
-const STORAGE_KEY = "milky_favorites";
+// Simple reactive favorites manager using per-user localStorage and CustomEvent
+const STORAGE_PREFIX = "milky_favorites_user_";
+const LEGACY_STORAGE_KEY = "milky_favorites";
 const EVENT_NAME = "milky_favorites_updated";
 
-export function getFavoriteIds(): number[] {
+function getStorageKey(userId?: number | null): string | null {
+  if (!userId) return null;
+  return `${STORAGE_PREFIX}${userId}`;
+}
+
+export function getFavoriteIds(userId?: number | null): number[] {
   if (typeof window === "undefined") return [];
+  const key = getStorageKey(userId);
+  if (!key) return [];
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(key);
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
   }
 }
 
-export function isFavorite(id: number): boolean {
-  const ids = getFavoriteIds();
+export function isFavorite(id: number, userId?: number | null): boolean {
+  const ids = getFavoriteIds(userId);
   return ids.includes(id);
 }
 
-export function toggleFavorite(id: number): boolean {
+export function toggleFavorite(id: number, userId?: number | null): boolean {
   if (typeof window === "undefined") return false;
-  const ids = getFavoriteIds();
+  const key = getStorageKey(userId);
+  if (!key) return false;
+
+  const ids = getFavoriteIds(userId);
   const exists = ids.includes(id);
   const nextIds = exists ? ids.filter((item) => item !== id) : [...ids, id];
 
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextIds));
-    window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: nextIds }));
+    localStorage.setItem(key, JSON.stringify(nextIds));
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
+    window.dispatchEvent(
+      new CustomEvent(EVENT_NAME, { detail: { userId, ids: nextIds } })
+    );
   } catch (e) {
     console.error("Lỗi khi lưu yêu thích:", e);
   }
@@ -33,12 +47,28 @@ export function toggleFavorite(id: number): boolean {
   return !exists;
 }
 
-export function subscribeFavorites(callback: (ids: number[]) => void): () => void {
+export function subscribeFavorites(
+  callback: (ids: number[]) => void,
+  getUserId?: () => number | null | undefined
+): () => void {
   if (typeof window === "undefined") return () => {};
 
   const handler = (e: Event) => {
-    const customEvent = e as CustomEvent<number[]>;
-    callback(customEvent.detail || getFavoriteIds());
+    const currentUserId = getUserId ? getUserId() : null;
+    if (!currentUserId) {
+      callback([]);
+      return;
+    }
+    const customEvent = e as CustomEvent<{ userId?: number; ids?: number[] }>;
+    if (
+      customEvent.detail &&
+      customEvent.detail.userId === currentUserId &&
+      Array.isArray(customEvent.detail.ids)
+    ) {
+      callback(customEvent.detail.ids);
+    } else {
+      callback(getFavoriteIds(currentUserId));
+    }
   };
 
   window.addEventListener(EVENT_NAME, handler);

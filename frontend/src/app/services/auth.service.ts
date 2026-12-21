@@ -12,21 +12,19 @@ export class AuthService {
   readonly isLoading = signal<boolean>(true);
 
   readonly isAdmin = computed(() => this.user()?.role === 'Admin');
-  readonly isManager = computed(() => {
-    const r = this.user()?.role;
-    return r === 'Manager' || r === 'Admin';
-  });
+  readonly isManager = computed(() => this.user()?.role === 'Admin');
+  readonly isStaffOnly = computed(() => this.user()?.role === 'Staff');
   readonly isStaff = computed(() => {
     const r = this.user()?.role;
-    return r === 'Staff' || r === 'Manager' || r === 'Admin';
+    return r === 'Staff' || r === 'Admin';
   });
   readonly isWarehouse = computed(() => {
     const r = this.user()?.role;
-    return r === 'WarehouseStaff' || r === 'Manager' || r === 'Admin';
+    return r === 'Staff' || r === 'Admin';
   });
   readonly isDelivery = computed(() => {
     const r = this.user()?.role;
-    return r === 'DeliveryStaff' || r === 'Manager' || r === 'Admin';
+    return r === 'Staff' || r === 'Admin';
   });
   readonly canOrder = computed(() => {
     const u = this.user();

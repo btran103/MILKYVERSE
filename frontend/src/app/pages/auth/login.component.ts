@@ -5,35 +5,33 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { AuthService } from '../../services/auth.service';
 
-function getTargetRoute(role?: string, email?: string, redirectUrl?: string | null): string {
+function getTargetRoute(role?: string, _email?: string, redirectUrl?: string | null): string {
   if (redirectUrl && redirectUrl !== '/' && redirectUrl !== '/auth/login') {
-    if (role === 'Customer') return redirectUrl;
-    if ((role === 'Admin' || role === 'Manager') && redirectUrl.startsWith('/admin')) {
+    if (role === 'Customer' && !redirectUrl.startsWith('/admin') && !redirectUrl.startsWith('/staff') && !redirectUrl.startsWith('/counter') && !redirectUrl.startsWith('/warehouse') && !redirectUrl.startsWith('/delivery')) {
       return redirectUrl;
     }
-    if (role === 'Staff' && (redirectUrl.startsWith('/staff') || redirectUrl.startsWith('/counter'))) {
+    if (role === 'Admin') {
       return redirectUrl;
     }
-    if (role === 'WarehouseStaff' && redirectUrl.startsWith('/warehouse')) return redirectUrl;
-    if (role === 'DeliveryStaff' && redirectUrl.startsWith('/delivery')) return redirectUrl;
+    if (
+      role === 'Staff' &&
+      (redirectUrl.startsWith('/staff') ||
+        redirectUrl.startsWith('/counter') ||
+        redirectUrl.startsWith('/warehouse') ||
+        redirectUrl.startsWith('/delivery'))
+    ) {
+      return redirectUrl;
+    }
   }
 
   switch (role) {
     case 'Admin':
-    case 'Manager':
       return '/admin';
-    case 'WarehouseStaff':
-      return '/warehouse';
-    case 'DeliveryStaff':
-      return '/delivery';
     case 'Staff':
-      if (email && email.toLowerCase().includes('quay')) {
-        return '/counter';
-      }
-      return '/staff';
+      return '/staff-dashboard';
     case 'Customer':
     default:
-      return redirectUrl || '/';
+      return '/';
   }
 }
 

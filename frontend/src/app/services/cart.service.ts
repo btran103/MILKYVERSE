@@ -42,8 +42,16 @@ export class CartService {
       if (typeof window === 'undefined') return;
 
       localStorage.removeItem('milky_cart');
+      localStorage.removeItem('milky_cart_guest');
 
-      if (user && user.role !== 'Customer' && user.role !== 'Staff') {
+      // Chưa đăng nhập -> giỏ hàng luôn trống (không hiển thị đơn hàng của khách chưa đăng nhập)
+      if (!user) {
+        this.items.set([]);
+        this.isLoaded = true;
+        return;
+      }
+
+      if (user.role !== 'Customer' && user.role !== 'Staff') {
         this.items.set([]);
         localStorage.removeItem(key);
         this.isLoaded = true;
@@ -63,7 +71,13 @@ export class CartService {
     effect(() => {
       const currentItems = this.items();
       const key = this.cartStorageKey();
+      const user = this.auth.user();
       if (!this.isLoaded || typeof window === 'undefined') return;
+
+      if (!user) {
+        localStorage.removeItem('milky_cart_guest');
+        return;
+      }
 
       if (currentItems.length > 0) {
         localStorage.setItem(key, JSON.stringify(currentItems));
@@ -89,11 +103,11 @@ export class CartService {
       .join(',')}-${i.customNotes || ''}`;
   }
 
-  addItem(item: Omit<CartItem, 'id'>, allowGuestForAgent = false): boolean {
+  addItem(item: Omit<CartItem, 'id'>, _allowGuestForAgent = false): boolean {
     const user = this.auth.user();
-    if (!user && !allowGuestForAgent) {
+    if (!user) {
       this.openAuthModal(
-        'Bạn cần đăng nhập hoặc đăng ký tài khoản để thêm món ăn hoặc trà sữa vào giỏ hàng!'
+        'Bạn cần đăng nhập hoặc đăng ký tài khoản để thêm đồ uống vào giỏ hàng!'
       );
       return false;
     }
@@ -170,6 +184,10 @@ export class CartService {
   }
 
   syncCartFromAgent(agentCart: CartItem[]) {
+    if (!this.auth.user()) {
+      this.items.set([]);
+      return;
+    }
     const normalized: CartItem[] = (agentCart || []).map((c, idx) => ({
       ...c,
       id: c.id || `item_agent_${Date.now()}_${idx}`,

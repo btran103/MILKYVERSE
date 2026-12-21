@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit, effect, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -174,6 +174,7 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
   readonly auth = inject(AuthService);
   private cart = inject(CartService);
+  private cdr = inject(ChangeDetectorRef);
 
   product: ProductDetail | null = null;
   loading = true;
@@ -218,12 +219,24 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
   private paramSub?: Subscription;
   private unsubFavs?: () => void;
 
-  ngOnInit(): void {
-    this.unsubFavs = subscribeFavorites((ids) => {
-      if (this.product) {
-        this.isFav = ids.includes(this.pId);
-      }
+  constructor() {
+    effect(() => {
+      const user = this.auth.user();
+      this.isFav = this.product ? getFavoriteIds(user?.id).includes(this.pId) : false;
+      this.cdr.markForCheck();
     });
+  }
+
+  ngOnInit(): void {
+    this.unsubFavs = subscribeFavorites(
+      (ids) => {
+        if (this.product) {
+          this.isFav = ids.includes(this.pId);
+          this.cdr.markForCheck();
+        }
+      },
+      () => this.auth.user()?.id
+    );
 
     this.paramSub = this.route.paramMap.subscribe((params) => {
       const slug = params.get('slug');
@@ -257,7 +270,7 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
       }
 
       const prodId = data.Id ?? data.id;
-      this.isFav = getFavoriteIds().includes(prodId);
+      this.isFav = getFavoriteIds(this.auth.user()?.id).includes(prodId);
 
       try {
         const revs = await this.api.getProductReviews(prodId);
@@ -283,6 +296,7 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
       this.error = err instanceof Error ? err.message : 'Không tìm thấy sản phẩm.';
     } finally {
       this.loading = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -457,8 +471,15 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
   }
 
   handleToggleFav(): void {
+    const user = this.auth.user();
+    if (!user) {
+      this.cart.openAuthModal(
+        'Bạn cần đăng nhập hoặc đăng ký tài khoản để lưu món yêu thích!'
+      );
+      return;
+    }
     if (this.pId) {
-      toggleFavorite(this.pId);
+      toggleFavorite(this.pId, user.id);
     }
   }
 

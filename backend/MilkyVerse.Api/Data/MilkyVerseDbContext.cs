@@ -36,6 +36,7 @@ public class MilkyVerseDbContext : DbContext
     public DbSet<EmailVerification> EmailVerifications => Set<EmailVerification>();
     public DbSet<ProductReview> ProductReviews => Set<ProductReview>();
     public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

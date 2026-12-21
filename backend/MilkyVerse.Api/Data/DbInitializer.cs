@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using MilkyVerse.Api.Models;
 
 namespace MilkyVerse.Api.Data;
@@ -46,6 +46,109 @@ public static class DbInitializer
         catch
         {
             // Best effort migration fallback
+        }
+    }
+
+    private static async Task PurgeFoodDataAsync(MilkyVerseDbContext context)
+    {
+        try
+        {
+            // 1. Remove ComboItems & Food/Combo Products
+            var nonDrinkProducts = await context.Products
+                .Where(p => p.ProductType != "DRINK")
+                .ToListAsync();
+
+            if (nonDrinkProducts.Count > 0)
+            {
+                var nonDrinkIds = nonDrinkProducts.Select(p => p.Id).ToList();
+
+                var comboItems = await context.ComboItems
+                    .Where(ci => nonDrinkIds.Contains(ci.ComboProductId) || nonDrinkIds.Contains(ci.IncludedProductId))
+                    .ToListAsync();
+                if (comboItems.Count > 0) context.ComboItems.RemoveRange(comboItems);
+
+                var foodReviews = await context.ProductReviews
+                    .Where(r => nonDrinkIds.Contains(r.ProductId))
+                    .ToListAsync();
+                if (foodReviews.Count > 0) context.ProductReviews.RemoveRange(foodReviews);
+
+                var foodRecipes = await context.Recipes
+                    .Where(r => nonDrinkIds.Contains(r.ProductId))
+                    .ToListAsync();
+                if (foodRecipes.Count > 0) context.Recipes.RemoveRange(foodRecipes);
+
+                // Detach ProductId from historical OrderDetails so FK doesn't block deletion
+                var linkedOrderDetails = await context.OrderDetails
+                    .Where(od => od.ProductId.HasValue && nonDrinkIds.Contains(od.ProductId.Value))
+                    .ToListAsync();
+                foreach (var od in linkedOrderDetails) od.ProductId = null;
+
+                var linkedAiCart = await context.AICartItems
+                    .Where(a => a.ProductId.HasValue && nonDrinkIds.Contains(a.ProductId.Value))
+                    .ToListAsync();
+                if (linkedAiCart.Count > 0) context.AICartItems.RemoveRange(linkedAiCart);
+
+                await context.SaveChangesAsync();
+                context.Products.RemoveRange(nonDrinkProducts);
+                await context.SaveChangesAsync();
+            }
+
+            // 2. Remove Food/Combo Categories
+            var nonDrinkCategories = await context.Categories
+                .Where(c => c.CategoryType != "DRINK")
+                .ToListAsync();
+            if (nonDrinkCategories.Count > 0)
+            {
+                context.Categories.RemoveRange(nonDrinkCategories);
+                await context.SaveChangesAsync();
+            }
+
+            // 3. Remove Food Ingredients & related batches/toppings/receipts/audits
+            var foodIngredients = await context.Ingredients
+                .Where(i => i.CategoryType == "FOOD")
+                .ToListAsync();
+            if (foodIngredients.Count > 0)
+            {
+                var foodIngIds = foodIngredients.Select(i => i.Id).ToList();
+
+                var foodToppings = await context.Toppings
+                    .Where(t => t.IngredientId.HasValue && foodIngIds.Contains(t.IngredientId.Value))
+                    .ToListAsync();
+                if (foodToppings.Count > 0) context.Toppings.RemoveRange(foodToppings);
+
+                var foodBatches = await context.StockBatches
+                    .Where(b => foodIngIds.Contains(b.IngredientId))
+                    .ToListAsync();
+                if (foodBatches.Count > 0) context.StockBatches.RemoveRange(foodBatches);
+
+                var foodReceiptItems = await context.PurchaseReceiptItems
+                    .Where(pri => foodIngIds.Contains(pri.IngredientId))
+                    .ToListAsync();
+                if (foodReceiptItems.Count > 0) context.PurchaseReceiptItems.RemoveRange(foodReceiptItems);
+
+                var foodAuditItems = await context.StockAuditItems
+                    .Where(sai => foodIngIds.Contains(sai.IngredientId))
+                    .ToListAsync();
+                if (foodAuditItems.Count > 0) context.StockAuditItems.RemoveRange(foodAuditItems);
+
+                var foodTx = await context.InventoryTransactions
+                    .Where(t => foodIngIds.Contains(t.IngredientId))
+                    .ToListAsync();
+                if (foodTx.Count > 0) context.InventoryTransactions.RemoveRange(foodTx);
+
+                var foodRecipeIngs = await context.RecipeIngredients
+                    .Where(ri => foodIngIds.Contains(ri.IngredientId))
+                    .ToListAsync();
+                if (foodRecipeIngs.Count > 0) context.RecipeIngredients.RemoveRange(foodRecipeIngs);
+
+                await context.SaveChangesAsync();
+                context.Ingredients.RemoveRange(foodIngredients);
+                await context.SaveChangesAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[MilkyVerse Warning] PurgeFoodDataAsync: {ex.Message}");
         }
     }
 
@@ -296,6 +399,7 @@ public static class DbInitializer
                 });
             }
             await context.SaveChangesAsync();
+            await PurgeFoodDataAsync(context);
             return; // DB has been seeded
         }
 
@@ -519,134 +623,10 @@ public static class DbInitializer
             IsActive = true
         };
 
-        // Food Categories (10 categories required)
-        var catVienChien = new Category
-        {
-            Name = "CÃ¡ ViÃªn & CÃ¡c Loáº¡i ViÃªn ChiÃªn",
-            Slug = "vien-chien",
-            CategoryType = "FOOD",
-            Description = "CÃ¡c loáº¡i viÃªn chiÃªn vÃ ng ruá»™m giÃ²n rá»¥m: cÃ¡ viÃªn, bÃ² viÃªn, má»±c viÃªn, thanh cua cháº¥m tÆ°Æ¡ng Ä‘en & sá»‘t bÆ¡ trá»©ng.",
-            ImageUrl = "/images/products/ca-vien-chien-thap-cam-met-lon.png",
-            DisplayOrder = 5,
-            IsActive = true
-        };
-
-        var catGaChanGa = new Category
-        {
-            Name = "GÃ  & CÃ¡c MÃ³n ChÃ¢n GÃ ",
-            Slug = "ga-chan-ga",
-            CategoryType = "FOOD",
-            Description = "ChÃ¢n gÃ  sá»‘t ThÃ¡i rÃºt xÆ°Æ¡ng giÃ²n sáº§n sáº­t, sáº£ táº¯c thÆ¡m lá»«ng, cÃ¡nh gÃ  chiÃªn máº¯m vÃ  gÃ  láº¯c phÃ´ mai Ä‘áº­m Ä‘Ã .",
-            ImageUrl = "/images/products/chan-ga-rut-xuong-sot-thai.png",
-            DisplayOrder = 6,
-            IsActive = true
-        };
-
-        var catKhoai = new Category
-        {
-            Name = "Khoai TÃ¢y & CÃ¡c MÃ³n Tá»« Khoai",
-            Slug = "khoai-tay-khoai-lang",
-            CategoryType = "FOOD",
-            Description = "Khoai tÃ¢y chiÃªn giÃ²n rá»¥m láº¯c phÃ´ mai, rong biá»ƒn, BBQ, khoai lang kÃ©n bÃ©o bÃ¹i chuáº©n vá»‹ Äƒn váº·t tuá»•i thÆ¡.",
-            ImageUrl = "/images/products/khoai-tay-lac-pho-mai.png",
-            DisplayOrder = 7,
-            IsActive = true
-        };
-
-        var catPhoMaiXucXich = new Category
-        {
-            Name = "PhÃ´ Mai, XÃºc XÃ­ch & Äá»“ ChiÃªn",
-            Slug = "pho-mai-xuc-xich-do-chien",
-            CategoryType = "FOOD",
-            Description = "PhÃ´ mai que kÃ©o sá»£i ngáº­p trÃ n, xÃºc xÃ­ch lá»‘c xoÃ¡y, nem chua rÃ¡n phá»‘ cá»• vÃ  hÃ¡ cáº£o chiÃªn giÃ²n tan.",
-            ImageUrl = "/images/products/pho-mai-que-keo-soi.png",
-            DisplayOrder = 8,
-            IsActive = true
-        };
-
-        var catBanhTrang = new Category
-        {
-            Name = "BÃ¡nh TrÃ¡ng & CÃ¡c MÃ³n Trá»™n",
-            Slug = "banh-trang-mon-tron",
-            CategoryType = "FOOD",
-            Description = "BÃ¡nh trÃ¡ng trá»™n bÃ² khÃ´ sáº£ táº¿ cay ná»“ng, bÃ¡nh trÃ¡ng nÆ°á»›ng ÄÃ  Láº¡t giÃ²n rá»¥m, bÃ¡nh trÃ¡ng cuá»‘n sá»‘t me bÆ¡ trá»©ng bÃ©o ngáº­y.",
-            ImageUrl = "/images/products/banh-trang-tron-milkyverse.png",
-            DisplayOrder = 9,
-            IsActive = true
-        };
-
-        var catTrungChen = new Category
-        {
-            Name = "Trá»©ng ChÃ©n & MÃ³n Trá»©ng NÆ°á»›ng",
-            Slug = "trung-chen-mon-trung",
-            CategoryType = "FOOD",
-            Description = "Trá»©ng chÃ©n nÆ°á»›ng má»¡ hÃ nh phÃ´ mai kÃ©o sá»£i thÆ¡m phá»©c, cÃºt lá»™n xÃ o me chua ngá»t Ä‘áº­m Ä‘Ã  cuá»‘n hÃºt.",
-            ImageUrl = "/images/products/trung-chen-nuong.png",
-            DisplayOrder = 10,
-            IsActive = true
-        };
-
-        var catMiCay = new Category
-        {
-            Name = "MÃ¬ & CÃ¡c MÃ³n Cay 7 Cáº¥p Äá»™",
-            Slug = "mi-mon-cay",
-            CategoryType = "FOOD",
-            Description = "MÃ¬ cay HÃ n Quá»‘c 7 cáº¥p Ä‘á»™ bÃ² Má»¹ háº£i sáº£n cay xuÃ½t xoa, mÃ¬ trá»™n xÃºc xÃ­ch phÃ´ mai trá»©ng lÃ²ng Ä‘Ã o nÃ³ng há»•i.",
-            ImageUrl = "/images/products/mi-cay-hai-san.png",
-            DisplayOrder = 11,
-            IsActive = true
-        };
-
-        var catComNo = new Category
-        {
-            Name = "CÆ¡m ChiÃªn & MÃ³n Ä‚n No",
-            Slug = "com-mon-no",
-            CategoryType = "FOOD",
-            Description = "CÆ¡m chiÃªn kim chi bÃ² Má»¹ háº¡t cÆ¡m tÆ¡i giÃ²n, cÆ¡m chiÃªn háº£i sáº£n háº¡t vÃ ng Æ°Æ¡m, kimbap chiÃªn giÃ²n áº¥m bá»¥ng.",
-            ImageUrl = "/images/products/com-chien-bo-kim-chi.png",
-            DisplayOrder = 12,
-            IsActive = true
-        };
-
-        var catNoiTang = new Category
-        {
-            Name = "Ná»™i Táº¡ng NÆ°á»›ng & XiÃªn NÆ°á»›ng",
-            Slug = "noi-tang-mon-nuong",
-            CategoryType = "FOOD",
-            Description = "LÃ²ng nÆ°á»›ng sa táº¿ Ä‘áº­m Ä‘Ã  than há»“ng, dá»“i sá»¥n nÆ°á»›ng giÃ²n sáº§n sáº­t, sá»¥n gÃ  rang muá»‘i vÃ  xiÃªn que nÆ°á»›ng cay.",
-            ImageUrl = "/images/products/long-non-nuong-sa-te.png",
-            DisplayOrder = 13,
-            IsActive = true
-        };
-
-        var catAnVatBoSung = new Category
-        {
-            Name = "Äá»“ Ä‚n Váº·t Bá»• Sung",
-            Slug = "an-vat-bo-sung",
-            CategoryType = "FOOD",
-            Description = "Báº¯p xÃ o bÆ¡ tÃ©p thÆ¡m ná»©c mÅ©i, bÃ¡nh gáº¡o tokbokki cay ngá»t phÃ´ mai, khÃ´ gÃ  lÃ¡ chanh cay xÃ© nhÃ¢m nhi cá»±c Ä‘Ã£.",
-            ImageUrl = "/images/products/bap-xao-bo-pho-mai.png",
-            DisplayOrder = 14,
-            IsActive = true
-        };
-
-        var catCombo = new Category
-        {
-            Name = "Combo Thá»©c Ä‚n & NÆ°á»›c Uá»‘ng",
-            Slug = "combo-an-uong",
-            CategoryType = "COMBO",
-            Description = "Combo káº¿t há»£p tuyá»‡t háº£o giá»¯a trÃ  sá»¯a mÃ¡t láº¡nh vÃ  cÃ¡c mÃ³n Äƒn váº·t nÃ³ng giÃ²n vá»›i má»©c giÃ¡ siÃªu Æ°u Ä‘Ã£i.",
-            ImageUrl = "/images/products/combo-tra-sua-ca-vien-chien.png",
-            DisplayOrder = 15,
-            IsActive = true
-        };
-
         context.Categories.AddRange(
             catClassic, catFruit, catPureTea, catCheese, catFreshMilkDrink,
             catMatchaCacao, catFrappeIceBlended, catFruitJuice, catSodaGas,
-            catLemonRefreshment, catCoffee, catOolong,
-            catVienChien, catGaChanGa, catKhoai, catPhoMaiXucXich, catBanhTrang,
-            catTrungChen, catMiCay, catComNo, catNoiTang, catAnVatBoSung, catCombo
+            catLemonRefreshment, catCoffee, catOolong
         );
         await context.SaveChangesAsync();
 
@@ -662,24 +642,8 @@ public static class DbInitializer
         var ingWhitePearl = new Ingredient { Name = "TrÃ¢n ChÃ¢u Tráº¯ng 3Q GiÃ²n", Unit = "g", CurrentStock = 12000, MinAlertThreshold = 1500, UnitCost = 65, CategoryType = "BEVERAGE" };
         var ingCheeseFoam = new Ingredient { Name = "Kem PhÃ´ Mai Cheese Foam", Unit = "g", CurrentStock = 8000, MinAlertThreshold = 1000, UnitCost = 110, CategoryType = "BEVERAGE" };
 
-        // Food Ingredients
-        var ingFishBall = new Ingredient { Name = "CÃ¡ ViÃªn ThÆ°á»£ng Háº¡ng", Unit = "piece", CurrentStock = 1200, MinAlertThreshold = 200, UnitCost = 800, CategoryType = "FOOD" };
-        var ingBeefBall = new Ingredient { Name = "BÃ² ViÃªn GÃ¢n GiÃ²n", Unit = "piece", CurrentStock = 900, MinAlertThreshold = 150, UnitCost = 1200, CategoryType = "FOOD" };
-        var ingChickenFeet = new Ingredient { Name = "ChÃ¢n GÃ  RÃºt XÆ°Æ¡ng TÆ°Æ¡i", Unit = "g", CurrentStock = 20000, MinAlertThreshold = 3000, UnitCost = 110, CategoryType = "FOOD" };
-        var ingPotato = new Ingredient { Name = "Khoai TÃ¢y Sá»£i Nháº­p Kháº©u", Unit = "g", CurrentStock = 25000, MinAlertThreshold = 4000, UnitCost = 65, CategoryType = "FOOD" };
-        var ingCheeseStick = new Ingredient { Name = "PhÃ´ Mai Que Mozzarella", Unit = "piece", CurrentStock = 450, MinAlertThreshold = 80, UnitCost = 4500, CategoryType = "FOOD" };
-        var ingRicePaper = new Ingredient { Name = "BÃ¡nh TrÃ¡ng PhÆ¡i SÆ°Æ¡ng TÃ¢y Ninh", Unit = "g", CurrentStock = 10000, MinAlertThreshold = 2000, UnitCost = 40, CategoryType = "FOOD" };
-        var ingQuailEgg = new Ingredient { Name = "Trá»©ng CÃºt TÆ°Æ¡i", Unit = "piece", CurrentStock = 1500, MinAlertThreshold = 300, UnitCost = 1000, CategoryType = "FOOD" };
-        var ingNoodles = new Ingredient { Name = "MÃ¬ Sá»£i HÃ n Quá»‘c Nongshim", Unit = "portion", CurrentStock = 300, MinAlertThreshold = 50, UnitCost = 9000, CategoryType = "FOOD" };
-        var ingBeefSlice = new Ingredient { Name = "BÃ² Má»¹ Ba Chá»‰ Cuá»™n", Unit = "g", CurrentStock = 15000, MinAlertThreshold = 2500, UnitCost = 250, CategoryType = "FOOD" };
-        var ingRice = new Ingredient { Name = "CÆ¡m Nguá»™i ChiÃªn Háº¡t TÆ¡i", Unit = "portion", CurrentStock = 200, MinAlertThreshold = 40, UnitCost = 5000, CategoryType = "FOOD" };
-        var ingSausage = new Ingredient { Name = "XÃºc XÃ­ch Äá»©c XÃ´ng KhÃ³i", Unit = "piece", CurrentStock = 500, MinAlertThreshold = 100, UnitCost = 4000, CategoryType = "FOOD" };
-        var ingThaiSauce = new Ingredient { Name = "NÆ°á»›c Sá»‘t ThÃ¡i Chua Cay Äáº·c Cháº¿", Unit = "ml", CurrentStock = 10000, MinAlertThreshold = 1500, UnitCost = 80, CategoryType = "FOOD" };
-
         context.Ingredients.AddRange(
-            ingBlackTea, ingGreenTea, ingOolongTea, ingFreshMilk, ingSugarSyrup, ingPearl, ingWhitePearl, ingCheeseFoam,
-            ingFishBall, ingBeefBall, ingChickenFeet, ingPotato, ingCheeseStick, ingRicePaper,
-            ingQuailEgg, ingNoodles, ingBeefSlice, ingRice, ingSausage, ingThaiSauce
+            ingBlackTea, ingGreenTea, ingOolongTea, ingFreshMilk, ingSugarSyrup, ingPearl, ingWhitePearl, ingCheeseFoam
         );
         await context.SaveChangesAsync();
 
@@ -706,11 +670,8 @@ public static class DbInitializer
         var topSaltCream = new Topping { IngredientId = ingPearl.Id, Name = "Kem muá»‘i", Price = 15000, PortionAmount = 50, IsAvailable = true };
         var topOreoCrushed = new Topping { IngredientId = ingPearl.Id, Name = "Oreo nghiá»n", Price = 8000, PortionAmount = 30, IsAvailable = true };
         var topGrassJelly = new Topping { IngredientId = ingPearl.Id, Name = "SÆ°Æ¡ng sÃ¡o", Price = 8000, PortionAmount = 45, IsAvailable = true };
-        var topExtraCheese = new Topping { IngredientId = ingCheeseStick.Id, Name = "ThÃªm PhÃ´ Mai KÃ©o Sá»£i (MÃ³n Ä‚n)", Price = 12000, PortionAmount = 40, IsAvailable = true };
-        var topExtraEgg = new Topping { IngredientId = ingQuailEgg.Id, Name = "ThÃªm Trá»©ng á»p La LÃ²ng ÄÃ o", Price = 8000, PortionAmount = 1, IsAvailable = true };
-        var topExtraSausage = new Topping { IngredientId = ingSausage.Id, Name = "ThÃªm XÃºc XÃ­ch Äá»©c ChiÃªn", Price = 12000, PortionAmount = 1, IsAvailable = true };
 
-        context.Toppings.AddRange(topPearl, topWhitePearl, topBlackPearl, topBrownSugarPearl, topMiniPearl, topEggPudding, topChocoPudding, topFruitJelly, topCoconutJelly, topCoffeeJelly, topAloeJelly, topCheeseJelly, topFlan, topRedBean, topCrystalBobas, topCheeseFoam, topEggCream, topSaltCream, topOreoCrushed, topGrassJelly, topExtraCheese, topExtraEgg, topExtraSausage);
+        context.Toppings.AddRange(topPearl, topWhitePearl, topBlackPearl, topBrownSugarPearl, topMiniPearl, topEggPudding, topChocoPudding, topFruitJelly, topCoconutJelly, topCoffeeJelly, topAloeJelly, topCheeseJelly, topFlan, topRedBean, topCrystalBobas, topCheeseFoam, topEggCream, topSaltCream, topOreoCrushed, topGrassJelly);
         await context.SaveChangesAsync();
 
         // ==========================================
@@ -3017,950 +2978,8 @@ public static class DbInitializer
             StockStatus = 1
         });
 
-        // --- 5.2 Category 2.1: CÃ¡ viÃªn, bÃ² viÃªn & cÃ¡c loáº¡i viÃªn chiÃªn ---
-        products.Add(new Product
-        {
-            CategoryId = catVienChien.Id,
-            Name = "CÃ¡ ViÃªn ChiÃªn Tháº­p Cáº©m Máº¹t Lá»›n",
-            Slug = "ca-vien-chien-thap-cam-met-lon",
-            ProductType = "FOOD",
-            Description = "Máº¹t viÃªn chiÃªn ngáº­p trÃ n cÃ¡ viÃªn, bÃ² viÃªn, tÃ´m viÃªn, há»“ lÃ´, xÃºc xÃ­ch vÃ  cháº£ giÃ² mini chiÃªn rÃ¡o dáº§u vÃ ng Ã³ng, Äƒn kÃ¨m dÆ°a leo giÃ²n vÃ  tÆ°Æ¡ng Ä‘en xÃ o Ä‘áº·c biá»‡t.",
-            BasePrice = 65000,
-            ImageUrl = "/images/menu/ca-vien-chien-thap-cam-met-lon.jpg",
-            IsBestSeller = true,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSauceCustomization = true,
-            DefaultSauce = "TÆ°Æ¡ng Ä‘en & TÆ°Æ¡ng á»›t xÃ o tá»i",
-            PortionDescription = "1 máº¹t (khoáº£ng 25 viÃªn Ä‘á»§ 2-3 ngÆ°á»i Äƒn)"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catVienChien.Id,
-            Name = "CÃ¡ ViÃªn ChiÃªn Truyá»n Thá»‘ng",
-            Slug = "ca-vien-chien-truyen-thong",
-            ProductType = "FOOD",
-            Description = "CÃ¡ viÃªn chiÃªn giÃ²n thÆ¡m, dai ngá»t tá»± nhiÃªn, phá»“ng trÃ²n cháº¥m tÆ°Æ¡ng á»›t hoáº·c tÆ°Æ¡ng Ä‘en Ä‘áº­m vá»‹.",
-            BasePrice = 25000,
-            ImageUrl = "/images/menu/ca-vien-chien-truyen-thong.jpg",
-            IsBestSeller = false,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSauceCustomization = true,
-            DefaultSauce = "TÆ°Æ¡ng á»›t & tÆ°Æ¡ng Ä‘en",
-            PortionDescription = "1 pháº§n (10 viÃªn)"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catVienChien.Id,
-            Name = "BÃ² ViÃªn ChiÃªn GÃ¢n GiÃ²n",
-            Slug = "bo-vien-chien-gan-gion",
-            ProductType = "FOOD",
-            Description = "BÃ² viÃªn gÃ¢n giÃ²n sáº§n sáº­t, thÆ¡m ngáº­y mÃ¹i tiÃªu Ä‘en vÃ  bÃ² tÆ°Æ¡i chiÃªn nÃ³ng sá»‘t.",
-            BasePrice = 32000,
-            ImageUrl = "/images/menu/bo-vien-chien-gan-gion.jpg",
-            IsBestSeller = true,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSauceCustomization = true,
-            DefaultSauce = "TÆ°Æ¡ng Ä‘en sa táº¿",
-            PortionDescription = "1 pháº§n (8 viÃªn)"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catVienChien.Id,
-            Name = "TÃ´m ViÃªn ChiÃªn GiÃ²n Rá»¥m",
-            Slug = "tom-vien-chien-gion-rum",
-            ProductType = "FOOD",
-            Description = "Thá»‹t tÃ´m tÆ°Æ¡i xay nhuyá»…n táº¡o nÃªn viÃªn tÃ´m thÆ¡m ngáº­y vá»‹ ngá»t háº£i sáº£n.",
-            BasePrice = 30000,
-            ImageUrl = "/images/menu/tom-vien-chien-gion-rum.jpg",
-            IsBestSeller = false,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSauceCustomization = true,
-            DefaultSauce = "Sá»‘t bÆ¡ trá»©ng & tÆ°Æ¡ng á»›t",
-            PortionDescription = "1 pháº§n (8 viÃªn)"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catVienChien.Id,
-            Name = "Má»±c ViÃªn ChiÃªn NÃ³ng",
-            Slug = "muc-vien-chien-nong",
-            ProductType = "FOOD",
-            Description = "Má»±c viÃªn dai ngá»t Ä‘áº­m Ä‘Ã  vá»‹ biá»ƒn, chiÃªn vÃ ng giÃ²n rÃ¡o dáº§u.",
-            BasePrice = 32000,
-            ImageUrl = "/images/menu/muc-vien-chien-nong.jpg",
-            IsBestSeller = false,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSauceCustomization = true,
-            DefaultSauce = "TÆ°Æ¡ng á»›t cay ná»“ng",
-            PortionDescription = "1 pháº§n (8 viÃªn)"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catVienChien.Id,
-            Name = "Há»“ LÃ´ NÆ°á»›ng / ChiÃªn GiÃ²n",
-            Slug = "ho-lo-nuong-chien-gion",
-            ProductType = "FOOD",
-            Description = "Há»“ lÃ´ thá»‹t tÆ°Æ¡i ngá»t thÆ¡m má»¡ mÃ ng, chiÃªn giÃ²n vá» bÃªn ngoÃ i má»ng nÆ°á»›c bÃªn trong.",
-            BasePrice = 35000,
-            ImageUrl = "/images/menu/ho-lo-nuong-chien-gion.jpg",
-            IsBestSeller = true,
-            IsNew = true,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSauceCustomization = true,
-            DefaultSauce = "TÆ°Æ¡ng Ä‘en & tÆ°Æ¡ng á»›t xÃ o sa táº¿",
-            PortionDescription = "1 pháº§n (8 viÃªn há»“ lÃ´)"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catVienChien.Id,
-            Name = "PhÃ´ Mai ViÃªn ChiÃªn GiÃ²n Tan",
-            Slug = "pho-mai-vien-chien-gion-tan",
-            ProductType = "FOOD",
-            Description = "Lá»›p vá» ngoÃ i giÃ²n rá»¥m bao bá»c nhÃ¢n phÃ´ mai bÃ©o ngáº­y cháº£y trÃ n khi cáº¯n.",
-            BasePrice = 38000,
-            ImageUrl = "/images/menu/pho-mai-vien-chien-gion-tan.jpg",
-            IsBestSeller = true,
-            IsNew = true,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSauceCustomization = true,
-            DefaultSauce = "Sá»‘t bÆ¡ tá»i & tÆ°Æ¡ng á»›t ngá»t",
-            PortionDescription = "1 pháº§n (6 viÃªn)"
-        });
-
-        // --- 5.3 Category 2.2: GÃ  vÃ  cÃ¡c mÃ³n chÃ¢n gÃ  ---
-        products.Add(new Product
-        {
-            CategoryId = catGaChanGa.Id,
-            Name = "ChÃ¢n GÃ  RÃºt XÆ°Æ¡ng Sá»‘t ThÃ¡i Cay GiÃ²n",
-            Slug = "chan-ga-rut-xuong-sot-thai-cay-gion",
-            ProductType = "FOOD",
-            Description = "ChÃ¢n gÃ  tÆ°Æ¡i rÃºt xÆ°Æ¡ng giÃ²n sáº§n sáº­t tháº¥m Ä‘áº«m sá»‘t ThÃ¡i cay ná»“ng Ä‘áº­m vá»‹, xoÃ i xanh non, cÃ³c bao tá»­ vÃ  sáº£ táº¯c ngáº­p trÃ n hÆ°Æ¡ng thÆ¡m quyáº¿n rÅ©.",
-            BasePrice = 69000,
-            ImageUrl = "/images/menu/chan-ga-rut-xuong-sot-thai-cay-gion.jpg",
-            IsBestSeller = true,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSpicyCustomization = true,
-            SpicyLevel = 3,
-            AllowSauceCustomization = true,
-            DefaultSauce = "NÆ°á»›c sá»‘t ThÃ¡i Ä‘áº·c cháº¿ chua cay",
-            PortionDescription = "1 pháº§n (khoáº£ng 350g kÃ¨m xoÃ i cÃ³c bao tá»­)"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catGaChanGa.Id,
-            Name = "ChÃ¢n GÃ  NgÃ¢m Sáº£ Táº¯c Truyá»n Thá»‘ng",
-            Slug = "chan-ga-ngam-sa-tac-truyen-thong",
-            ProductType = "FOOD",
-            Description = "ChÃ¢n gÃ  ngÃ¢m sáº£ táº¯c giÃ²n dai sáº§n sáº­t, hÆ°Æ¡ng thÆ¡m sáº£ cÃ¢y, lÃ¡ chanh vÃ  vá»‹ chua thanh mÃ¡t cá»§a táº¯c quáº£.",
-            BasePrice = 65000,
-            ImageUrl = "/images/menu/chan-ga-ngam-sa-tac-truyen-thong.jpg",
-            IsBestSeller = false,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSpicyCustomization = true,
-            SpicyLevel = 1,
-            AllowSauceCustomization = true,
-            DefaultSauce = "Muá»‘i tiÃªu chanh á»›t xanh",
-            PortionDescription = "1 pháº§n (khoáº£ng 350g)"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catGaChanGa.Id,
-            Name = "CÃ¡nh GÃ  ChiÃªn NÆ°á»›c Máº¯m Tá»i á»št",
-            Slug = "canh-ga-chien-nuoc-mam-toi-ot",
-            ProductType = "FOOD",
-            Description = "CÃ¡nh gÃ  chiÃªn giÃ²n tan phá»§ Ä‘á»u lá»›p nÆ°á»›c máº¯m tá»i á»›t káº¹o ngá»t thÆ¡m ná»©c mÅ©i, Ä‘áº­m Ä‘Ã  khÃ³ cÆ°á»¡ng.",
-            BasePrice = 58000,
-            ImageUrl = "/images/menu/canh-ga-chien-nuoc-mam-toi-ot.jpg",
-            IsBestSeller = true,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSpicyCustomization = true,
-            SpicyLevel = 1,
-            DefaultSauce = "Sá»‘t máº¯m tá»i káº¹o",
-            PortionDescription = "1 pháº§n (3 cÃ¡nh lá»›n)"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catGaChanGa.Id,
-            Name = "GÃ  Láº¯c PhÃ´ Mai BÃ©o Ngáº­y",
-            Slug = "ga-lac-pho-mai-beo-ngay",
-            ProductType = "FOOD",
-            Description = "Thá»‹t gÃ  á»©c phi lÃª cáº¯t miáº¿ng chiÃªn vÃ ng rá»¥m láº¯c ngáº­p bá»™t phÃ´ mai bÃ©o ngá»t thÆ¡m phá»©c.",
-            BasePrice = 45000,
-            ImageUrl = "https://images.unsplash.com/photo-1562967914-608f82629710?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = true,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSauceCustomization = true,
-            DefaultSauce = "TÆ°Æ¡ng á»›t chua ngá»t & Sá»‘t mayonnaise",
-            PortionDescription = "1 pháº§n (200g thá»‹t gÃ  viÃªn)"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catGaChanGa.Id,
-            Name = "GÃ  Popcorn ChiÃªn GiÃ²n",
-            Slug = "ga-popcorn-chien-gion",
-            ProductType = "FOOD",
-            Description = "GÃ  viÃªn popcorn giÃ²n rá»¥m cáº¯n vui tai, bÃªn trong má»ng nÆ°á»›c má»m thÆ¡m.",
-            BasePrice = 42000,
-            ImageUrl = "https://images.unsplash.com/photo-1562967914-608f82629710?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = false,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSauceCustomization = true,
-            DefaultSauce = "TÆ°Æ¡ng cÃ  & tÆ°Æ¡ng á»›t",
-            PortionDescription = "1 pháº§n (khoáº£ng 180g)"
-        });
-
-        // --- 5.4 Category 2.3: Khoai tÃ¢y & khoai lang ---
-        products.Add(new Product
-        {
-            CategoryId = catKhoai.Id,
-            Name = "Khoai TÃ¢y Láº¯c PhÃ´ Mai Äáº·c Biá»‡t",
-            Slug = "khoai-tay-lac-pho-mai-dac-biet",
-            ProductType = "FOOD",
-            Description = "Khoai tÃ¢y sá»£i vÃ ng Æ°Æ¡m nháº­p kháº©u chiÃªn giÃ²n tan, phá»§ lá»›p bá»™t phÃ´ mai HÃ n Quá»‘c thÆ¡m lá»«ng ngáº­y bÃ©o khÃ³ quÃªn.",
-            BasePrice = 35000,
-            ImageUrl = "https://images.unsplash.com/photo-1576107232684-1279f3908594?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSauceCustomization = true,
-            DefaultSauce = "TÆ°Æ¡ng á»›t & Mayonnaise",
-            PortionDescription = "1 pháº§n tiÃªu chuáº©n (250g)"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catKhoai.Id,
-            Name = "Khoai TÃ¢y Láº¯c Rong Biá»ƒn ThÆ¡m GiÃ²n",
-            Slug = "khoai-tay-lac-rong-bien-thom-gion",
-            ProductType = "FOOD",
-            Description = "Sá»± káº¿t há»£p giá»¯a vá»‹ máº±n máº·n cá»§a rong biá»ƒn nÆ°á»›ng vÃ  Ä‘á»™ giÃ²n rá»¥m cá»§a khoai tÃ¢y sá»£i tÆ°Æ¡i.",
-            BasePrice = 35000,
-            ImageUrl = "https://images.unsplash.com/photo-1576107232684-1279f3908594?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = false,
-            IsNew = true,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSauceCustomization = true,
-            DefaultSauce = "TÆ°Æ¡ng á»›t cay",
-            PortionDescription = "1 pháº§n (250g)"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catKhoai.Id,
-            Name = "Khoai Lang KÃ©n NÆ°á»›c Cá»‘t Dá»«a",
-            Slug = "khoai-lang-ken-nuoc-cot-dua",
-            ProductType = "FOOD",
-            Description = "Khoai lang kÃ©n bÃ¹i ngá»t, dáº»o thÆ¡m thoang thoáº£ng mÃ¹i nÆ°á»›c cá»‘t dá»«a vÃ  mÃ¨ Ä‘en bÃ©o ngáº­y.",
-            BasePrice = 32000,
-            ImageUrl = "https://images.unsplash.com/photo-1576107232684-1279f3908594?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSauceCustomization = false,
-            DefaultSauce = "TÆ°Æ¡ng á»›t",
-            PortionDescription = "1 pháº§n (12 kÃ©n)"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catKhoai.Id,
-            Name = "Khoai TÃ¢y ChiÃªn Sá»‘t PhÃ´ Mai Tan Cháº£y",
-            Slug = "khoai-tay-chien-sot-pho-mai-tan-chay",
-            ProductType = "FOOD",
-            Description = "ÄÄ©a khoai tÃ¢y chiÃªn nÃ³ng há»•i rÆ°á»›i ngáº­p sá»‘t cheddar cheese tan cháº£y bÃ©o máº·n thÆ¡m ngáº¥t ngÃ¢y.",
-            BasePrice = 42000,
-            ImageUrl = "https://images.unsplash.com/photo-1576107232684-1279f3908594?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = true,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSauceCustomization = true,
-            DefaultSauce = "Sá»‘t phÃ´ mai cheddar tan cháº£y",
-            PortionDescription = "1 pháº§n lá»›n"
-        });
-
-        // --- 5.5 Category 2.4: PhÃ´ mai, xÃºc xÃ­ch & Ä‘á»“ chiÃªn khÃ¡c ---
-        products.Add(new Product
-        {
-            CategoryId = catPhoMaiXucXich.Id,
-            Name = "PhÃ´ Mai Que KÃ©o Sá»£i Khá»•ng Lá»“",
-            Slug = "pho-mai-que-keo-soi-khong-lo",
-            ProductType = "FOOD",
-            Description = "PhÃ´ mai que Mozzarella háº£o háº¡ng chiÃªn xÃ¹ vÃ ng ruá»™m, kÃ©o sá»£i dÃ i miÃªn man bÃ©o thÆ¡m ná»©c mÅ©i.",
-            BasePrice = 36000,
-            ImageUrl = "https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSauceCustomization = true,
-            DefaultSauce = "TÆ°Æ¡ng cÃ  & Mayonnaise chua ngá»t",
-            PortionDescription = "1 pháº§n (4 que lá»›n)"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catPhoMaiXucXich.Id,
-            Name = "XÃºc XÃ­ch Lá»‘c XoÃ¡y ChiÃªn GiÃ²n",
-            Slug = "xuc-xich-loc-xoay-chien-gion",
-            ProductType = "FOOD",
-            Description = "XÃºc xÃ­ch Äá»©c xÃ´ng khÃ³i cáº¯t lá»‘c xoÃ¡y táº©m bá»™t chiÃªn giÃ²n rá»¥m bÃªn ngoÃ i má»ng nÆ°á»›c bÃªn trong.",
-            BasePrice = 28000,
-            ImageUrl = "https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = false,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSauceCustomization = true,
-            DefaultSauce = "TÆ°Æ¡ng á»›t & tÆ°Æ¡ng cÃ ",
-            PortionDescription = "1 cÃ¢y lá»›n"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catPhoMaiXucXich.Id,
-            Name = "Nem Chua RÃ¡n HÃ  Ná»™i Chuáº©n Vá»‹",
-            Slug = "nem-chua-ran-ha-noi-chuan-vi",
-            ProductType = "FOOD",
-            Description = "Nem chua rÃ¡n HÃ  Ná»™i lÄƒn bá»™t chiÃªn xÃ¹ giÃ²n rá»¥m bÃªn ngoÃ i dáº»o dÃ­nh bÃªn trong, Äƒn kÃ¨m dÆ°a chuá»™t tÆ°Æ¡i vÃ  tÆ°Æ¡ng á»›t cay ngá»t.",
-            BasePrice = 45000,
-            ImageUrl = "https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSauceCustomization = true,
-            DefaultSauce = "TÆ°Æ¡ng á»›t HÃ  Ná»™i chua cay",
-            PortionDescription = "1 pháº§n (6 chiáº¿c)"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catPhoMaiXucXich.Id,
-            Name = "HÃ¡ Cáº£o TÃ´m Thá»‹t ChiÃªn GiÃ²n",
-            Slug = "ha-cao-tom-thit-chien-gion",
-            ProductType = "FOOD",
-            Description = "HÃ¡ cáº£o nhÃ¢n tÃ´m thá»‹t Ä‘áº­m vá»‹ gÃ³i vá» má»ng chiÃªn vÃ ng giÃ²n rá»¥m, cháº¥m giáº¥m Ä‘en hoáº·c tÆ°Æ¡ng á»›t sa táº¿.",
-            BasePrice = 38000,
-            ImageUrl = "https://images.unsplash.com/photo-1541592106381-b31e9677c0e5?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = false,
-            IsNew = true,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSauceCustomization = true,
-            DefaultSauce = "NÆ°á»›c tÆ°Æ¡ng giáº¥m Ä‘á» xÃ o sa táº¿",
-            PortionDescription = "1 pháº§n (8 chiáº¿c)"
-        });
-
-        // --- 5.6 Category 2.5: BÃ¡nh trÃ¡ng & cÃ¡c mÃ³n trá»™n ---
-        products.Add(new Product
-        {
-            CategoryId = catBanhTrang.Id,
-            Name = "BÃ¡nh TrÃ¡ng Trá»™n Milkyverse Äáº·c Biá»‡t",
-            Slug = "banh-trang-tron-milkyverse-dac-biet",
-            ProductType = "FOOD",
-            Description = "BÃ¡nh trÃ¡ng phÆ¡i sÆ°Æ¡ng dáº»o má»m, ngáº­p trÃ n topping: bÃ² khÃ´ miáº¿ng, khÃ´ gÃ  lÃ¡ chanh, tÃ©p sáº¥y, trá»©ng cÃºt lÃ²ng Ä‘Ã o, xoÃ i chua thÃ¡i sá»£i, rau rÄƒm vÃ  nÆ°á»›c sá»‘t bÃ² sa táº¿ thÆ¡m cay bÃ­ truyá»n.",
-            BasePrice = 35000,
-            ImageUrl = "https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSpicyCustomization = true,
-            SpicyLevel = 2,
-            AllowSauceCustomization = true,
-            DefaultSauce = "NÆ°á»›c sá»‘t bÃ² sa táº¿ Ä‘áº·c biá»‡t",
-            PortionDescription = "1 pháº§n lá»›n ngáº­p topping"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catBanhTrang.Id,
-            Name = "BÃ¡nh TrÃ¡ng NÆ°á»›ng ÄÃ  Láº¡t Trá»©ng Thá»‹t XÃºc XÃ­ch",
-            Slug = "banh-trang-nuong-da-lat-trung-thit-xuc-xich",
-            ProductType = "FOOD",
-            Description = "'Pizza Viá»‡t Nam' nÆ°á»›ng than há»“ng giÃ²n rá»¥m, pháº¿t trá»©ng gÃ  bÃ©o ngáº­y, hÃ nh hoa, ruá»‘c thá»‹t, xÃºc xÃ­ch vÃ  sá»‘t mayonnaise bÆ¡ trá»©ng.",
-            BasePrice = 30000,
-            ImageUrl = "https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSpicyCustomization = true,
-            SpicyLevel = 1,
-            AllowSauceCustomization = true,
-            DefaultSauce = "Mayonnaise & tÆ°Æ¡ng á»›t nÆ°á»›ng",
-            PortionDescription = "1 chiáº¿c bÃ¡nh lá»›n"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catBanhTrang.Id,
-            Name = "BÃ¡nh TrÃ¡ng Cuá»‘n BÆ¡ Sá»‘t Me Táº¯c",
-            Slug = "banh-trang-cuon-bo-sot-me-tac",
-            ProductType = "FOOD",
-            Description = "Tá»«ng cuá»™n bÃ¡nh trÃ¡ng dáº»o thÆ¡m cuá»‘n trá»©ng cÃºt, khÃ´ bÃ², tÃ©p sáº¥y, hÃ nh phi giÃ²n tan ngáº­p trong sá»‘t bÆ¡ bÃ©o ngáº­y vÃ  sá»‘t me chua cay.",
-            BasePrice = 35000,
-            ImageUrl = "https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = true,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSpicyCustomization = true,
-            SpicyLevel = 2,
-            AllowSauceCustomization = true,
-            DefaultSauce = "Sá»‘t bÆ¡ trá»©ng & sá»‘t me cay",
-            PortionDescription = "1 pháº§n (8 cuá»‘n cáº¯t khÃºc)"
-        });
-
-        // --- 5.7 Category 2.6: Trá»©ng chÃ©n & mÃ³n trá»©ng ---
-        products.Add(new Product
-        {
-            CategoryId = catTrungChen.Id,
-            Name = "Trá»©ng ChÃ©n NÆ°á»›ng PhÃ´ Mai XÃºc XÃ­ch Pate",
-            Slug = "trung-chen-nuong-pho-mai-xuc-xich-pate",
-            ProductType = "FOOD",
-            Description = "ChÃ©n sá»© nÆ°á»›ng than hoa nÃ³ng bá»ng, 4 quáº£ trá»©ng cÃºt tÆ°Æ¡i phá»§ Ä‘áº§y phÃ´ mai Mozzarella kÃ©o sá»£i, xÃºc xÃ­ch xÃ´ng khÃ³i, pate thÆ¡m lá»«ng vÃ  má»¡ hÃ nh bÃ©o ngáº­y.",
-            BasePrice = 32000,
-            ImageUrl = "https://images.unsplash.com/photo-1525351484163-7529414344d8?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSpicyCustomization = true,
-            SpicyLevel = 1,
-            AllowSauceCustomization = true,
-            DefaultSauce = "NÆ°á»›c sá»‘t chua ngá»t & muá»‘i tiÃªu táº¯c",
-            PortionDescription = "1 chÃ©n nÆ°á»›ng nÃ³ng há»•i"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catTrungChen.Id,
-            Name = "Trá»©ng CÃºt Lá»™n XÃ o Me Chua Ngá»t",
-            Slug = "trung-cut-lon-xao-me-chua-ngot",
-            ProductType = "FOOD",
-            Description = "Trá»©ng cÃºt lá»™n bÃ¹i bÃ©o Ä‘áº£o trong nÆ°á»›c sá»‘t me káº¹o chua ngá»t sÃ¡nh má»‹n, ráº¯c thÃªm Ä‘áº­u phá»™ng rang thÆ¡m ná»©c vÃ  rau rÄƒm.",
-            BasePrice = 38000,
-            ImageUrl = "https://images.unsplash.com/photo-1525351484163-7529414344d8?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = true,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSpicyCustomization = true,
-            SpicyLevel = 2,
-            DefaultSauce = "Sá»‘t me chua ngá»t sÃ¡nh Ä‘áº·c",
-            PortionDescription = "1 Ä‘Ä©a (15 quáº£)"
-        });
-
-        // --- 5.8 Category 2.7: MÃ¬ & mÃ³n cay 7 cáº¥p Ä‘á»™ ---
-        products.Add(new Product
-        {
-            CategoryId = catMiCay.Id,
-            Name = "MÃ¬ Cay HÃ n Quá»‘c 7 Cáº¥p Äá»™ Háº£i Sáº£n Tháº­p Cáº©m",
-            Slug = "mi-cay-han-quoc-7-cap-do-hai-san-thap-cam",
-            ProductType = "FOOD",
-            Description = "Thá»‘ Ä‘Ã¡ sÃ´i sá»¥c nghi ngÃºt khÃ³i vá»›i mÃ¬ sá»£i HÃ n Quá»‘c dai giÃ²n, tÃ´m sÃº tÆ°Æ¡i, má»±c khoanh giÃ²n ngá»t, bÃ² Má»¹ cuá»™n, náº¥m kim chÃ¢m vÃ  báº¯p cáº£i tÃ­m trong nÆ°á»›c sÃºp kim chi cay tÃª tÃ¡i chuáº©n 7 cáº¥p Ä‘á»™.",
-            BasePrice = 69000,
-            ImageUrl = "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSpicyCustomization = true,
-            SpicyLevel = 3,
-            PortionDescription = "1 thá»‘ Ä‘Ã¡ lá»›n Ä‘áº§y Ä‘á»§ tÃ´m, má»±c, bÃ² Má»¹, xÃºc xÃ­ch"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catMiCay.Id,
-            Name = "MÃ¬ Cay BÃ² Má»¹ Cuá»™n Náº¥m Kim ChÃ¢m",
-            Slug = "mi-cay-bo-my-cuon-nam-kim-cham",
-            ProductType = "FOOD",
-            Description = "NÆ°á»›c dÃ¹ng cay chua ngá»t kim chi cay xÃ© lÆ°á»¡i hÃ²a quyá»‡n cÃ¹ng tá»«ng dáº£i thá»‹t bÃ² Má»¹ má»m tan vÃ  náº¥m kim chÃ¢m giÃ²n sáº§n sáº­t.",
-            BasePrice = 65000,
-            ImageUrl = "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = true,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSpicyCustomization = true,
-            SpicyLevel = 3,
-            PortionDescription = "1 thá»‘ Ä‘Ã¡ bÃ² Má»¹ háº£o háº¡ng"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catMiCay.Id,
-            Name = "MÃ¬ Trá»™n XÃºc XÃ­ch PhÃ´ Mai Trá»©ng LÃ²ng ÄÃ o",
-            Slug = "mi-tron-xuc-xich-pho-mai-trung-long-dao",
-            ProductType = "FOOD",
-            Description = "MÃ¬ trá»™n Indomie sá»‘t cay Ä‘áº­m Ä‘Ã , phá»§ trá»©ng lÃ²ng Ä‘Ã o bÃ©o ngáº­y, xÃºc xÃ­ch rÃ¡n vÃ  phÃ´ mai mozzarella kÃ©o sá»£i thÆ¡m phá»©c.",
-            BasePrice = 48000,
-            ImageUrl = "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSpicyCustomization = true,
-            SpicyLevel = 2,
-            PortionDescription = "1 tÃ´ mÃ¬ trá»™n lá»›n"
-        });
-
-        // --- 5.9 Category 2.8: CÆ¡m & mÃ³n no ---
-        products.Add(new Product
-        {
-            CategoryId = catComNo.Id,
-            Name = "CÆ¡m ChiÃªn BÃ² Kim Chi Trá»©ng á»p La",
-            Slug = "com-chien-bo-kim-chi-trung-op-la",
-            ProductType = "FOOD",
-            Description = "CÆ¡m chiÃªn háº¡t tÆ¡i vÃ ng Ã³ng Ä‘áº£o cÃ¹ng thá»‹t bÃ² Má»¹ thÃ¡i má»ng vÃ  kim chi cáº£i tháº£o chua cay giÃ²n tan, kÃ¨m trá»©ng á»‘p la lÃ²ng Ä‘Ã o vÃ  canh rong biá»ƒn thanh mÃ¡t.",
-            BasePrice = 59000,
-            ImageUrl = "https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSpicyCustomization = true,
-            SpicyLevel = 1,
-            PortionDescription = "1 Ä‘Ä©a cÆ¡m Ä‘áº§y Ä‘áº·n kÃ¨m sÃºp rong biá»ƒn"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catComNo.Id,
-            Name = "CÆ¡m ChiÃªn Háº£i Sáº£n HoÃ ng Kim",
-            Slug = "com-chien-hai-san-hoang-kim",
-            ProductType = "FOOD",
-            Description = "Háº¡t cÆ¡m Ä‘Æ°á»£c bao bá»c lá»›p lÃ²ng Ä‘á» trá»©ng muá»‘i bÃ©o ngáº­y, chiÃªn giÃ²n cÃ¹ng tÃ´m tÆ°Æ¡i, má»±c giÃ²n vÃ  Ä‘áº­u HÃ  Lan ngá»t bÃ¹i.",
-            BasePrice = 62000,
-            ImageUrl = "https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = false,
-            IsNew = true,
-            IsActive = true,
-            StockStatus = 1,
-            PortionDescription = "1 Ä‘Ä©a lá»›n"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catComNo.Id,
-            Name = "Kimbap ChiÃªn XÃ¹ GiÃ²n Rá»¥m",
-            Slug = "kimbap-chien-xu-gion-rum",
-            ProductType = "FOOD",
-            Description = "CÆ¡m cuá»™n rong biá»ƒn HÃ n Quá»‘c nhÃ¢n thanh cua, trá»©ng, xÃºc xÃ­ch vÃ  dÆ°a chuá»™t lÄƒn bá»™t xÃ¹ chiÃªn vÃ ng rá»¥m cháº¥m mayonnaise tÆ°Æ¡ng cÃ .",
-            BasePrice = 39000,
-            ImageUrl = "https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSauceCustomization = true,
-            DefaultSauce = "Mayonnaise & tÆ°Æ¡ng á»›t tÆ°Æ¡ng cÃ ",
-            PortionDescription = "1 cuá»™n lá»›n (10 khoanh)"
-        });
-
-        // --- 5.10 Category 2.9: Ná»™i táº¡ng nÆ°á»›ng & mÃ³n nÆ°á»›ng ---
-        products.Add(new Product
-        {
-            CategoryId = catNoiTang.Id,
-            Name = "LÃ²ng Non NÆ°á»›ng Sa Táº¿ Cay GiÃ²n Than Hoa",
-            Slug = "long-non-nuong-sa-te-cay-gion-than-hoa",
-            ProductType = "FOOD",
-            Description = "LÃ²ng non tÆ°Æ¡i lÃ m sáº¡ch ká»¹ cÃ ng, táº©m Æ°á»›p sa táº¿ cay cay Ä‘Æ°á»£m vá»‹ máº­t ong, nÆ°á»›ng trÃªn than hoa xÃ¬ xÃ¨o vÃ ng Æ°Æ¡m giÃ²n sáº§n sáº­t.",
-            BasePrice = 68000,
-            ImageUrl = "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSpicyCustomization = true,
-            SpicyLevel = 3,
-            AllowSauceCustomization = true,
-            DefaultSauce = "Muá»‘i á»›t xanh chua cay & máº¯m nÃªm",
-            PortionDescription = "1 Ä‘Ä©a nÆ°á»›ng nÃ³ng (300g kÃ¨m dÆ°a leo, rau rÄƒm)"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catNoiTang.Id,
-            Name = "Dá»“i Sá»¥n NÆ°á»›ng Than Hoa GiÃ²n Rá»¥m",
-            Slug = "doi-sun-nuong-than-hoa-gion-rum",
-            ProductType = "FOOD",
-            Description = "Dá»“i sá»¥n thá»‹t heo thÆ¡m ná»©c mÃ¹i hÃºng quáº¿ vÃ  hÃ nh hoa, sá»¥n giÃ²n sáº§n sáº­t bÃªn trong nÆ°á»›ng vÃ ng Æ°Æ¡m lá»›p vá» ngoÃ i.",
-            BasePrice = 55000,
-            ImageUrl = "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = true,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSauceCustomization = true,
-            DefaultSauce = "TÆ°Æ¡ng á»›t cay & sá»‘t me",
-            PortionDescription = "1 pháº§n (6 khoanh dÃ i)"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catNoiTang.Id,
-            Name = "Sá»¥n GÃ  ChiÃªn NÆ°á»›c Máº¯m / Rang Muá»‘i Há»“ng KÃ´ng",
-            Slug = "sun-ga-chien-nuoc-mam-rang-muoi-hong-kong",
-            ProductType = "FOOD",
-            Description = "Sá»¥n á»©c gÃ  giÃ²n sáº§n sáº­t rang muá»‘i Há»“ng KÃ´ng thÆ¡m ngÃ¡t mÃ¹i sáº£ gá»«ng lÃ¡ chanh giÃ²n rá»¥m khÃ³ quÃªn.",
-            BasePrice = 59000,
-            ImageUrl = "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = false,
-            IsNew = true,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSauceCustomization = true,
-            DefaultSauce = "Muá»‘i tiÃªu chanh á»›t",
-            PortionDescription = "1 Ä‘Ä©a (khoáº£ng 250g)"
-        });
-
-        // --- 5.11 Category 2.10: Ä‚n váº·t bá»• sung ---
-        products.Add(new Product
-        {
-            CategoryId = catAnVatBoSung.Id,
-            Name = "Báº¯p XÃ o BÆ¡ TÃ©p Má»¡ HÃ nh PhÃ´ Mai",
-            Slug = "bap-xao-bo-tep-mo-hanh-pho-mai",
-            ProductType = "FOOD",
-            Description = "Báº¯p má»¹ ngá»t giÃ²n xÃ o cÃ¹ng bÆ¡ TÆ°á»ng An thÆ¡m lá»«ng, tÃ©p sáº¥y Ä‘áº­m vá»‹, hÃ nh hoa tÆ°Æ¡i vÃ  ráº¯c phÃ´ mai kÃ©o sá»£i dáº»o dai bÃ©o ngáº­y.",
-            BasePrice = 32000,
-            ImageUrl = "https://images.unsplash.com/photo-1541592106381-b31e9677c0e5?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSauceCustomization = true,
-            DefaultSauce = "TÆ°Æ¡ng á»›t chua cay",
-            PortionDescription = "1 pháº§n lá»›n nÃ³ng há»•i"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catAnVatBoSung.Id,
-            Name = "BÃ¡nh Gáº¡o Tokbokki Cay Ngá»t Sá»‘t PhÃ´ Mai",
-            Slug = "banh-gao-tokbokki-cay-ngot-sot-pho-mai",
-            ProductType = "FOOD",
-            Description = "BÃ¡nh gáº¡o dáº»o má»m HÃ n Quá»‘c Ä‘un trong sá»‘t Gochujang cay ngá»t Ä‘áº­m Ä‘Ã , ngáº­p trÃ n cháº£ cÃ¡, xÃºc xÃ­ch vÃ  phÃ´ mai bÃ©o ngáº­y cháº£y trÃ n.",
-            BasePrice = 45000,
-            ImageUrl = "https://images.unsplash.com/photo-1541592106381-b31e9677c0e5?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = true,
-            IsActive = true,
-            StockStatus = 1,
-            AllowSpicyCustomization = true,
-            SpicyLevel = 2,
-            PortionDescription = "1 pháº§n thá»‘ tokbokki Ä‘áº§y áº¯p"
-        });
-        products.Add(new Product
-        {
-            CategoryId = catAnVatBoSung.Id,
-            Name = "KhÃ´ GÃ  LÃ¡ Chanh Cay XÃ© ThÆ¡m Lá»«ng",
-            Slug = "kho-ga-la-chanh-cay-xe-thom-lung",
-            ProductType = "FOOD",
-            Description = "Tá»«ng sá»£i thá»‹t gÃ  xÃ© dai ngá»t Ä‘Æ°á»£m vá»‹ máº¯m tá»i á»›t cay ná»“ng, thÆ¡m phá»©c hÆ°Æ¡ng lÃ¡ chanh tÆ°Æ¡i sáº¥y giÃ²n.",
-            BasePrice = 38000,
-            ImageUrl = "https://images.unsplash.com/photo-1541592106381-b31e9677c0e5?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = false,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            PortionDescription = "HÅ© 150g"
-        });
-
-        // --- 5.12 Combos (Food + Drink) ---
-                var combo1 = new Product
-        {
-            CategoryId = catCombo.Id,
-            Name = "Combo trÃ  sá»¯a vÃ  cÃ¡ viÃªn chiÃªn",
-            Slug = "combo-tra-sua-va-ca-vien-chien",
-            ProductType = "COMBO",
-            Description = "1 Ly TrÃ  Sá»¯a Truyá»n Thá»‘ng trÃ¢n chÃ¢u Ä‘en size M + 1 Pháº§n CÃ¡ ViÃªn ChiÃªn sá»‘t tÆ°Æ¡ng Ä‘en sa táº¿ nÃ³ng há»•i giÃ²n rá»¥m.",
-            BasePrice = 72000,
-            ImageUrl = "https://images.unsplash.com/photo-1544025162-d76694265947?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            PortionDescription = "Combo trÃ  sá»¯a vÃ  cÃ¡ viÃªn chiÃªn tiáº¿t kiá»‡m"
-        };
-        var combo2 = new Product
-        {
-            CategoryId = catCombo.Id,
-            Name = "Combo trÃ  sá»¯a vÃ  khoai tÃ¢y chiÃªn",
-            Slug = "combo-tra-sua-va-khoai-tay-chien",
-            ProductType = "COMBO",
-            Description = "1 Ly TrÃ  Sá»¯a ThÃ¡i Xanh size M + 1 Pháº§n Khoai TÃ¢y ChiÃªn láº¯c phÃ´ mai giÃ²n rá»¥m thÆ¡m lá»«ng.",
-            BasePrice = 68000,
-            ImageUrl = "https://images.unsplash.com/photo-1544025162-d76694265947?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            PortionDescription = "Combo trÃ  sá»¯a vÃ  khoai tÃ¢y chiÃªn tiáº¿t kiá»‡m"
-        };
-        var combo3 = new Product
-        {
-            CategoryId = catCombo.Id,
-            Name = "Combo trÃ  sá»¯a vÃ  bÃ¡nh trÃ¡ng trá»™n",
-            Slug = "combo-tra-sua-va-banh-trang-tron",
-            ProductType = "COMBO",
-            Description = "1 Ly TrÃ  Sá»¯a Ã” Long NÆ°á»›ng size M + 1 Pháº§n BÃ¡nh TrÃ¡ng Trá»™n bÃ² khÃ´ tÃ©p sáº¥y sá»‘t sa táº¿ Ä‘áº·c biá»‡t.",
-            BasePrice = 69000,
-            ImageUrl = "https://images.unsplash.com/photo-1544025162-d76694265947?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            PortionDescription = "Combo trÃ  sá»¯a vÃ  bÃ¡nh trÃ¡ng trá»™n tiáº¿t kiá»‡m"
-        };
-        var combo4 = new Product
-        {
-            CategoryId = catCombo.Id,
-            Name = "Combo trÃ  trÃ¡i cÃ¢y vÃ  chÃ¢n gÃ  sáº£ táº¯c",
-            Slug = "combo-tra-trai-cay-va-chan-ga-sa-tac",
-            ProductType = "COMBO",
-            Description = "1 Ly TrÃ  ÄÃ o Cam Sáº£ size L giáº£i nhiá»‡t + 1 Pháº§n ChÃ¢n GÃ  Sáº£ Táº¯c giÃ²n sáº§n sáº­t chua cay tÃª lÆ°á»¡i.",
-            BasePrice = 89000,
-            ImageUrl = "https://images.unsplash.com/photo-1544025162-d76694265947?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = true,
-            IsActive = true,
-            StockStatus = 1,
-            PortionDescription = "Combo trÃ  trÃ¡i cÃ¢y vÃ  chÃ¢n gÃ  sáº£ táº¯c tiáº¿t kiá»‡m"
-        };
-        var combo5 = new Product
-        {
-            CategoryId = catCombo.Id,
-            Name = "Combo trÃ  sá»¯a vÃ  phÃ´ mai que",
-            Slug = "combo-tra-sua-va-pho-mai-que",
-            ProductType = "COMBO",
-            Description = "1 Ly TrÃ  Sá»¯a Socola size M + 3 CÃ¢y PhÃ´ Mai Que kÃ©o sá»£i ngáº­p trÃ n cháº¥m tÆ°Æ¡ng cÃ  sá»‘t bÆ¡.",
-            BasePrice = 72000,
-            ImageUrl = "https://images.unsplash.com/photo-1544025162-d76694265947?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = false,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            PortionDescription = "Combo trÃ  sá»¯a vÃ  phÃ´ mai que tiáº¿t kiá»‡m"
-        };
-        var combo6 = new Product
-        {
-            CategoryId = catCombo.Id,
-            Name = "Combo trÃ  sá»¯a vÃ  xÃºc xÃ­ch chiÃªn",
-            Slug = "combo-tra-sua-va-xuc-xich-chien",
-            ProductType = "COMBO",
-            Description = "1 Ly TrÃ  Sá»¯a TrÃ¢n ChÃ¢u HoÃ ng Kim size M + 2 CÃ¢y XÃºc XÃ­ch Äá»©c chiÃªn khÃ­a lá»‘c xoÃ¡y nÃ³ng sá»‘t.",
-            BasePrice = 65000,
-            ImageUrl = "https://images.unsplash.com/photo-1544025162-d76694265947?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = false,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            PortionDescription = "Combo trÃ  sá»¯a vÃ  xÃºc xÃ­ch chiÃªn tiáº¿t kiá»‡m"
-        };
-        var combo7 = new Product
-        {
-            CategoryId = catCombo.Id,
-            Name = "Combo nÆ°á»›c Ã©p vÃ  Ä‘á»“ Äƒn váº·t",
-            Slug = "combo-nuoc-ep-va-do-an-vat",
-            ProductType = "COMBO",
-            Description = "1 Ly NÆ°á»›c Ã‰p á»”i Há»“ng nguyÃªn cháº¥t giÃ u vitamin C + 1 Pháº§n Nem Chua RÃ¡n phá»‘ cá»• giÃ²n rá»¥m.",
-            BasePrice = 75000,
-            ImageUrl = "https://images.unsplash.com/photo-1544025162-d76694265947?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = false,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            PortionDescription = "Combo nÆ°á»›c Ã©p vÃ  Ä‘á»“ Äƒn váº·t tiáº¿t kiá»‡m"
-        };
-        var combo8 = new Product
-        {
-            CategoryId = catCombo.Id,
-            Name = "Combo Ä‘á»“ uá»‘ng vÃ  mÃ¬ cay",
-            Slug = "combo-do-uong-va-mi-cay",
-            ProductType = "COMBO",
-            Description = "1 Thá»‘ MÃ¬ Cay HÃ n Quá»‘c háº£i sáº£n bÃ² Má»¹ cáº¥p Ä‘á»™ cay tÃ¹y chá»n + 1 Ly Há»“ng TrÃ  Macchiato mÃ¡t láº¡nh chá»¯a cay.",
-            BasePrice = 99000,
-            ImageUrl = "https://images.unsplash.com/photo-1544025162-d76694265947?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = true,
-            IsActive = true,
-            StockStatus = 1,
-            PortionDescription = "Combo Ä‘á»“ uá»‘ng vÃ  mÃ¬ cay tiáº¿t kiá»‡m"
-        };
-        var combo9 = new Product
-        {
-            CategoryId = catCombo.Id,
-            Name = "Combo Ä‘á»“ uá»‘ng vÃ  cÆ¡m chiÃªn",
-            Slug = "combo-do-uong-va-com-chien",
-            ProductType = "COMBO",
-            Description = "1 ÄÄ©a CÆ¡m ChiÃªn Kim Chi Trá»©ng LÃ²ng ÄÃ o thÆ¡m ná»©c + 1 Ly TrÃ  Táº¯c khá»•ng lá»“ mÃ¡t ruá»™t chá»‘ng ngáº¥y.",
-            BasePrice = 95000,
-            ImageUrl = "https://images.unsplash.com/photo-1544025162-d76694265947?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = false,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            PortionDescription = "Combo Ä‘á»“ uá»‘ng vÃ  cÆ¡m chiÃªn tiáº¿t kiá»‡m"
-        };
-        var combo10 = new Product
-        {
-            CategoryId = catCombo.Id,
-            Name = "Combo má»™t ngÆ°á»i",
-            Slug = "combo-mot-nguoi-solo-treat",
-            ProductType = "COMBO",
-            Description = "Kháº©u pháº§n solo chuáº©n vá»‹: 1 Ly TrÃ  Sá»¯a MilkyVerse Signature size M + 1 Pháº§n Há»“ LÃ´ ChiÃªn giÃ²n thÆ¡m.",
-            BasePrice = 65000,
-            ImageUrl = "https://images.unsplash.com/photo-1544025162-d76694265947?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = false,
-            IsActive = true,
-            StockStatus = 1,
-            PortionDescription = "Combo má»™t ngÆ°á»i tiáº¿t kiá»‡m"
-        };
-        var combo11 = new Product
-        {
-            CategoryId = catCombo.Id,
-            Name = "Combo hai ngÆ°á»i",
-            Slug = "combo-hai-nguoi-doi-ban-than",
-            ProductType = "COMBO",
-            Description = "Bá»¯a tiá»‡c Ä‘Ã´i báº¡n: 2 Ly TrÃ  Sá»¯a Tá»± Chá»n size M + 1 Máº¹t ViÃªn ChiÃªn Tháº­p Cáº©m + 1 Pháº§n Khoai TÃ¢y Láº¯c PhÃ´ Mai.",
-            BasePrice = 135000,
-            ImageUrl = "https://images.unsplash.com/photo-1544025162-d76694265947?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = true,
-            IsActive = true,
-            StockStatus = 1,
-            PortionDescription = "Combo hai ngÆ°á»i tiáº¿t kiá»‡m"
-        };
-        var combo12 = new Product
-        {
-            CategoryId = catCombo.Id,
-            Name = "Combo nhÃ³m báº¡n",
-            Slug = "combo-nhom-ban-party-sieu-vui",
-            ProductType = "COMBO",
-            Description = "Party thá»‹nh soáº¡n 4 ngÆ°á»i: 4 Ly Äá»“ Uá»‘ng Size L + 1 Máº¹t ViÃªn ChiÃªn Lá»›n + 1 Há»™p ChÃ¢n GÃ  Sá»‘t ThÃ¡i + 2 BÃ¡nh TrÃ¡ng Trá»™n.",
-            BasePrice = 260000,
-            ImageUrl = "https://images.unsplash.com/photo-1544025162-d76694265947?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = true,
-            IsNew = true,
-            IsActive = true,
-            StockStatus = 1,
-            PortionDescription = "Combo nhÃ³m báº¡n tiáº¿t kiá»‡m"
-        };
-        var combo13 = new Product
-        {
-            CategoryId = catCombo.Id,
-            Name = "Combo tá»± chá»n Ä‘á»“ uá»‘ng vÃ  Ä‘á»“ Äƒn",
-            Slug = "combo-tu-chon-do-uong-va-do-an",
-            ProductType = "COMBO",
-            Description = "Tá»± do ghÃ©p Ä‘Ã´i 1 mÃ³n Ä‘á»“ uá»‘ng báº¥t ká»³ (size M) vÃ  1 mÃ³n Äƒn váº·t yÃªu thÃ­ch vá»›i Æ°u Ä‘Ã£i tiáº¿t kiá»‡m 15%.",
-            BasePrice = 85000,
-            ImageUrl = "https://images.unsplash.com/photo-1544025162-d76694265947?w=800&auto=format&fit=crop&q=80",
-            IsBestSeller = false,
-            IsNew = true,
-            IsActive = true,
-            StockStatus = 1,
-            PortionDescription = "Combo tá»± chá»n Ä‘á»“ uá»‘ng vÃ  Ä‘á»“ Äƒn tiáº¿t kiá»‡m"
-        };
-        products.AddRange(new[] { combo1, combo2, combo3, combo4, combo5, combo6, combo7, combo8, combo9, combo10, combo11, combo12, combo13 });
-
-                context.Products.AddRange(products);
+        context.Products.AddRange(products);
         await context.SaveChangesAsync();
-
-        // ==========================================
-        // 5.13 LINK REAL COMBO ITEMS (RELATIONAL COMBO BOM)
-        // ==========================================
-        if (!context.ComboItems.Any())
-        {
-            var pDrinkTraSua = products.FirstOrDefault(p => p.Slug == "tra-sua-truyen-thong") ?? p1;
-            var pDrinkTranChau = products.FirstOrDefault(p => p.Slug == "tra-sua-tran-chau-den") ?? p2;
-            var pDrinkThaiXanh = products.FirstOrDefault(p => p.Slug == "tra-sua-thai-xanh") ?? p1;
-            var pDrinkOolong = products.FirstOrDefault(p => p.Slug.Contains("oolong") || p.Slug.Contains("o-long")) ?? p1;
-            var pDrinkDaoCamSa = products.FirstOrDefault(p => p.Slug.Contains("dao") || p.Slug.Contains("tra-trai-cay")) ?? p1;
-            var pDrinkNuocEp = products.FirstOrDefault(p => p.Slug.Contains("nuoc-ep") || p.Slug.Contains("soda")) ?? p1;
-            var pDrinkMatcha = products.FirstOrDefault(p => p.Slug.Contains("matcha")) ?? p1;
-
-            var pFoodCaVien = products.FirstOrDefault(p => p.Slug == "ca-vien-chien-truyen-thong") ?? products.FirstOrDefault(p => p.Slug.Contains("ca-vien")) ?? products.First(p => p.ProductType == "FOOD");
-            var pFoodKhoaiTay = products.FirstOrDefault(p => p.Slug.Contains("khoai-tay")) ?? products.First(p => p.ProductType == "FOOD");
-            var pFoodBanhTrang = products.FirstOrDefault(p => p.Slug.Contains("banh-trang")) ?? products.First(p => p.ProductType == "FOOD");
-            var pFoodChanGa = products.FirstOrDefault(p => p.Slug.Contains("chan-ga")) ?? products.First(p => p.ProductType == "FOOD");
-            var pFoodPhoMai = products.FirstOrDefault(p => p.Slug.Contains("pho-mai")) ?? products.First(p => p.ProductType == "FOOD");
-            var pFoodXucXich = products.FirstOrDefault(p => p.Slug.Contains("xuc-xich")) ?? products.First(p => p.ProductType == "FOOD");
-            var pFoodMiCay = products.FirstOrDefault(p => p.Slug.Contains("mi-cay")) ?? products.First(p => p.ProductType == "FOOD");
-            var pFoodComChien = products.FirstOrDefault(p => p.Slug.Contains("com")) ?? products.First(p => p.ProductType == "FOOD");
-            var pFoodGa = products.FirstOrDefault(p => p.Slug.Contains("ga-ran") || p.Slug.Contains("ga")) ?? products.First(p => p.ProductType == "FOOD");
-
-            var comboItems = new List<ComboItem>
-            {
-                // Combo 1: Trà sữa + Cá viên chiên
-                new() { ComboProductId = combo1.Id, IncludedProductId = pDrinkTranChau.Id, Quantity = 1, CustomNotes = "Trà sữa trân châu đen ngọt ngào béo ngậy (Size M)" },
-                new() { ComboProductId = combo1.Id, IncludedProductId = pFoodCaVien.Id, Quantity = 1, CustomNotes = "Cá viên chiên tương sa tế giòn nóng" },
-
-                // Combo 2: Trà sữa + Khoai tây chiên
-                new() { ComboProductId = combo2.Id, IncludedProductId = pDrinkThaiXanh.Id, Quantity = 1, CustomNotes = "Trà sữa Thái xanh thơm mát (Size M)" },
-                new() { ComboProductId = combo2.Id, IncludedProductId = pFoodKhoaiTay.Id, Quantity = 1, CustomNotes = "Khoai tây chiên lắc phô mai giòn rụm" },
-
-                // Combo 3: Trà sữa + Bánh tráng trộn
-                new() { ComboProductId = combo3.Id, IncludedProductId = pDrinkOolong.Id, Quantity = 1, CustomNotes = "Trà sữa Ô Long nướng khói đậm đà (Size M)" },
-                new() { ComboProductId = combo3.Id, IncludedProductId = pFoodBanhTrang.Id, Quantity = 1, CustomNotes = "Bánh tráng trộn bò khô tép sấy sốt sa tế đặc biệt" },
-
-                // Combo 4: Trà trái cây + Chân gà sả tắc
-                new() { ComboProductId = combo4.Id, IncludedProductId = pDrinkDaoCamSa.Id, Quantity = 1, CustomNotes = "Trà đào cam sả thơm lừng giải nhiệt (Size L)" },
-                new() { ComboProductId = combo4.Id, IncludedProductId = pFoodChanGa.Id, Quantity = 1, CustomNotes = "Chân gà ngâm sả tắc chua cay tê lưỡi" },
-
-                // Combo 5: Trà sữa + Phô mai que
-                new() { ComboProductId = combo5.Id, IncludedProductId = pDrinkTraSua.Id, Quantity = 1, CustomNotes = "Trà sữa truyền thống thượng hạng (Size M)" },
-                new() { ComboProductId = combo5.Id, IncludedProductId = pFoodPhoMai.Id, Quantity = 1, CustomNotes = "Phô mai que Mozzarella kéo sợi béo ngậy" },
-
-                // Combo 6: Trà sữa + Xúc xích chiên
-                new() { ComboProductId = combo6.Id, IncludedProductId = pDrinkTraSua.Id, Quantity = 1, CustomNotes = "Trà sữa truyền thống béo mộc (Size M)" },
-                new() { ComboProductId = combo6.Id, IncludedProductId = pFoodXucXich.Id, Quantity = 1, CustomNotes = "Xúc xích Đức xông khói chiên hoa mai" },
-
-                // Combo 7: Nước ép + Đồ ăn vặt
-                new() { ComboProductId = combo7.Id, IncludedProductId = pDrinkNuocEp.Id, Quantity = 1, CustomNotes = "Nước ép nguyên chất tươi mát (Size L)" },
-                new() { ComboProductId = combo7.Id, IncludedProductId = pFoodKhoaiTay.Id, Quantity = 1, CustomNotes = "Khoai tây chiên vàng ruộm" },
-
-                // Combo 8: Đồ uống + Mì cay
-                new() { ComboProductId = combo8.Id, IncludedProductId = pDrinkTraSua.Id, Quantity = 1, CustomNotes = "Trà sữa giải cay làm dịu vị giác (Size M)" },
-                new() { ComboProductId = combo8.Id, IncludedProductId = pFoodMiCay.Id, Quantity = 1, CustomNotes = "Mì cay Hàn Quốc hải sản 7 cấp độ" },
-
-                // Combo 9: Đồ uống + Cơm chiên
-                new() { ComboProductId = combo9.Id, IncludedProductId = pDrinkDaoCamSa.Id, Quantity = 1, CustomNotes = "Trà thanh nhiệt mát lạnh (Size M)" },
-                new() { ComboProductId = combo9.Id, IncludedProductId = pFoodComChien.Id, Quantity = 1, CustomNotes = "Cơm chiên Dương Châu nóng sốt thơm lừng" },
-
-                // Combo 10: Solo Treat
-                new() { ComboProductId = combo10.Id, IncludedProductId = pDrinkTranChau.Id, Quantity = 1, CustomNotes = "1 Ly trà sữa signature ngọt thanh" },
-                new() { ComboProductId = combo10.Id, IncludedProductId = pFoodCaVien.Id, Quantity = 1, CustomNotes = "1 Đĩa đồ ăn vặt nóng giòn chuẩn vị" },
-
-                // Combo 11: Đôi bạn
-                new() { ComboProductId = combo11.Id, IncludedProductId = pDrinkTraSua.Id, Quantity = 2, CustomNotes = "2 Ly trà sữa tươi thanh mát" },
-                new() { ComboProductId = combo11.Id, IncludedProductId = pFoodCaVien.Id, Quantity = 1, CustomNotes = "Mẹt cá viên chiên thập cẩm lớn" },
-
-                // Combo 12: Nhóm bạn
-                new() { ComboProductId = combo12.Id, IncludedProductId = pDrinkTranChau.Id, Quantity = 3, CustomNotes = "3 Ly trà sữa trân châu thơm béo" },
-                new() { ComboProductId = combo12.Id, IncludedProductId = pFoodKhoaiTay.Id, Quantity = 2, CustomNotes = "2 Mẹt đồ chiên tổng hợp" },
-
-                // Combo 13: Tự chọn đồ uống & đồ ăn
-                new() { ComboProductId = combo13.Id, IncludedProductId = pDrinkMatcha.Id, Quantity = 1, CustomNotes = "1 Món nước tùy chọn trong thực đơn" },
-                new() { ComboProductId = combo13.Id, IncludedProductId = pFoodGa.Id, Quantity = 1, CustomNotes = "1 Món ăn vặt tùy chọn theo sở thích" }
-            };
-
-            context.ComboItems.AddRange(comboItems);
-            await context.SaveChangesAsync();
-        }
-
 
         // ==========================================
         // 6. RECIPES FOR PRODUCTS (BOM / COSTING)
@@ -4006,7 +3025,7 @@ public static class DbInitializer
             },
             new StockBatch
             {
-                IngredientId = ingFishBall.Id,
+                IngredientId = ingOolongTea.Id,
                 BatchNumber = "LOT-FBALL-20261010",
                 ManufactureDate = DateTime.UtcNow.AddDays(-6),
                 ExpiryDate = DateTime.UtcNow.AddMonths(3),
@@ -4016,7 +3035,7 @@ public static class DbInitializer
             },
             new StockBatch
             {
-                IngredientId = ingChickenFeet.Id,
+                IngredientId = ingPearl.Id,
                 BatchNumber = "LOT-CHICK-20261012",
                 ManufactureDate = DateTime.UtcNow.AddDays(-4),
                 ExpiryDate = DateTime.UtcNow.AddMonths(2),
@@ -4026,7 +3045,7 @@ public static class DbInitializer
             },
             new StockBatch
             {
-                IngredientId = ingPotato.Id,
+                IngredientId = ingCheeseFoam.Id,
                 BatchNumber = "LOT-POT-20261005",
                 ManufactureDate = DateTime.UtcNow.AddDays(-11),
                 ExpiryDate = DateTime.UtcNow.AddMonths(6),
@@ -4057,7 +3076,7 @@ public static class DbInitializer
             new PurchaseReceiptItem
             {
                 PurchaseReceiptId = receipt1.Id,
-                IngredientId = ingFishBall.Id,
+                IngredientId = ingOolongTea.Id,
                 Quantity = 1000,
                 UnitPrice = 800,
                 BatchNumber = "LOT-FBALL-20261010",
@@ -4066,7 +3085,7 @@ public static class DbInitializer
             new PurchaseReceiptItem
             {
                 PurchaseReceiptId = receipt1.Id,
-                IngredientId = ingChickenFeet.Id,
+                IngredientId = ingPearl.Id,
                 Quantity = 20000,
                 UnitPrice = 110,
                 BatchNumber = "LOT-CHICK-20261012",
@@ -4075,7 +3094,7 @@ public static class DbInitializer
             new PurchaseReceiptItem
             {
                 PurchaseReceiptId = receipt1.Id,
-                IngredientId = ingPotato.Id,
+                IngredientId = ingCheeseFoam.Id,
                 Quantity = 20000,
                 UnitPrice = 65,
                 BatchNumber = "LOT-POT-20261005",
@@ -4107,7 +3126,7 @@ public static class DbInitializer
             new StockAuditItem
             {
                 StockAuditId = audit1.Id,
-                IngredientId = ingFishBall.Id,
+                IngredientId = ingOolongTea.Id,
                 SystemQuantity = 1200,
                 ActualQuantity = 1200,
                 Variance = 0,

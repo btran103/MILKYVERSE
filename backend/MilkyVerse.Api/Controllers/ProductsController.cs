@@ -12,10 +12,12 @@ namespace MilkyVerse.Api.Controllers;
 public class ProductsController : ControllerBase
 {
     private readonly IProductService _productService;
+    private readonly IAuditLogService? _auditLog;
 
-    public ProductsController(IProductService productService)
+    public ProductsController(IProductService productService, IAuditLogService? auditLog = null)
     {
         _productService = productService;
+        _auditLog = auditLog;
     }
 
     [HttpGet("categories")]
@@ -69,28 +71,60 @@ public class ProductsController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = Roles.AdminOrStaff)]
+    [Authorize(Policy = AuthPolicies.AdminOnly)]
     public async Task<IActionResult> Create([FromBody] CreateProductRequest request)
     {
         var result = await _productService.CreateProductAsync(request);
+        if (result.Success && _auditLog != null)
+        {
+            await _auditLog.LogAsync(
+                User,
+                "CREATE_PRODUCT",
+                "Product",
+                result.Data?.Id.ToString(),
+                $"Tạo sản phẩm mới '{request.Name}' (Giá: {request.BasePrice:N0}đ)",
+                HttpContext?.Connection?.RemoteIpAddress?.ToString());
+        }
         return Ok(result);
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = Roles.AdminOrStaff)]
+    [Authorize(Policy = AuthPolicies.AdminOnly)]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateProductRequest request)
     {
         var result = await _productService.UpdateProductAsync(id, request);
         if (!result.Success) return NotFound(result);
+
+        if (_auditLog != null)
+        {
+            await _auditLog.LogAsync(
+                User,
+                "UPDATE_PRODUCT",
+                "Product",
+                id.ToString(),
+                $"Cập nhật sản phẩm #{id} ('{request.Name}', Giá: {request.BasePrice:N0}đ)",
+                HttpContext?.Connection?.RemoteIpAddress?.ToString());
+        }
         return Ok(result);
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = Roles.AdminOrStaff)]
+    [Authorize(Policy = AuthPolicies.AdminOnly)]
     public async Task<IActionResult> Delete(int id)
     {
         var result = await _productService.DeleteProductAsync(id);
         if (!result.Success) return NotFound(result);
+
+        if (_auditLog != null)
+        {
+            await _auditLog.LogAsync(
+                User,
+                "DELETE_PRODUCT",
+                "Product",
+                id.ToString(),
+                $"Xóa/ẩn sản phẩm #{id}",
+                HttpContext?.Connection?.RemoteIpAddress?.ToString());
+        }
         return Ok(result);
     }
 

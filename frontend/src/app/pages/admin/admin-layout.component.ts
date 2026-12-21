@@ -15,12 +15,14 @@ export class AdminLayoutComponent {
   auth = inject(AuthService);
 
   readonly navItems = [
-    { label: 'Tổng Quan (Dashboard)', href: '/admin', icon: 'layout-dashboard' },
+    { label: 'Tổng Quan & Báo Cáo', href: '/admin', icon: 'layout-dashboard' },
     { label: 'Nhân Sự & Phân Quyền', href: '/admin/staff', icon: 'users' },
-    { label: 'Quản Lý Sản Phẩm & Món', href: '/admin/products', icon: 'cup-soda' },
-    { label: 'Quản Lý Đơn Hàng', href: '/admin/orders', icon: 'shopping-bag' },
-    { label: 'Bếp & Quầy POS', href: '/staff', icon: 'chef-hat' },
-    { label: 'Kho Hàng & FEFO', href: '/warehouse', icon: 'boxes' },
+    { label: 'Sản Phẩm, Combo & Topping', href: '/admin/products', icon: 'cup-soda' },
+    { label: 'Quản Lý Đơn & Khuyến Mãi', href: '/admin/orders', icon: 'shopping-bag' },
+    { label: 'Nguyên Liệu & Tồn Kho', href: '/admin/inventory', icon: 'package' },
+    { label: 'Nhật Ký Thao Tác (Audit)', href: '/admin/audit-logs', icon: 'history' },
+    { label: 'Bếp & Quầy POS', href: '/counter', icon: 'store' },
+    { label: 'Kho Hàng FEFO', href: '/warehouse', icon: 'boxes' },
     { label: 'Đội Giao Hàng (Shipper)', href: '/delivery', icon: 'truck' },
   ];
 
@@ -28,10 +30,14 @@ export class AdminLayoutComponent {
     effect(() => {
       const isLoading = this.auth.isLoading();
       const user = this.auth.user();
-      const isManager = this.auth.isManager();
+      const isAdmin = this.auth.isAdmin();
 
-      if (!isLoading && (!user || !isManager)) {
-        this.router.navigate(['/auth/login'], { queryParams: { redirect: '/admin' } });
+      if (!isLoading && (!user || !isAdmin)) {
+        if (user?.role === 'Staff') {
+          this.router.navigate(['/staff-dashboard']);
+        } else {
+          this.router.navigate(['/auth/login'], { queryParams: { redirect: '/admin' } });
+        }
       }
     });
   }

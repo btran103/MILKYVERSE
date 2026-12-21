@@ -19,6 +19,7 @@ public class ParsedCartItemClause
 public class SemanticMenuIntent
 {
     public List<string> MeaningfulKeywords { get; set; } = new();
+    public List<string> ExcludedKeywords { get; set; } = new();
     public List<string> OrGroups { get; set; } = new();
     public decimal? MinPrice { get; set; }
     public decimal? MaxPrice { get; set; }
@@ -47,7 +48,9 @@ public static class VietnameseNlpHelper
         "vai", "may", "muon", "thich", "can", "uong", "an", "ban", "dang", "bi", "tam", "khoang", "gia",
         "tien", "vnd", "dong", "nghin", "ngan", "ngin", "canh", "den", "toi", "duoi", "tren", "tu", "ngon",
         "nhat", "nhieu", "it", "xem", "danh", "sach", "nhung", "cac", "cai", "nay", "kia", "do", "day",
-        "ve", "vi", "huong", "mui", "kieu", "the", "nao", "bao", "nhieu", "dat", "mua", "them", "lay"
+        "ve", "vi", "huong", "mui", "kieu", "the", "nao", "bao", "nhieu", "dat", "mua", "them", "lay",
+        "vs", "di", "ung", "kieng", "tranh", "ghet", "nhung", "nen", "thi", "gio", "con", "du", "thay",
+        "nguoi", "minh", "ban", "khach", "uong", "nuoc", "do", "mon", "thuc", "lien", "quan", "chua", "dung", "ne", "tru"
     };
 
     /// <summary>
@@ -124,22 +127,132 @@ public static class VietnameseNlpHelper
             intent.ProductType = "DRINK";
         }
 
-        // Split OR clauses (e.g. "soda việt quất hoặc trà đào hay đá xay oreo")
-        var orParts = Regex.Split(ascii, @"\b(?:hoac|hay)\b|,|/", RegexOptions.IgnoreCase)
+        // Extract allergy / exclusion clauses BEFORE positive keyword extraction
+        // (e.g. "dị ứng với chanh", "bị dị ứng sữa", "không uống được cà phê", "kiêng matcha", "tránh dâu")
+        var (exclusions, positiveAscii) = ExtractExclusions(ascii);
+        intent.ExcludedKeywords = exclusions;
+
+        if (exclusions.Contains("sua") || exclusions.Contains("milk"))
+        {
+            intent.VeganOrNoMilk = true;
+        }
+        if (exclusions.Contains("ca phe") || exclusions.Contains("cafe") || exclusions.Contains("caffeine"))
+        {
+            intent.NoCaffeine = true;
+        }
+
+        // Split OR clauses on positive text only (so excluded allergens are NEVER treated as search keywords!)
+        var orParts = Regex.Split(positiveAscii, @"\b(?:hoac|hay)\b|,|/", RegexOptions.IgnoreCase)
             .Select(x => CleanKeywordsFromText(x))
             .Where(x => !string.IsNullOrWhiteSpace(x))
             .Distinct()
             .ToList();
         intent.OrGroups = orParts;
 
-        var cleaned = CleanKeywordsFromText(ascii);
+        var cleaned = CleanKeywordsFromText(positiveAscii);
         intent.MeaningfulKeywords = cleaned
             .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .Where(w => w.Length >= 2)
+            .Where(w => w.Length >= 2 && !exclusions.Contains(w, StringComparer.OrdinalIgnoreCase))
             .Distinct()
             .ToList();
 
         return intent;
+    }
+
+    public static (List<string> Exclusions, string PositiveAscii) ExtractExclusions(string asciiText)
+    {
+        if (string.IsNullOrWhiteSpace(asciiText))
+            return (new List<string>(), string.Empty);
+
+        var exclusions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var positive = asciiText;
+
+        var exclusionRegex = new Regex(
+            @"\b(?:bi\s+)?(?:di\s+ung(?:\s+(?:voi|vs|voi\s+cac\s+loai))?|(?:khong|ko|k)\s+(?:(?:thich|muon|uong|an|dung|co|chua)(?:\s+(?:duoc|dc))?\s+)?|dung\s+(?:goi\s+y|co|chua|lay|them|uong)\s+|(?:kieng|tranh|ghet|loai\s+bo|ne|tru)\s+)([^,.!?;]+?)(?=\s+(?:nhung|nen|thi|goi\s+y|tu\s+van|ma\s+muon|con\s+muon)\b|[,.;!?]|$)",
+            RegexOptions.IgnoreCase);
+
+        // Words that describe customization options rather than ingredients to exclude from product names
+        var attributeWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "duong", "da", "ngot", "cay", "nong", "lanh", "caffeine", "cafein"
+        };
+
+        foreach (Match m in exclusionRegex.Matches(asciiText))
+        {
+            var rawClause = m.Groups[1].Value;
+            var parts = Regex.Split(rawClause, @"\b(?:va|voi|hoac|hay)\b|,|/", RegexOptions.IgnoreCase);
+            bool matchedAnyIngredient = false;
+
+            foreach (var part in parts)
+            {
+                var cleanedPart = CleanKeywordsFromText(part).Trim();
+                if (string.IsNullOrWhiteSpace(cleanedPart)) continue;
+                if (attributeWords.Contains(cleanedPart)) continue;
+
+                matchedAnyIngredient = true;
+                AddAllergenWithSynonyms(exclusions, cleanedPart);
+                foreach (var token in cleanedPart.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    if (token.Length >= 2 &&
+                        !attributeWords.Contains(token) &&
+                        token is not ("tra" or "nuoc" or "vi" or "do"))
+                    {
+                        AddAllergenWithSynonyms(exclusions, token);
+                    }
+                }
+            }
+
+            if (matchedAnyIngredient)
+            {
+                positive = positive.Replace(m.Value, " ");
+            }
+        }
+
+        return (exclusions.ToList(), Regex.Replace(positive, @"\s+", " ").Trim());
+    }
+
+    private static void AddAllergenWithSynonyms(HashSet<string> set, string term)
+    {
+        var t = term.Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(t)) return;
+        set.Add(t);
+
+        if (t.Contains("chanh")) { set.Add("chanh"); set.Add("lemon"); set.Add("lime"); }
+        if (t.Contains("tac") || t.Contains("quat")) { set.Add("tac"); set.Add("quat"); set.Add("kumquat"); }
+        if (t.Contains("cam")) { set.Add("cam"); set.Add("orange"); }
+        if (t == "sua" || t.Contains("sua bo") || t.Contains("lactose")) { set.Add("sua"); set.Add("milk"); set.Add("cheese"); set.Add("macchiato"); set.Add("latte"); }
+        if (t.Contains("ca phe") || t.Contains("cafe") || t.Contains("coffee")) { set.Add("ca phe"); set.Add("cafe"); set.Add("bac xiu"); set.Add("espresso"); }
+        if (t.Contains("matcha")) { set.Add("matcha"); set.Add("tra xanh"); }
+        if (t.Contains("dau")) { set.Add("dau"); set.Add("strawberry"); }
+        if (t.Contains("dao")) { set.Add("dao"); set.Add("peach"); }
+        if (t.Contains("xoai")) { set.Add("xoai"); set.Add("mango"); }
+        if (t.Contains("vai")) { set.Add("vai"); set.Add("lychee"); }
+        if (t.Contains("dua luoi") || t.Contains("melon")) { set.Add("dua luoi"); set.Add("melon"); }
+        if (t.Contains("dua hau") || t.Contains("watermelon")) { set.Add("dua hau"); set.Add("watermelon"); }
+        if (t.Contains("socola") || t.Contains("chocolate") || t.Contains("cacao")) { set.Add("socola"); set.Add("chocolate"); set.Add("cacao"); set.Add("milo"); }
+    }
+
+    public static bool ContainsAnyExcludedTerm(
+        string? name,
+        string? slug,
+        string? description,
+        string? categoryName,
+        IReadOnlyCollection<string>? excludedKeywords)
+    {
+        if (excludedKeywords == null || excludedKeywords.Count == 0) return false;
+
+        var combined = $"{RemoveDiacritics(name)} {(slug ?? string.Empty).Replace("-", " ").ToLowerInvariant()} {RemoveDiacritics(description)} {RemoveDiacritics(categoryName)}";
+        foreach (var ex in excludedKeywords)
+        {
+            var term = RemoveDiacritics(ex);
+            if (string.IsNullOrWhiteSpace(term)) continue;
+            // Match whole word or slug word boundary so e.g. "chanh" matches "tra chanh", "nuoc chanh", "chanh day"
+            if (Regex.IsMatch(combined, $@"\b{Regex.Escape(term)}\b", RegexOptions.IgnoreCase))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static string CleanKeywordsFromText(string asciiText)
@@ -180,8 +293,15 @@ public static class VietnameseNlpHelper
     {
         var queryAscii = RemoveDiacritics(rawQuery);
         var candidates = allActiveProducts
-            .Where(p => p.IsActive && p.StockStatus == 1)
+            .Where(p => p.IsActive && p.StockStatus == 1 && p.ProductType == "DRINK")
             .AsEnumerable();
+
+        // Hard-filter out any product containing excluded/allergic ingredients!
+        if (intent.ExcludedKeywords.Any())
+        {
+            candidates = candidates.Where(p => !ContainsAnyExcludedTerm(
+                p.Name, p.Slug, p.Description, p.Category?.Name, intent.ExcludedKeywords));
+        }
 
         if (!string.IsNullOrWhiteSpace(intent.ProductType))
         {
@@ -313,10 +433,14 @@ public static class VietnameseNlpHelper
                 }
             }
 
-            if (intent.MeaningfulKeywords.Count == 0 && (intent.MinPrice.HasValue || intent.MaxPrice.HasValue || intent.NoCaffeine || intent.VeganOrNoMilk || !string.IsNullOrWhiteSpace(intent.ProductType)))
+            if (intent.MeaningfulKeywords.Count == 0 && (intent.ExcludedKeywords.Any() || intent.MinPrice.HasValue || intent.MaxPrice.HasValue || intent.NoCaffeine || intent.VeganOrNoMilk || !string.IsNullOrWhiteSpace(intent.ProductType)))
             {
-                // Pure filter query (e.g. "đồ uống từ 25k đến 40k" or "món ăn vặt")
+                // Pure filter / allergy query (e.g. "dị ứng với chanh uống gì được?" or "đồ uống từ 25k đến 40k")
                 score += p.IsBestSeller ? 8 : 5;
+                if (intent.ExcludedKeywords.Any())
+                {
+                    reason = $"An toàn, không chứa {string.Join(", ", intent.ExcludedKeywords.Take(3))}";
+                }
             }
 
             if (score > 0)

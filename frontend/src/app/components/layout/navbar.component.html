@@ -18,7 +18,7 @@
               MILKYVERSE
             </span>
             <p class="text-[10.5px] text-[#786C65] tracking-wide font-medium whitespace-nowrap">
-              Trà Sữa Tươi &amp; Đồ Ăn Vặt Nóng Giòn
+              Trà Sữa Tươi &amp; Đồ Uống Thủ Công
             </p>
           </div>
         </a>
@@ -66,6 +66,12 @@
           @if (user.role !== 'Customer') {
             <div class="hidden lg:flex items-center gap-1 bg-[#FAF7F2] p-1 rounded-2xl border border-[#EFE6DC] h-10">
               @if (user.role === 'Staff') {
+                <span class="h-8 px-2.5 rounded-xl text-[11px] font-black inline-flex items-center gap-1 bg-amber-100 text-amber-900">
+                  <lucide-icon name="badge-check" class="w-3.5 h-3.5"></lucide-icon>
+                  <span>Nhân Viên (Staff)</span>
+                </span>
+              }
+              @if (auth.isAdmin()) {
                 <a
                   routerLink="/counter"
                   class="h-8 px-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors leading-none"
@@ -74,17 +80,6 @@
                 >
                   <span>Quầy POS</span>
                 </a>
-                <a
-                  routerLink="/staff"
-                  class="h-8 px-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors leading-none"
-                  [ngClass]="isActiveLink('/staff') ? 'bg-[#6F4E37] text-white' : 'text-[#6F4E37] hover:bg-white'"
-                  title="Bếp &amp; Barista Nấu Món"
-                >
-                  <lucide-icon name="chef-hat" class="w-3.5 h-3.5"></lucide-icon>
-                  <span>Bếp Nấu</span>
-                </a>
-              }
-              @if (user.role === 'WarehouseStaff') {
                 <a
                   routerLink="/warehouse"
                   class="h-8 px-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors leading-none"
@@ -92,37 +87,16 @@
                   title="Kho Hàng FEFO"
                 >
                   <lucide-icon name="boxes" class="w-3.5 h-3.5"></lucide-icon>
-                  <span>Kho FEFO</span>
-                </a>
-              }
-              @if (user.role === 'DeliveryStaff') {
-                <a
-                  routerLink="/delivery"
-                  class="h-8 px-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors leading-none"
-                  [ngClass]="isActiveLink('/delivery') ? 'bg-[#6F4E37] text-white' : 'text-emerald-700 hover:bg-white'"
-                  title="Đội Giao Hàng Shipper"
-                >
-                  <lucide-icon name="truck" class="w-3.5 h-3.5"></lucide-icon>
-                  <span>Giao Hàng</span>
-                </a>
-              }
-              @if (auth.isManager()) {
-                <a
-                  routerLink="/counter"
-                  class="h-8 px-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors leading-none"
-                  [ngClass]="isActiveLink('/counter') ? 'bg-[#6F4E37] text-white' : 'text-amber-800 hover:bg-white'"
-                  title="Phục Vụ Quầy &amp; Thu Ngân POS"
-                >
-                  <span>Quầy POS</span>
+                  <span>Kho</span>
                 </a>
                 <a
                   routerLink="/admin"
                   class="h-8 px-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-colors leading-none"
                   [ngClass]="startsWithPath('/admin') ? 'bg-[#6F4E37] text-white' : 'text-purple-700 hover:bg-white'"
-                  title="Manager / Admin Portal"
+                  title="Admin Portal"
                 >
                   <lucide-icon name="shield-alert" class="w-3.5 h-3.5"></lucide-icon>
-                  <span>Quản Lý</span>
+                  <span>Admin</span>
                 </a>
               }
             </div>

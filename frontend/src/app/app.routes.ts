@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { adminGuard, authGuard, staffGuard } from './guards/role.guard';
 
 export const routes: Routes = [
   {
@@ -37,6 +38,7 @@ export const routes: Routes = [
   },
   {
     path: 'profile',
+    canActivate: [authGuard],
     loadComponent: () =>
       import('./pages/profile/profile.component').then((m) => m.ProfileComponent),
   },
@@ -47,11 +49,13 @@ export const routes: Routes = [
   },
   {
     path: 'checkout',
+    canActivate: [authGuard],
     loadComponent: () =>
       import('./pages/checkout/checkout.component').then((m) => m.CheckoutComponent),
   },
   {
     path: 'orders',
+    canActivate: [authGuard],
     loadComponent: () =>
       import('./pages/orders/orders.component').then((m) => m.OrdersComponent),
   },
@@ -71,6 +75,7 @@ export const routes: Routes = [
   },
   {
     path: 'orders/:id',
+    canActivate: [authGuard],
     loadComponent: () =>
       import('./pages/orders/order-detail.component').then(
         (m) => m.OrderDetailComponent
@@ -88,18 +93,30 @@ export const routes: Routes = [
         (m) => m.AiBaristaComponent
       ),
   },
+  // Staff & Admin Operational Workspace
+  {
+    path: 'staff-dashboard',
+    canActivate: [staffGuard],
+    loadComponent: () =>
+      import('./pages/staff-dashboard/staff-dashboard.component').then(
+        (m) => m.StaffDashboardComponent
+      ),
+  },
   {
     path: 'staff',
+    canActivate: [staffGuard],
     loadComponent: () =>
       import('./pages/staff/staff.component').then((m) => m.StaffComponent),
   },
   {
     path: 'counter',
+    canActivate: [staffGuard],
     loadComponent: () =>
       import('./pages/counter/counter.component').then((m) => m.CounterComponent),
   },
   {
     path: 'warehouse',
+    canActivate: [staffGuard],
     loadComponent: () =>
       import('./pages/warehouse/warehouse.component').then(
         (m) => m.WarehouseComponent
@@ -107,13 +124,16 @@ export const routes: Routes = [
   },
   {
     path: 'delivery',
+    canActivate: [staffGuard],
     loadComponent: () =>
       import('./pages/delivery/delivery.component').then(
         (m) => m.DeliveryComponent
       ),
   },
+  // Strictly Admin-Only Portal
   {
     path: 'admin',
+    canActivate: [adminGuard],
     loadComponent: () =>
       import('./pages/admin/admin-layout.component').then(
         (m) => m.AdminLayoutComponent
@@ -152,6 +172,13 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/admin/admin-staff.component').then(
             (m) => m.AdminStaffComponent
+          ),
+      },
+      {
+        path: 'audit-logs',
+        loadComponent: () =>
+          import('./pages/admin/admin-audit-logs.component').then(
+            (m) => m.AdminAuditLogsComponent
           ),
       },
     ],

@@ -1,0 +1,219 @@
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+  <!-- Header -->
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-[#EFE6DC]">
+    <div>
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-black">
+        <lucide-icon name="badge-check" class="w-3.5 h-3.5"></lucide-icon>
+        <span>VAI TRÒ: NHÂN VIÊN VẬN HÀNH (STAFF)</span>
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-black text-[#2D2522] mt-2">
+        Bảng Điều Khiển Nhân Viên MILKYVERSE
+      </h1>
+      <p class="text-xs text-[#786C65] mt-1">
+        Xin chào <strong>{{ auth.user()?.fullName }}</strong> • Quản lý đơn hàng, pha chế KDS, kiểm tra thanh toán, hỗ trợ giao hàng và kiểm kê kho trong phạm vi được cấp quyền.
+      </p>
+    </div>
+
+    <button
+      type="button"
+      (click)="loadDashboard()"
+      class="self-start md:self-auto px-4 py-2.5 rounded-xl bg-white border border-[#EFE6DC] text-xs font-bold text-[#2D2522] hover:bg-[#FAF7F2] shadow-sm inline-flex items-center gap-2"
+    >
+      <lucide-icon name="refresh-cw" class="w-4 h-4 text-[#6F4E37]"></lucide-icon>
+      <span>Làm mới dữ liệu</span>
+    </button>
+  </div>
+
+  @if (error) {
+    <div class="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold">
+      {{ error }}
+    </div>
+  }
+
+  <!-- KPI Cards (Operational only - no Admin profit/revenue exposure) -->
+  @if (data) {
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="bg-white rounded-3xl p-5 border border-[#EFE6DC] shadow-sm">
+        <span class="text-xs font-bold text-[#786C65]">Chờ Xác Nhận</span>
+        <p class="text-3xl font-black text-amber-600 mt-1">{{ data.pendingCount }}</p>
+        <p class="text-[11px] text-[#786C65] mt-1">Chưa thanh toán: {{ data.unpaidCount }} đơn</p>
+      </div>
+
+      <div class="bg-white rounded-3xl p-5 border border-[#EFE6DC] shadow-sm">
+        <span class="text-xs font-bold text-[#786C65]">Đang Pha Chế (KDS)</span>
+        <p class="text-3xl font-black text-[#6F4E37] mt-1">{{ data.confirmedCount + data.preparingCount }}</p>
+        <p class="text-[11px] text-[#786C65] mt-1">Sẵn sàng giao: {{ data.readyCount }} đơn</p>
+      </div>
+
+      <div class="bg-white rounded-3xl p-5 border border-[#EFE6DC] shadow-sm">
+        <span class="text-xs font-bold text-[#786C65]">Đang Giao Hàng</span>
+        <p class="text-3xl font-black text-blue-600 mt-1">{{ data.deliveringCount }}</p>
+        <p class="text-[11px] text-emerald-700 font-semibold mt-1">Hoàn thành hôm nay: {{ data.completedTodayCount }}</p>
+      </div>
+
+      <div class="bg-white rounded-3xl p-5 border border-[#EFE6DC] shadow-sm">
+        <span class="text-xs font-bold text-[#786C65]">Cảnh Báo Tồn Kho</span>
+        <p class="text-3xl font-black mt-1" [ngClass]="data.lowStockCount > 0 ? 'text-red-600' : 'text-emerald-600'">
+          {{ data.lowStockCount }}
+        </p>
+        <p class="text-[11px] text-[#786C65] mt-1">Tổng nguyên liệu: {{ data.totalIngredients }}</p>
+      </div>
+    </div>
+  }
+
+  <!-- 4 Role-Scoped Workspace Modules -->
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+    @for (m of modules; track m.href) {
+      <a
+        [routerLink]="m.href"
+        class="p-5 rounded-3xl border shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-3 group"
+        [ngClass]="m.color"
+      >
+        <div class="space-y-2">
+          <div class="w-10 h-10 rounded-2xl bg-white/80 flex items-center justify-center shadow-xs">
+            <lucide-icon [name]="m.icon" class="w-5 h-5"></lucide-icon>
+          </div>
+          <h3 class="font-black text-sm">{{ m.title }}</h3>
+          <p class="text-xs opacity-85 leading-relaxed">{{ m.desc }}</p>
+        </div>
+        <span class="text-xs font-black inline-flex items-center gap-1 group-hover:translate-x-1 transition-transform">
+          <span>Mở phân hệ</span>
+          <lucide-icon name="arrow-right" class="w-3.5 h-3.5"></lucide-icon>
+        </span>
+      </a>
+    }
+  </div>
+
+  <!-- Active Orders with Full Drink Specs (Toppings, Sugar, Ice, Notes) -->
+  @if (data) {
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div class="lg:col-span-8 bg-white rounded-3xl p-6 border border-[#EFE6DC] shadow-sm space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-[#FAF7F2]">
+          <div>
+            <h2 class="font-black text-base text-[#2D2522]">Đơn Hàng Đang Xử Lý ({{ data.activeOrders.length }})</h2>
+            <p class="text-xs text-[#786C65]">Chi tiết từng ly (topping, đường, đá, ghi chú) &amp; thao tác nhanh.</p>
+          </div>
+          <a routerLink="/counter" class="text-xs font-bold text-[#6F4E37] hover:underline">Xem tất cả →</a>
+        </div>
+
+        @if (data.activeOrders.length === 0) {
+          <p class="text-xs text-[#786C65] text-center py-8">Hiện không có đơn hàng nào đang chờ xử lý.</p>
+        } @else {
+          <div class="space-y-3">
+            @for (o of data.activeOrders; track o.id) {
+              <div class="p-4 rounded-2xl bg-[#FAF7F2] border border-[#EFE6DC] space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-mono font-black text-sm text-[#2D2522]">#{{ o.orderCode }}</span>
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">{{ o.status }}</span>
+                    <span
+                      class="text-[11px] font-bold px-2 py-0.5 rounded-full"
+                      [ngClass]="isPaid(o) ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'"
+                    >
+                      {{ isPaid(o) ? '✓ Đã thanh toán' : 'Chưa thanh toán (' + o.paymentMethod + ')' }}
+                    </span>
+                  </div>
+                  <span class="font-black text-sm text-[#6F4E37]">{{ formatVnd(o.totalAmount) }}</span>
+                </div>
+
+                <p class="text-xs text-[#2D2522]">
+                  <strong>{{ o.customerName }}</strong> • {{ o.customerPhone }}
+                  @if (o.note) {
+                    <span class="ml-2 text-amber-800 font-semibold">• Ghi chú đơn: "{{ o.note }}"</span>
+                  }
+                </p>
+
+                <!-- Detailed Order Items: Toppings, Sugar, Ice, Custom Notes -->
+                <div class="space-y-1.5">
+                  @for (it of o.items; track $index) {
+                    <div class="p-2.5 rounded-xl bg-white border border-[#EFE6DC] text-xs space-y-0.5">
+                      <div class="flex justify-between font-bold text-[#2D2522]">
+                        <span>{{ it.productName }} ({{ it.size }})</span>
+                        <span class="text-[#6F4E37]">x{{ it.quantity }}</span>
+                      </div>
+                      <div class="text-[11px] text-[#786C65] flex flex-wrap gap-x-3 gap-y-0.5">
+                        @if (it.itemType === 'DRINK') {
+                          <span>Đường: <strong>{{ it.sugarLevel }}</strong></span>
+                          <span>Đá: <strong>{{ it.iceLevel }}</strong></span>
+                        } @else {
+                          <span>Cay: <strong>{{ it.spicyLevel }}</strong></span>
+                          <span>Sốt: <strong>{{ it.dippingSauce }}</strong></span>
+                        }
+                        <span>Topping: <strong>{{ formatToppings(it) }}</strong></span>
+                      </div>
+                      @if (it.customNotes) {
+                        <p class="text-[11px] text-rose-700 font-semibold">Ghi chú món: {{ it.customNotes }}</p>
+                      }
+                    </div>
+                  }
+                </div>
+
+                <!-- Quick Operational Actions -->
+                <div class="flex flex-wrap gap-2 pt-1">
+                  @if (o.status === 'Confirmed') {
+                    <button
+                      type="button"
+                      [disabled]="actionLoadingId === o.id"
+                      (click)="quickAdvanceStatus(o, 'Preparing', 'Nhân viên bắt đầu pha chế')"
+                      class="px-3 py-1.5 rounded-xl bg-[#6F4E37] text-white text-xs font-bold hover:bg-[#4A3324]"
+                    >
+                      Bắt Đầu Pha Chế
+                    </button>
+                  }
+                  @if (o.status === 'Preparing') {
+                    <button
+                      type="button"
+                      [disabled]="actionLoadingId === o.id"
+                      (click)="quickAdvanceStatus(o, 'ReadyForPickup', 'Đã pha chế xong, sẵn sàng giao / nhận tại quầy')"
+                      class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700"
+                    >
+                      Hoàn Thành Pha Chế (Sẵn Sàng)
+                    </button>
+                  }
+                  <a
+                    routerLink="/counter"
+                    class="px-3 py-1.5 rounded-xl bg-white border border-[#EFE6DC] text-xs font-bold text-[#2D2522] hover:bg-[#FAF7F2]"
+                  >
+                    Xử Lý Tại Quầy
+                  </a>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Low Stock Ingredients Warning -->
+      <div class="lg:col-span-4 bg-white rounded-3xl p-6 border border-[#EFE6DC] shadow-sm space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-[#FAF7F2]">
+          <h2 class="font-black text-base text-[#2D2522]">Nguyên Liệu Sắp Hết</h2>
+          <a routerLink="/warehouse" class="text-xs font-bold text-blue-700 hover:underline">Mở Kho →</a>
+        </div>
+
+        @if (data.lowStockIngredients.length === 0) {
+          <p class="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-2xl p-4 font-semibold text-center">
+            Tất cả nguyên liệu đều đang đạt mức tồn kho an toàn.
+          </p>
+        } @else {
+          <div class="space-y-2.5">
+            @for (ing of data.lowStockIngredients; track ing.id) {
+              <div class="p-3 rounded-2xl bg-red-50/60 border border-red-100 flex items-center justify-between text-xs">
+                <div>
+                  <p class="font-bold text-[#2D2522]">{{ ing.name }}</p>
+                  <p class="text-[11px] text-[#786C65]">Ngưỡng cảnh báo: {{ ing.minAlertThreshold }} {{ ing.unit }}</p>
+                </div>
+                <span class="font-black text-red-700">{{ ing.currentStock }} {{ ing.unit }}</span>
+              </div>
+            }
+          </div>
+        }
+
+        <div class="p-4 rounded-2xl bg-[#FAF7F2] border border-[#EFE6DC] text-[11px] text-[#786C65] space-y-1">
+          <p class="font-bold text-[#2D2522]">Phạm vi phân quyền Staff:</p>
+          <p>• Được phép xử lý đơn, pha chế, kiểm tra thanh toán, giao hàng, kiểm kê kho và hỗ trợ khách hàng.</p>
+          <p>• Không có quyền truy cập báo cáo lợi nhuận Admin, quản lý tài khoản/phân quyền, sửa/xóa sản phẩm hay cấu hình hệ thống AI.</p>
+        </div>
+      </div>
+    </div>
+  }
+</div>

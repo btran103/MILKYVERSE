@@ -78,7 +78,15 @@
                     class="text-xs font-bold px-2.5 py-0.5 rounded-full"
                     [ngClass]="isPaid(o) ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'"
                   >
-                    {{ isPaid(o) ? '✓ Đã thanh toán' : isCod(o) ? '💵 COD: Chưa thu tiền (Unpaid)' : '⚠ Chờ xác nhận thanh toán' }}
+                    {{
+                      isPaid(o)
+                        ? '✓ Đã thanh toán'
+                        : isCash(o)
+                          ? '💵 Tiền mặt tại quầy: Chờ xác nhận thu tiền'
+                          : isCod(o)
+                            ? '💵 COD: Chưa thu tiền (Unpaid)'
+                            : '⏳ Chờ chuyển khoản (Tự động duyệt)'
+                    }}
                   </span>
                 </div>
 
@@ -96,7 +104,7 @@
                 <div class="flex justify-between text-[#786C65]">
                   <span>Phương thức:</span>
                   <span class="font-bold text-[#2D2522]">
-                    {{ o.paymentMethod === 'VIETQR' ? 'Chuyển khoản VietQR' : 'Tiền mặt COD' }}
+                    {{ getPaymentMethodLabel(o.paymentMethod) }}
                   </span>
                 </div>
                 @if (o.discountAmount > 0) {
@@ -144,21 +152,19 @@
             <!-- Actions for Counter Staff -->
             <div class="pt-3 border-t border-[#FAF7F2] flex flex-wrap items-center justify-between gap-3">
               <div class="flex flex-wrap items-center gap-2">
-                @if (isAwaitingConfirm(o)) {
+                @if (isCash(o) && !isPaid(o) && o.status !== 'Cancelled') {
                   <button
                     type="button"
-                    (click)="handleConfirmOrderOnly(o.id, o.paymentMethod)"
-                    [disabled]="actionLoading"
+                    (click)="cashModalOrder = o"
+                    [disabled]="actionLoading || confirmingCash"
                     class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 shadow-sm flex items-center gap-1.5 transition-all"
                   >
-                    <lucide-icon name="check-circle" class="w-4 h-4"></lucide-icon>
-                    <span>
-                      {{ isCod(o) ? 'Xác Nhận Đơn COD (Chờ Shipper Thu Tiền)' : 'Xác Nhận Đã Thanh Toán (' + o.paymentMethod + ')' }}
-                    </span>
+                    <lucide-icon name="banknote" class="w-4 h-4"></lucide-icon>
+                    <span>Xác Nhận Đã Thu Tiền Mặt Tại Quầy</span>
                   </button>
                 }
 
-                @if (!isAwaitingConfirm(o) && !isPaid(o) && !isCod(o) && o.status !== 'Cancelled') {
+                @if (isCod(o) && isAwaitingConfirm(o)) {
                   <button
                     type="button"
                     (click)="handleConfirmOrderOnly(o.id, o.paymentMethod)"
@@ -166,7 +172,19 @@
                     class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 shadow-sm flex items-center gap-1.5 transition-all"
                   >
                     <lucide-icon name="check-circle" class="w-4 h-4"></lucide-icon>
-                    <span>Xác Nhận Đã Thanh Toán ({{ o.paymentMethod }})</span>
+                    <span>Xác Nhận Đơn COD (Chờ Shipper Thu Tiền)</span>
+                  </button>
+                }
+
+                @if (isBankTransfer(o) && !isPaid(o) && o.status !== 'Cancelled') {
+                  <button
+                    type="button"
+                    (click)="openPosQrModal(o)"
+                    [disabled]="actionLoading"
+                    class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 shadow-sm flex items-center gap-1.5 transition-all"
+                  >
+                    <lucide-icon name="qr-code" class="w-4 h-4"></lucide-icon>
+                    <span>Hiện Mã QR / Tự Động Kiểm Tra Chuyển Khoản</span>
                   </button>
                 }
 
@@ -311,19 +329,21 @@
             <div class="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                (click)="posPaymentMethod = 'VIETQR'"
-                class="py-2 px-3 rounded-xl text-xs font-bold border transition-all"
-                [ngClass]="posPaymentMethod === 'VIETQR' ? 'bg-[#6F4E37] text-white border-[#6F4E37]' : 'bg-[#FAF7F2] text-[#2D2522] border-[#EFE6DC]'"
+                (click)="posPaymentMethod = 'SEPAY'"
+                class="py-2.5 px-3 rounded-xl text-xs font-bold border transition-all flex flex-col items-center gap-0.5"
+                [ngClass]="posPaymentMethod === 'SEPAY' ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-[#FAF7F2] text-[#2D2522] border-[#EFE6DC]'"
               >
-                Chuyển Khoản QR
+                <span>Chuyển Khoản QR</span>
+                <span class="text-[10px] font-medium opacity-85">Hệ thống tự nhận</span>
               </button>
               <button
                 type="button"
-                (click)="posPaymentMethod = 'COD'"
-                class="py-2 px-3 rounded-xl text-xs font-bold border transition-all"
-                [ngClass]="posPaymentMethod === 'COD' ? 'bg-[#6F4E37] text-white border-[#6F4E37]' : 'bg-[#FAF7F2] text-[#2D2522] border-[#EFE6DC]'"
+                (click)="posPaymentMethod = 'CASH'"
+                class="py-2.5 px-3 rounded-xl text-xs font-bold border transition-all flex flex-col items-center gap-0.5"
+                [ngClass]="posPaymentMethod === 'CASH' ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-[#FAF7F2] text-[#2D2522] border-[#EFE6DC]'"
               >
-                Tiền Mặt Tại Quầy
+                <span>Tiền Mặt Tại Quầy</span>
+                <span class="text-[10px] font-medium opacity-85">Thu ngân xác nhận</span>
               </button>
             </div>
           </div>
@@ -399,10 +419,19 @@
           type="button"
           [disabled]="posCreating || posCart.length === 0"
           (click)="handlePosSubmit()"
-          class="w-full py-3.5 rounded-2xl bg-[#6F4E37] text-white font-bold text-xs hover:bg-[#4A3324] shadow-md flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+          class="w-full py-3.5 rounded-2xl text-white font-bold text-xs shadow-md flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+          [ngClass]="posPaymentMethod === 'SEPAY' ? 'bg-blue-600 hover:bg-blue-700' : 'bg-emerald-600 hover:bg-emerald-700'"
         >
-          <lucide-icon name="check-circle" class="w-4 h-4"></lucide-icon>
-          <span>{{ posCreating ? 'Đang tạo đơn...' : 'Tạo Đơn Hàng & Chuyển Sang Bếp' }}</span>
+          <lucide-icon [name]="posPaymentMethod === 'SEPAY' ? 'qr-code' : 'banknote'" class="w-4 h-4"></lucide-icon>
+          <span>
+            {{
+              posCreating
+                ? 'Đang tạo đơn...'
+                : posPaymentMethod === 'SEPAY'
+                  ? 'Tạo Đơn & Hiện Mã QR Tự Động Nhận Tiền'
+                  : 'Tạo Đơn & Xác Nhận Thu Tiền Mặt Tại Quầy'
+            }}
+          </span>
         </button>
       </div>
     </div>
@@ -515,6 +544,190 @@
             <lucide-icon name="send" class="w-4 h-4"></lucide-icon>
           </button>
         </form>
+      </div>
+    </div>
+  }
+
+  <!-- Modal 1: Thanh Toán Chuyển Khoản VietQR SePay (Hệ Thống Tự Động Nhận) -->
+  @if (qrModalOrder && qrSession) {
+    <div class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white rounded-3xl max-w-md w-full border border-[#EFE6DC] shadow-2xl overflow-hidden">
+        <!-- Header -->
+        <div class="p-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <lucide-icon name="qr-code" class="w-5 h-5"></lucide-icon>
+            <div>
+              <h3 class="font-black text-sm">Quét Mã VietQR • Tự Động Xác Nhận</h3>
+              <p class="text-[11px] opacity-90">Đơn #{{ qrModalOrder.orderCode }} • {{ qrModalOrder.customerName }}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            (click)="closePosQrModal()"
+            class="p-1.5 rounded-full hover:bg-white/20 transition-colors"
+            title="Đóng"
+          >
+            <lucide-icon name="x" class="w-4 h-4"></lucide-icon>
+          </button>
+        </div>
+
+        <div class="p-5 space-y-4">
+          @if (qrPaidSuccess) {
+            <div class="py-8 text-center space-y-3">
+              <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+                <lucide-icon name="check-circle" class="w-9 h-9"></lucide-icon>
+              </div>
+              <h4 class="text-lg font-black text-emerald-700">Chuyển Khoản Thành Công!</h4>
+              <p class="text-xs text-[#786C65]">
+                Hệ thống SePay đã tự động ghi nhận thanh toán <strong>{{ formatVnd(qrModalOrder.totalAmount) }}</strong> cho đơn <strong>#{{ qrModalOrder.orderCode }}</strong> và chuyển sang Bếp.
+              </p>
+            </div>
+          } @else {
+            <div class="text-center space-y-2">
+              <p class="text-xs text-[#786C65]">
+                Mời khách quét mã VietQR bên dưới. Khi tiền vào tài khoản, <strong>hệ thống sẽ tự động xác nhận thành công</strong>.
+              </p>
+              <div class="inline-block p-3 bg-white rounded-2xl border-2 border-blue-100 shadow-sm">
+                <img
+                  [src]="qrSession.qrUrl"
+                  alt="Mã VietQR SePay"
+                  class="w-52 h-52 object-contain mx-auto rounded-xl"
+                />
+              </div>
+            </div>
+
+            <div class="bg-[#FAF7F2] rounded-2xl p-3.5 border border-[#EFE6DC] text-xs space-y-2">
+              <div class="flex justify-between">
+                <span class="text-[#786C65]">Ngân hàng / Chủ TK:</span>
+                <span class="font-bold text-[#2D2522]">{{ qrSession.bank }} • {{ qrSession.accountName }}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-[#786C65]">Số tài khoản:</span>
+                <span class="font-mono font-bold text-[#2D2522]">{{ qrSession.accountNumber }}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-[#786C65]">Số tiền:</span>
+                <span class="font-black text-blue-700 text-sm">{{ formatVnd(qrSession.amount) }}</span>
+              </div>
+              <div class="flex justify-between items-center gap-2 pt-1 border-t border-[#EFE6DC]">
+                <span class="text-[#786C65]">Nội dung CK:</span>
+                <div class="flex items-center gap-1.5">
+                  <span class="font-mono font-bold text-[#6F4E37]">{{ qrSession.description }}</span>
+                  <button
+                    type="button"
+                    (click)="copyQrDescription(qrSession.description)"
+                    class="px-2 py-0.5 rounded-lg bg-white border border-[#EFE6DC] text-[10px] font-bold text-[#2D2522] hover:bg-blue-50"
+                  >
+                    {{ copiedQrContent ? 'Đã copy' : 'Copy' }}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-blue-50 border border-blue-100 text-xs text-blue-800">
+              <span class="flex items-center gap-2 font-semibold">
+                <span class="w-2 h-2 rounded-full bg-blue-600 animate-ping"></span>
+                Đang tự động lắng nghe giao dịch...
+              </span>
+              <span class="font-mono font-black">{{ qrCountdownFormatted }}</span>
+            </div>
+
+            @if (qrCheckMsg) {
+              <p class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-center font-semibold">
+                {{ qrCheckMsg }}
+              </p>
+            }
+
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                (click)="handleCheckSePayNow()"
+                [disabled]="qrChecking"
+                class="flex-1 py-2.5 px-4 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition-all disabled:opacity-50"
+              >
+                {{ qrChecking ? 'Đang kiểm tra...' : 'Kiểm Tra Giao Dịch Ngay' }}
+              </button>
+              <button
+                type="button"
+                (click)="closePosQrModal()"
+                class="py-2.5 px-4 rounded-xl border border-[#EFE6DC] text-xs font-bold text-[#786C65] hover:bg-[#FAF7F2]"
+              >
+                Để Sau
+              </button>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Modal 2: Xác Nhận Thu Tiền Mặt Tại Quầy -->
+  @if (cashModalOrder) {
+    <div class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white rounded-3xl max-w-md w-full border border-[#EFE6DC] shadow-2xl overflow-hidden">
+        <div class="p-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <lucide-icon name="banknote" class="w-5 h-5"></lucide-icon>
+            <div>
+              <h3 class="font-black text-sm">Xác Nhận Thu Tiền Mặt Tại Quầy</h3>
+              <p class="text-[11px] opacity-90">Đơn #{{ cashModalOrder.orderCode }}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            (click)="cashModalOrder = null"
+            class="p-1.5 rounded-full hover:bg-white/20 transition-colors"
+            title="Đóng"
+          >
+            <lucide-icon name="x" class="w-4 h-4"></lucide-icon>
+          </button>
+        </div>
+
+        <div class="p-6 space-y-5">
+          <div class="text-center space-y-1">
+            <p class="text-xs font-semibold text-[#786C65]">Số tiền mặt cần thu của khách hàng:</p>
+            <p class="text-3xl font-black text-emerald-700">{{ formatVnd(cashModalOrder.totalAmount) }}</p>
+            <p class="text-xs text-[#2D2522] font-bold">
+              Khách hàng: {{ cashModalOrder.customerName }} • {{ cashModalOrder.customerPhone }}
+            </p>
+          </div>
+
+          <div class="bg-[#FAF7F2] rounded-2xl p-3.5 border border-[#EFE6DC] text-xs space-y-1.5">
+            <div class="flex justify-between text-[#786C65]">
+              <span>Phương thức:</span>
+              <span class="font-bold text-[#2D2522]">Tiền mặt tại quầy</span>
+            </div>
+            <div class="flex justify-between text-[#786C65]">
+              <span>Trạng thái thanh toán:</span>
+              <span class="font-bold text-amber-700">Chờ thu ngân xác nhận</span>
+            </div>
+            <div class="flex justify-between text-[#786C65]">
+              <span>Thu ngân thực hiện:</span>
+              <span class="font-bold text-[#2D2522]">{{ auth.user()?.fullName || 'Nhân viên quầy' }}</span>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <button
+              type="button"
+              [disabled]="confirmingCash"
+              (click)="handleConfirmCashAtCounter(cashModalOrder)"
+              class="w-full py-3.5 rounded-2xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 shadow-md flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+            >
+              <lucide-icon name="check" class="w-4 h-4 shrink-0"></lucide-icon>
+              <span>{{ confirmingCash ? 'Đang xác nhận...' : 'Xác Nhận Đã Thu Đủ Tiền Mặt Tại Quầy' }}</span>
+            </button>
+
+            <button
+              type="button"
+              [disabled]="confirmingCash"
+              (click)="cashModalOrder = null"
+              class="w-full py-2.5 rounded-xl border border-[#EFE6DC] text-xs font-bold text-[#786C65] hover:bg-[#FAF7F2]"
+            >
+              Để Xác Nhận Sau (Ở Danh Sách Đơn)
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   }

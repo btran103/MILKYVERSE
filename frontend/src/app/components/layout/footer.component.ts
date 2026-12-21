@@ -35,11 +35,11 @@ const POLICIES: Record<string, PolicyContent> = {
   refund: {
     title: 'Quy Chế Đổi Trả & Hoàn Tiền',
     iconName: 'refresh-ccw',
-    tagline: 'Hài lòng 100% trong từng ngụm trà sữa & món ăn vặt nóng giòn.',
+    tagline: 'Hài lòng 100% trong từng ngụm trà sữa & đồ uống thủ công.',
     sections: [
       {
         heading: '1. Đổi mới 1-1 miễn phí',
-        body: 'Nếu đồ uống bị đổ vỡ, tràn nắp, sai tỷ lệ đá/đường so với ghi chú hoặc món ăn vặt bị nguội/sai yêu cầu, cửa hàng sẽ pha chế và giao lại phần mới hoàn toàn miễn phí trong vòng 30 phút.',
+        body: 'Nếu đồ uống bị đổ vỡ, tràn nắp, sai tỷ lệ đá/đường hoặc sai topping so với ghi chú, cửa hàng sẽ pha chế và giao lại ly mới hoàn toàn miễn phí trong vòng 30 phút.',
       },
       {
         heading: '2. Hủy đơn & Thanh toán COD / Online',

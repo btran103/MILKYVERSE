@@ -103,15 +103,19 @@ export class ProfileComponent implements OnInit, OnDestroy {
           user.fullName,
           user.phoneNumber
         );
+        this.loadFavorites();
       }
     });
   }
 
   ngOnInit(): void {
     this.loadFavorites();
-    this.unsubFavs = subscribeFavorites(() => {
-      this.loadFavorites();
-    });
+    this.unsubFavs = subscribeFavorites(
+      () => {
+        this.loadFavorites();
+      },
+      () => this.auth.user()?.id
+    );
   }
 
   ngOnDestroy(): void {
@@ -196,7 +200,7 @@ export class ProfileComponent implements OnInit, OnDestroy {
   }
 
   async loadFavorites(): Promise<void> {
-    const ids = getFavoriteIds();
+    const ids = getFavoriteIds(this.auth.user()?.id);
     if (ids.length === 0) {
       this.favProducts = [];
       return;
@@ -319,7 +323,9 @@ export class ProfileComponent implements OnInit, OnDestroy {
   }
 
   handleRemoveFav(id: number): void {
-    toggleFavorite(id);
+    const user = this.auth.user();
+    if (!user) return;
+    toggleFavorite(id, user.id);
   }
 
   getProdId(p: Product): number {

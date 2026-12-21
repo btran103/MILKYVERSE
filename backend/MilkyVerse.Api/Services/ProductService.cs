@@ -127,11 +127,11 @@ public class ProductService : IProductService
     {
         var p = await _context.Products
             .Include(x => x.Category)
-            .FirstOrDefaultAsync(x => x.Slug == slug && x.IsActive);
+            .FirstOrDefaultAsync(x => x.Slug == slug && x.IsActive && x.ProductType == "DRINK");
 
         if (p == null)
         {
-            return ApiResponse<ProductDetailDto>.Fail("Không tìm thấy món ăn / đồ uống này.");
+            return ApiResponse<ProductDetailDto>.Fail("Không tìm thấy đồ uống này.");
         }
 
         return await BuildProductDetailDto(p);
@@ -141,7 +141,7 @@ public class ProductService : IProductService
     {
         var p = await _context.Products
             .Include(x => x.Category)
-            .FirstOrDefaultAsync(x => x.Id == id);
+            .FirstOrDefaultAsync(x => x.Id == id && x.IsActive && x.ProductType == "DRINK");
 
         if (p == null)
         {
@@ -165,7 +165,7 @@ public class ProductService : IProductService
             .ToListAsync();
 
         var related = await _context.Products
-            .Where(r => r.CategoryId == p.CategoryId && r.Id != p.Id && r.IsActive)
+            .Where(r => r.CategoryId == p.CategoryId && r.Id != p.Id && r.IsActive && r.ProductType == "DRINK")
             .Take(4)
             .Select(r => new ProductDto
             {

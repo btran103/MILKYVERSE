@@ -52,8 +52,20 @@ public class ToolRegistry : IToolRegistry
     private void RegisterAllTools()
     {
         // =====================================================================
-        // 0. CORE STAGE-2 IAgentTool DEFINITIONS (8 modular DI tools)
+        // 0. CORE STAGE-2 IAgentTool DEFINITIONS (modular DI tools)
         // =====================================================================
+        Register(new AIToolDefinition
+        {
+            Name = "get_skill_guide",
+            Category = "Skill",
+            Description = "Đọc danh sách các Agent Skill đã cài đặt (ví dụ: archify) hoặc lấy hướng dẫn chi tiết SKILL.md của một skill.",
+            AllowedRoles = new HashSet<string>(AllRoles, StringComparer.OrdinalIgnoreCase),
+            Parameters = new Dictionary<string, AIToolParameterSchema>
+            {
+                ["skillName"] = new() { Type = "string", Description = "Tên skill muốn đọc hướng dẫn (ví dụ: 'archify'). Để trống để liệt kê tất cả skill." }
+            }
+        });
+
         Register(new AIToolDefinition
         {
             Name = "search_menu",
@@ -63,6 +75,7 @@ public class ToolRegistry : IToolRegistry
             Parameters = new()
             {
                 ["query"] = new() { Type = "string", Description = "Từ khóa tên món hoặc hương vị" },
+                ["excludeKeywords"] = new() { Type = "string", Description = "Các thành phần cần LOẠI BỎ do khách dị ứng/kiêng (phân cách bằng dấu phẩy, VD: 'chanh, tắc' hoặc 'sữa')" },
                 ["minPrice"] = new() { Type = "number", Description = "Giá tối thiểu (VNĐ)" },
                 ["maxPrice"] = new() { Type = "number", Description = "Giá tối đa / Ngân sách (VNĐ)" },
                 ["productType"] = new() { Type = "string", Description = "DRINK, FOOD, hoặc COMBO", EnumValues = new() { "DRINK", "FOOD", "COMBO" } },

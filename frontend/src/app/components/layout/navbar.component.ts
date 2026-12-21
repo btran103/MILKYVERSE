@@ -54,6 +54,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
   get isOperationalPage(): boolean {
     return (
       this.pathname.startsWith('/admin') ||
+      this.pathname.startsWith('/staff-dashboard') ||
       this.pathname.startsWith('/warehouse') ||
       this.pathname.startsWith('/delivery')
     );
@@ -65,18 +66,22 @@ export class NavbarComponent implements OnInit, OnDestroy {
 
   get navLinks(): NavLinkItem[] {
     const user = this.auth.user();
-    if (user?.role === 'DeliveryStaff') {
-      return [{ label: 'Bảng Giao Hàng', href: '/delivery', iconName: 'truck' }];
-    }
-    if (user?.role === 'WarehouseStaff') {
-      return [{ label: 'Kho Hàng FEFO', href: '/warehouse', iconName: 'boxes' }];
-    }
-    if (user?.role === 'Admin' || user?.role === 'Manager') {
+    if (user?.role === 'Admin') {
       return [
         { label: 'Admin Portal', href: '/admin', iconName: 'shield-alert' },
-        { label: 'Quản Lý Đơn', href: '/admin/orders', iconName: 'shopping-bag' },
+        { label: 'Sản Phẩm', href: '/admin/products', iconName: 'cup-soda' },
+        { label: 'Đơn Hàng', href: '/admin/orders', iconName: 'shopping-bag' },
+        { label: 'Nhân Sự & Quyền', href: '/admin/staff', iconName: 'users' },
+        { label: 'Nhật Ký', href: '/admin/audit-logs', iconName: 'history' },
+      ];
+    }
+    if (user?.role === 'Staff') {
+      return [
+        { label: 'Dashboard NV', href: '/staff-dashboard', iconName: 'layout-dashboard', highlight: true },
+        { label: 'Quầy POS', href: '/counter', iconName: 'store' },
+        { label: 'Bếp KDS', href: '/staff', iconName: 'chef-hat' },
         { label: 'Kho FEFO', href: '/warehouse', iconName: 'boxes' },
-        { label: 'Đội Giao Vận', href: '/delivery', iconName: 'truck' },
+        { label: 'Giao Hàng', href: '/delivery', iconName: 'truck' },
       ];
     }
     return [

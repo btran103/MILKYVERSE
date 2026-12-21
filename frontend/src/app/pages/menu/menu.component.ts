@@ -1,15 +1,16 @@
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit, effect, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { LucideAngularModule } from 'lucide-angular';
 import { ApiService } from '../../services/api.service';
+import { AuthService } from '../../services/auth.service';
 import { CartService } from '../../services/cart.service';
 import { Category, Product } from '../../models';
 import { getFavoriteIds, subscribeFavorites, toggleFavorite } from '../../utils/favorites';
 
-type MainTabType = 'ALL' | 'DRINK' | 'FOOD' | 'COMBO' | 'FAVORITES';
+type MainTabType = 'ALL' | 'DRINK' | 'FAVORITES';
 type PriceRangeType = 'ALL' | 'UNDER_35' | '35_TO_50' | 'OVER_50';
 
 @Component({
@@ -22,7 +23,9 @@ export class MenuComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private api = inject(ApiService);
+  private auth = inject(AuthService);
   private cart = inject(CartService);
+  private cdr = inject(ChangeDetectorRef);
 
   categories: Category[] = [];
   products: Product[] = [];
@@ -43,11 +46,26 @@ export class MenuComponent implements OnInit, OnDestroy {
   private queryParamsSub?: Subscription;
   private unsubFavs?: () => void;
 
-  ngOnInit(): void {
-    this.favIds = getFavoriteIds();
-    this.unsubFavs = subscribeFavorites((ids) => {
-      this.favIds = ids;
+  constructor() {
+    effect(() => {
+      const user = this.auth.user();
+      this.favIds = getFavoriteIds(user?.id);
+      if (!user && this.activeTab === 'FAVORITES') {
+        this.activeTab = 'ALL';
+      }
+      this.cdr.markForCheck();
     });
+  }
+
+  ngOnInit(): void {
+    this.favIds = getFavoriteIds(this.auth.user()?.id);
+    this.unsubFavs = subscribeFavorites(
+      (ids) => {
+        this.favIds = ids;
+        this.cdr.markForCheck();
+      },
+      () => this.auth.user()?.id
+    );
 
     this.queryParamsSub = this.route.queryParams.subscribe((params) => {
       const catParam = params['category'];
@@ -55,7 +73,14 @@ export class MenuComponent implements OnInit, OnDestroy {
       const searchParam = params['search'];
 
       this.selectedCatId = catParam ? parseInt(catParam, 10) : null;
-      this.activeTab = typeParam || 'ALL';
+      if (typeParam === 'FAVORITES' && !this.auth.user() && !this.auth.isLoading()) {
+        this.activeTab = 'ALL';
+        this.cart.openAuthModal(
+          'Bạn cần đăng nhập hoặc đăng ký tài khoản để xem danh sách món yêu thích!'
+        );
+      } else {
+        this.activeTab = typeParam || 'ALL';
+      }
       if (searchParam !== undefined) {
         this.searchQuery = searchParam;
       }
@@ -90,11 +115,13 @@ export class MenuComponent implements OnInit, OnDestroy {
       console.error('Lỗi khi tải thực đơn:', err);
     } finally {
       this.loading = false;
+      this.cdr.markForCheck();
     }
   }
 
   async handleSearchSubmit(): Promise<void> {
     this.loading = true;
+    this.cdr.markForCheck();
     try {
       this.activeTab = 'ALL';
       this.selectedCatId = null;
@@ -106,6 +133,7 @@ export class MenuComponent implements OnInit, OnDestroy {
       this.currentPage = 1;
     } finally {
       this.loading = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -114,6 +142,12 @@ export class MenuComponent implements OnInit, OnDestroy {
   }
 
   handleTabChange(tab: MainTabType): void {
+    if (tab === 'FAVORITES' && !this.auth.user()) {
+      this.cart.openAuthModal(
+        'Bạn cần đăng nhập hoặc đăng ký tài khoản để xem danh sách món yêu thích!'
+      );
+      return;
+    }
     this.activeTab = tab;
     this.selectedCatId = null;
     this.currentPage = 1;
@@ -147,7 +181,14 @@ export class MenuComponent implements OnInit, OnDestroy {
   handleToggleFav(event: Event, id: number): void {
     event.preventDefault();
     event.stopPropagation();
-    toggleFavorite(id);
+    const user = this.auth.user();
+    if (!user) {
+      this.cart.openAuthModal(
+        'Bạn cần đăng nhập hoặc đăng ký tài khoản để lưu món yêu thích!'
+      );
+      return;
+    }
+    toggleFavorite(id, user.id);
   }
 
   isFav(id: number): boolean {
@@ -372,7 +413,7 @@ export class MenuComponent implements OnInit, OnDestroy {
   onImgError(event: Event): void {
     const img = event.target as HTMLImageElement | null;
     if (img) {
-      img.src = '/images/menu/ca-vien-chien-thap-cam-met-lon.jpg';
+      img.src = '/logo.png';
     }
   }
 }

@@ -46,39 +46,6 @@ const SAMPLE_RECIPES: Record<string, RecipeInfo> = {
       },
     ],
   },
-  spicynoodle: {
-    title: 'Mì Cay Hàn Quốc 7 Cấp Độ',
-    category: 'Món Ăn Nóng',
-    yieldInfo: 'Khẩu phần 1 tô tiêu chuẩn',
-    ingredients: [
-      'Mì sợi Hàn Quốc Nongshim: 1 gói (120g)',
-      'Bò mỹ ba chỉ cuộn: 60g',
-      'Tôm tươi & Mực tươi: mỗi loại 2 con',
-      'Xúc xích & Cá viên: 1 cây xúc xích, 3 viên cá',
-      'Nước dùng kim chi hầm xương: 550ml',
-      'Bột ớt cấp độ ớt hiểm Hàn Quốc: theo yêu cầu order của khách (Cấp 1 đến Cấp 7)',
-      'Nấm kim châm, bắp cải tím, súp lơ xanh',
-    ],
-    steps: [
-      {
-        stepNumber: 1,
-        title: 'Nấu sôi nước lèo kim chi',
-        detail: 'Cho 550ml nước dùng kim chi vào thố đất, đun sôi bùng trên bếp ga công nghiệp.',
-      },
-      {
-        stepNumber: 2,
-        title: 'Thêm ớt cấp độ theo order',
-        detail:
-          'Cân chuẩn thìa ớt theo đúng cấp độ khách đặt (Cấp 1: 3g, Cấp 2: 6g, Cấp 3: 10g... Cấp 7: 25g). Khuấy tan.',
-      },
-      {
-        stepNumber: 3,
-        title: 'Trụng mì & topping',
-        detail:
-          'Cho mì Nongshim, bò cuộn, tôm, cá viên, nấm kim châm vào thố nấu trong 3 phút 30 giây. Rắc hành boa-rô, bắc thố đất ra khay gỗ phục vụ nóng sôi sùng sục.',
-      },
-    ],
-  },
   milktea: {
     title: 'Cốt Trà Sữa Oolong Rang Khói Chuẩn Gu',
     category: 'Trà Sữa Thủ Công',
@@ -274,15 +241,12 @@ export class StaffComponent implements OnDestroy {
     this.currentPage = Math.min(this.totalPages, this.currentPage + 1);
   }
 
-  isSpicyNoodle(item: OrderDetailResponse): boolean {
-    const name = item.productName.toLowerCase();
-    return (name.includes('mì cay') || name.includes('mi cay')) && item.itemType !== 'DRINK';
+  isSpicyNoodle(_item: OrderDetailResponse): boolean {
+    return false;
   }
 
   openRecipeForItem(item: OrderDetailResponse) {
-    if (this.isSpicyNoodle(item)) {
-      this.activeRecipe = this.recipes['spicynoodle'];
-    } else if (
+    if (
       item.productName.toLowerCase().includes('trân châu') ||
       item.toppings?.some((t) => t.toppingName.toLowerCase().includes('trân châu'))
     ) {
