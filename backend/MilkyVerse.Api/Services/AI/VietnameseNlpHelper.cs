@@ -293,8 +293,13 @@ public static class VietnameseNlpHelper
     {
         var queryAscii = RemoveDiacritics(rawQuery);
         var candidates = allActiveProducts
-            .Where(p => p.IsActive && p.StockStatus == 1 && p.ProductType == "DRINK")
+            .Where(p => p.IsActive && p.StockStatus == 1)
             .AsEnumerable();
+
+        if (string.IsNullOrWhiteSpace(intent.ProductType))
+        {
+            candidates = candidates.Where(p => p.ProductType == "DRINK");
+        }
 
         // Hard-filter out any product containing excluded/allergic ingredients!
         if (intent.ExcludedKeywords.Any())

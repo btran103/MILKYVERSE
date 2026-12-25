@@ -63,21 +63,40 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
         string resolvedModel,
         CancellationToken cancellationToken = default)
     {
-        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeoutCts.CancelAfter(TimeSpan.FromSeconds(25));
-        var ct = timeoutCts.Token;
-
         // Normalize Windows IME decomposed Unicode (NFD -> NFC) so all Vietnamese strings match reliably
         request.Message = VietnameseNlpHelper.NormalizeNfc(request.Message);
 
         // 1. Get or create conversation session
         var session = await _conversationService.GetOrCreateSessionAsync(request.SessionId, userId, request.Message);
 
+        // Build multi-turn history BEFORE saving the new user message so ordering is deterministic
+        // and truncate verbose past assistant replies so the LLM stays focused on the current question
+        var historyTurns = session.Messages
+            .OrderByDescending(m => m.CreatedAt)
+            .ThenByDescending(m => m.Id)
+            .Take(6)
+            .OrderBy(m => m.CreatedAt)
+            .ThenBy(m => m.Id)
+            .Select(m =>
+            {
+                var content = m.Content ?? string.Empty;
+                if (content.Length > 450 && !string.Equals(m.SenderRole, "User", StringComparison.OrdinalIgnoreCase))
+                {
+                    content = content[..450] + "...";
+                }
+                return new LlmChatHistoryTurn
+                {
+                    Role = string.Equals(m.SenderRole, "User", StringComparison.OrdinalIgnoreCase) ? "user" : "assistant",
+                    Content = content
+                };
+            })
+            .ToList();
+
         // 2. Load user profile info if logged in
         User? user = null;
         if (userId.HasValue && userId.Value > 0)
         {
-            user = await _db.Users.FindAsync(userId.Value);
+            user = await _db.Users.FindAsync(new object[] { userId.Value }, cancellationToken);
         }
 
         var effectiveRole = user?.Role ?? (string.IsNullOrWhiteSpace(userRole) ? "Guest" : userRole);
@@ -113,8 +132,8 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
             return blockedResp;
         }
 
-        var activeMenuCount = await _db.Products.CountAsync(p => p.IsActive, ct);
-        var activeToppingCount = await _db.Toppings.CountAsync(t => t.IsAvailable, ct);
+        var activeMenuCount = await _db.Products.CountAsync(p => p.IsActive, cancellationToken);
+        var activeToppingCount = await _db.Toppings.CountAsync(t => t.IsAvailable, cancellationToken);
         var cartSummary = execContext.WorkingCart.Any()
             ? $"{execContext.WorkingCart.Sum(i => i.Quantity)} món ({string.Join(", ", execContext.WorkingCart.Select(i => $"{i.Quantity}x {i.Name}"))}) - Tạm tính: {execContext.WorkingCart.Sum(i => i.TotalPrice):N0}đ"
             : "Giỏ hàng đang trống";
@@ -129,19 +148,6 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
             cartSummary,
             skillsSection);
 
-        // Build multi-turn history from session (excluding the just-added user message)
-        var historyTurns = session.Messages
-            .OrderByDescending(m => m.CreatedAt)
-            .Skip(1)
-            .Take(6)
-            .OrderBy(m => m.CreatedAt)
-            .Select(m => new LlmChatHistoryTurn
-            {
-                Role = string.Equals(m.SenderRole, "User", StringComparison.OrdinalIgnoreCase) ? "user" : "assistant",
-                Content = m.Content
-            })
-            .ToList();
-
         AIChatResponse finalResponse;
 
         // Call external LLM API (Google Gemini AIza..., Vertex AI Express AQ..., Groq gsk_..., OpenRouter sk-or-..., OpenAI sk-...) whenever a key is configured
@@ -151,6 +157,9 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
         {
             try
             {
+                using var llmTimeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                llmTimeoutCts.CancelAfter(TimeSpan.FromSeconds(16));
+
                 finalResponse = await RunGeminiFunctionCallingLoopAsync(
                     request.Message,
                     systemPrompt,
@@ -159,17 +168,17 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
                     resolvedApiKey!,
                     resolvedProvider,
                     resolvedModel,
-                    ct);
+                    llmTimeoutCts.Token);
             }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "External LLM Agent loop failed; falling back to Smart Local Agent Engine.");
-                finalResponse = await RunLocalAgentEngineAsync(request.Message, execContext, isFallback: true, apiError: ex.Message, ct);
+                finalResponse = await RunLocalAgentEngineAsync(request.Message, execContext, isFallback: true, apiError: ex.Message, cancellationToken);
             }
         }
         else
         {
-            finalResponse = await RunLocalAgentEngineAsync(request.Message, execContext, isFallback: false, apiError: null, ct);
+            finalResponse = await RunLocalAgentEngineAsync(request.Message, execContext, isFallback: false, apiError: null, cancellationToken);
         }
 
         // Persist assistant response with full structured payload
@@ -371,8 +380,49 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
 
         var activeProducts = await _db.Products
             .Include(p => p.Category)
-            .Where(p => p.IsActive && p.ProductType == "DRINK")
+            .Where(p => p.IsActive)
             .ToListAsync(ct);
+
+        // ---------------------------------------------------------------------
+        // 0. CONVERSATIONAL INTENTS (Greetings, Thanks, Identity, Store Info)
+        //    Prevents dumping random drinks when the user is just chatting or asking FAQ!
+        // ---------------------------------------------------------------------
+        var trimmedAscii = Regex.Replace(ascii, @"[^\w\s]", " ").Trim();
+        var wordCount = trimmedAscii.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+
+        if (wordCount <= 5 && Regex.IsMatch(trimmedAscii, @"^(xin\s+chao|chao(\s+\w+)?|hello|hi|hey|alo|milky\s*oi|shop\s*oi|ad\s*oi)$"))
+        {
+            var greetingName = !string.IsNullOrWhiteSpace(execContext.UserName) ? $" **{execContext.UserName}**" : "";
+            replyBuilder.AppendLine($"Xin chào{greetingName}! Mình là **Milky AI Barista** của MilkyVerse 🧋✨");
+            replyBuilder.AppendLine("Hôm nay bạn muốn tìm đồ uống theo khẩu vị/ngân sách, tự pha ly DIY, thêm món vào giỏ hàng, hay kiểm tra đơn hàng nào cứ nhắn mình nhé!");
+            return BuildFinalChatResponse(execContext, replyBuilder.ToString().Trim(), !isFallback, "MilkyVerse Local Agent Engine", apiError);
+        }
+
+        if (wordCount <= 6 && Regex.IsMatch(trimmedAscii, @"\b(cam\s+on|thank|thanks|tks|tam\s+biet|bye|goodbye)\b"))
+        {
+            replyBuilder.AppendLine("Dạ không có chi ạ! 💛 Chúc bạn có những ly đồ uống thật ngon tại MilkyVerse. Cần hỗ trợ thêm gì cứ nhắn Milky bất cứ lúc nào nhé!");
+            return BuildFinalChatResponse(execContext, replyBuilder.ToString().Trim(), !isFallback, "MilkyVerse Local Agent Engine", apiError);
+        }
+
+        if (ContainsAny(ascii, "ban la ai", "may la ai", "ban lam duoc gi", "giup duoc gi", "chuc nang cua ban", "gioi thieu ve ban"))
+        {
+            replyBuilder.AppendLine("Mình là **Milky AI Barista** — trợ lý AI của **MilkyVerse** 🧋. Mình có thể giúp bạn:");
+            replyBuilder.AppendLine("• **Gợi ý đồ uống** theo khẩu vị, tâm trạng, ngân sách hoặc tránh thành phần dị ứng.");
+            replyBuilder.AppendLine("• **Tự pha chế DIY** (chọn cốt trà, sữa, độ ngọt, đá, topping) và báo giá chuẩn.");
+            replyBuilder.AppendLine("• **Thêm/sửa/xem giỏ hàng** và **kiểm tra mã giảm giá** (`MILKYNEW`, `FREESHIP`...).");
+            replyBuilder.AppendLine("• **Tra cứu trạng thái đơn hàng** khi bạn đã đăng nhập.");
+            replyBuilder.AppendLine("\nBạn đang cần Milky hỗ trợ việc nào ạ?");
+            return BuildFinalChatResponse(execContext, replyBuilder.ToString().Trim(), !isFallback, "MilkyVerse Local Agent Engine", apiError);
+        }
+
+        if (ContainsAny(ascii, "gio mo cua", "may gio mo cua", "may gio dong cua", "mo cua may gio", "phi ship", "giao hang mat bao lau", "co giao hang khong", "co ship khong", "dia chi quan", "quan o dau", "cach dat hang"))
+        {
+            replyBuilder.AppendLine("📍 **Thông tin phục vụ MilkyVerse:**");
+            replyBuilder.AppendLine("• **Giờ mở cửa:** 08:00 – 22:00 hằng ngày (kể cả Thứ 7, Chủ nhật).");
+            replyBuilder.AppendLine("• **Giao hàng:** Giao nhanh nội thành trong khoảng **20–35 phút**, hỗ trợ mã `FREESHIP` cho đơn đủ điều kiện.");
+            replyBuilder.AppendLine("• **Cách đặt hàng:** Bạn có thể chọn món tại **[Thực đơn (/menu)](/menu)** hoặc nhắn trực tiếp cho Milky (VD: *\"Thêm 1 trà sữa truyền thống ít đường\"*), sau đó vào **[Thanh toán (/checkout)](/checkout)** chọn COD hoặc VietQR SePay.");
+            return BuildFinalChatResponse(execContext, replyBuilder.ToString().Trim(), !isFallback, "MilkyVerse Local Agent Engine", apiError);
+        }
 
         // ---------------------------------------------------------------------
         // 1. ADMIN & BUSINESS ANALYTICS INTENT
@@ -809,6 +859,29 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
             .Where(p => p.IsActive && p.StockStatus == 1 && !VietnameseNlpHelper.ContainsAnyExcludedTerm(
                 p.Name, p.Slug, p.Description, p.Category?.Name, intent.ExcludedKeywords))
             .ToList();
+
+        // If user didn't ask for menu/filter and nothing matched, ask for clarification instead of dumping unrelated drinks
+        bool isMenuOrFilterRequest =
+            ContainsAny(ascii, "menu", "thuc don", "co gi", "ban gi", "goi y", "tu van", "uong gi", "mon gi", "nuoc gi") ||
+            intent.MinPrice.HasValue ||
+            intent.MaxPrice.HasValue ||
+            intent.ExcludedKeywords.Any() ||
+            intent.NoCaffeine ||
+            intent.VeganOrNoMilk ||
+            intent.WarmOrNoIce ||
+            intent.LowSugar ||
+            intent.CoolingOrFruity ||
+            intent.CreamyOrCheese ||
+            intent.EnergyOrCaffeine;
+
+        if (rankedMatches.Count == 0 && !isMenuOrFilterRequest)
+        {
+            replyBuilder.AppendLine($"Milky chưa tìm thấy món hoặc thông tin khớp với **\"{message}\"** trong thực đơn MilkyVerse.");
+            replyBuilder.AppendLine("Bạn có thể nói rõ hơn nhu cầu của mình không? Ví dụ:");
+            replyBuilder.AppendLine("• Tìm đồ uống theo vị/ngân sách (VD: *\"Trà sữa ít ngọt dưới 40k\"*)");
+            replyBuilder.AppendLine("• Tự pha ly DIY, kiểm tra mã giảm giá, hoặc tra cứu đơn hàng của bạn.");
+            return BuildFinalChatResponse(execContext, replyBuilder.ToString().Trim(), !isFallback, "MilkyVerse Local Agent Engine", apiError);
+        }
 
         // If user asks for full menu overview without specific constraints, showcase diverse items across categories
         List<(Product Product, int Score, string MatchReason)> displayList;

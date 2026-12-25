@@ -47,7 +47,11 @@ export class ApiService {
     }, 0);
   }
 
-  private async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  private async request<T>(
+    endpoint: string,
+    options: RequestInit = {},
+    timeoutMs = 15000
+  ): Promise<T> {
     const url = `${API_BASE_URL}${endpoint}`;
     const token = typeof window !== 'undefined' ? localStorage.getItem('milky_token') : null;
 
@@ -58,7 +62,7 @@ export class ApiService {
     };
 
     const controller = !options.signal ? new AbortController() : null;
-    const timeoutId = controller ? setTimeout(() => controller.abort(), 15000) : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
     try {
       const res = await fetch(url, {
@@ -305,14 +309,18 @@ export class ApiService {
   }
 
   sendAIChat(message: string, sessionId?: number, clientCart?: CartItem[]) {
-    return this.request<AIChatResponsePayload>('/ai/chat', {
-      method: 'POST',
-      body: JSON.stringify({
-        message,
-        sessionId: sessionId && sessionId > 0 ? sessionId : undefined,
-        clientCart,
-      }),
-    });
+    return this.request<AIChatResponsePayload>(
+      '/ai/chat',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          message,
+          sessionId: sessionId && sessionId > 0 ? sessionId : undefined,
+          clientCart,
+        }),
+      },
+      25000
+    );
   }
 
   getAIConversations() {
