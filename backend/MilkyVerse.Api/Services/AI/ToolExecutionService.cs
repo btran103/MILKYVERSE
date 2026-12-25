@@ -99,7 +99,6 @@ public class ToolExecutionService : IToolExecutionService
                 Toppings = c.Toppings ?? new List<AIClientCartToppingDto>()
             }).ToList();
 
-            await SyncWorkingCartToDbAsync(context);
             return;
         }
 

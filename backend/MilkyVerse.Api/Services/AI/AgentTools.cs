@@ -256,7 +256,7 @@ public class SearchMenuTool : IAgentTool
                 p.Name, p.Slug, p.Description, p.CategoryName, excludedList)).ToList();
         }
 
-        if (!string.IsNullOrWhiteSpace(query) && parsedIntent != null && parsedIntent.MeaningfulKeywords.Count > 0)
+        if (!string.IsNullOrWhiteSpace(query) && parsedIntent != null)
         {
             var intent = parsedIntent;
             var qAscii = string.Join(" ", intent.MeaningfulKeywords);
@@ -268,6 +268,7 @@ public class SearchMenuTool : IAgentTool
                     var nameAscii = VietnameseNlpHelper.RemoveDiacritics(p.Name);
                     var catAscii = VietnameseNlpHelper.RemoveDiacritics(p.CategoryName);
                     var descAscii = VietnameseNlpHelper.RemoveDiacritics(p.Description);
+                    var slugStr = (p.Slug ?? "").ToLowerInvariant();
                     int score = 0;
 
                     foreach (var grp in intent.OrGroups)
@@ -278,20 +279,39 @@ public class SearchMenuTool : IAgentTool
                         else if (descAscii.Contains(grp)) score += 6;
                     }
 
-                    if (nameAscii.Contains(qAscii)) score += 15;
-                    if (catAscii.Contains(qAscii)) score += 10;
-                    if (p.Slug.ToLowerInvariant().Contains(qAscii.Replace(" ", "-"))) score += 10;
-                    if (descAscii.Contains(qAscii)) score += 4;
+                    if (!string.IsNullOrWhiteSpace(qAscii))
+                    {
+                        if (nameAscii.Contains(qAscii)) score += 15;
+                        if (catAscii.Contains(qAscii)) score += 10;
+                        if (slugStr.Contains(qAscii.Replace(" ", "-"))) score += 10;
+                        if (descAscii.Contains(qAscii)) score += 4;
+                    }
+
                     foreach (var tk in tokens)
                     {
                         if (nameAscii.Contains(tk)) score += 4;
                         if (catAscii.Contains(tk)) score += 3;
                         if (descAscii.Contains(tk)) score += 1;
                     }
+
+                    // Semantic boosts for natural queries like "đau họng", "giải nhiệt", "tỉnh táo", "béo ngậy"
+                    if (intent.WarmOrNoIce && (slugStr.Contains("cam-sa") || slugStr.Contains("mat-ong") || slugStr.Contains("tac") || slugStr.Contains("cam") || slugStr.Contains("hoa-cuc") || slugStr.Contains("sua-tuoi")))
+                        score += 18;
+                    if (intent.CoolingOrFruity && (slugStr.Contains("dao") || slugStr.Contains("vai") || slugStr.Contains("dau") || slugStr.Contains("xoai") || slugStr.Contains("dua-hau") || slugStr.Contains("soda") || slugStr.Contains("nuoc-ep")))
+                        score += 14;
+                    if (intent.CreamyOrCheese && (slugStr.Contains("cheese") || slugStr.Contains("macchiato") || slugStr.Contains("kem") || slugStr.Contains("flan") || slugStr.Contains("pudding")))
+                        score += 14;
+                    if (intent.EnergyOrCaffeine && (slugStr.Contains("ca-phe") || slugStr.Contains("bac-xiu") || slugStr.Contains("matcha") || slugStr.Contains("o-long") || slugStr.Contains("hong-tra")))
+                        score += 14;
+
+                    if (score == 0 && tokens.Count == 0 && (intent.CheapestSort || intent.BestSellerSort || intent.LowSugar || intent.ExcludedKeywords.Any()))
+                        score = p.IsBestSeller ? 8 : 5;
+
                     return (Product: p, Score: score);
                 })
                 .Where(x => x.Score > 0)
-                .OrderByDescending(x => x.Score)
+                .OrderByDescending(x => intent.CheapestSort ? 0 : x.Score)
+                .ThenBy(x => intent.CheapestSort ? x.Product.BasePrice : 0m)
                 .ThenByDescending(x => x.Product.IsBestSeller)
                 .Select(x => x.Product)
                 .ToList();

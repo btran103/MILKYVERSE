@@ -137,40 +137,28 @@ public class SkillLoaderService : ISkillLoaderService
 
     public string BuildSkillsPromptSection(string? userMessage)
     {
-        if (_skills.Count == 0) return string.Empty;
+        if (_skills.Count == 0 || string.IsNullOrWhiteSpace(userMessage)) return string.Empty;
+
+        var lower = VietnameseNlpHelper.NormalizeNfc(userMessage).ToLowerInvariant();
+        var matchedSkills = _skills.Where(skill =>
+            lower.Contains(skill.Name.ToLowerInvariant()) ||
+            (string.Equals(skill.Name, "archify", StringComparison.OrdinalIgnoreCase) &&
+             ArchifyKeywords.Any(k => lower.Contains(k)))).ToList();
+
+        if (matchedSkills.Count == 0) return string.Empty;
 
         var sb = new StringBuilder();
         sb.AppendLine();
-        sb.AppendLine("6. KỸ NĂNG AGENT ĐÃ CÀI ĐẶT (INSTALLED AGENT SKILLS):");
-        foreach (var skill in _skills)
+        sb.AppendLine("6. KỸ NĂNG AGENT ĐANG KÍCH HOẠT:");
+        foreach (var skill in matchedSkills)
         {
-            var shortDesc = skill.Description.Length > 260
-                ? skill.Description[..260] + "..."
-                : skill.Description;
-            sb.AppendLine($"   - `{skill.Name}` (v{skill.Version}): {shortDesc}");
-        }
-        sb.AppendLine("   - Khi người dùng yêu cầu sử dụng một kỹ năng (ví dụ vẽ sơ đồ kiến trúc, workflow, sequence, ERD, timeline...), hãy gọi tool `get_skill_guide(skillName)` hoặc áp dụng hướng dẫn kỹ năng đã nạp bên dưới.");
-
-        if (!string.IsNullOrWhiteSpace(userMessage))
-        {
-            var lower = VietnameseNlpHelper.NormalizeNfc(userMessage).ToLowerInvariant();
-            foreach (var skill in _skills)
-            {
-                bool matched = lower.Contains(skill.Name.ToLowerInvariant()) ||
-                               (string.Equals(skill.Name, "archify", StringComparison.OrdinalIgnoreCase) &&
-                                ArchifyKeywords.Any(k => lower.Contains(k)));
-
-                if (matched)
-                {
-                    var excerpt = skill.Instructions.Length > 3500
-                        ? skill.Instructions[..3500] + "\n...(xem thêm trong SKILL.md)"
-                        : skill.Instructions;
-                    sb.AppendLine();
-                    sb.AppendLine($"--- HƯỚNG DẪN KỸ NĂNG ĐANG KÍCH HOẠT: {skill.Name.ToUpperInvariant()} ---");
-                    sb.AppendLine(excerpt);
-                    sb.AppendLine($"--- HẾT HƯỚNG DẪN KỸ NĂNG {skill.Name.ToUpperInvariant()} ---");
-                }
-            }
+            var excerpt = skill.Instructions.Length > 3500
+                ? skill.Instructions[..3500] + "\n...(xem thêm trong SKILL.md)"
+                : skill.Instructions;
+            sb.AppendLine();
+            sb.AppendLine($"--- HƯỚNG DẪN KỸ NĂNG ĐANG KÍCH HOẠT: {skill.Name.ToUpperInvariant()} ---");
+            sb.AppendLine(excerpt);
+            sb.AppendLine($"--- HẾT HƯỚNG DẪN KỸ NĂNG {skill.Name.ToUpperInvariant()} ---");
         }
 
         return sb.ToString();

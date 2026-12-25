@@ -665,9 +665,42 @@ public class ToolRegistry : IToolRegistry
         return tool.AllowedRoles.Contains(effectiveRole);
     }
 
+    private static readonly HashSet<string> CanonicalLlmToolNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        // Core customer & ordering tools (concise, non-overlapping)
+        "search_menu",
+        "get_product_detail",
+        "list_toppings",
+        "quote_diy_drink",
+        "validate_coupon",
+        "get_my_orders",
+        "get_order_status",
+        "add_to_cart",
+        "GetCart",
+        "UpdateCartItem",
+        "RemoveCartItem",
+        "ClearCart",
+        // Staff / Warehouse tools (filtered by role automatically)
+        "CheckIngredientAvailability",
+        "GetLowStockIngredients",
+        "GetInventoryReport",
+        // Admin / Manager tools (filtered by role automatically)
+        "GetSalesAnalytics",
+        "GetBestSellingProducts",
+        "GetOrderStatistics",
+        "GetCustomerStatistics"
+    };
+
+    private IReadOnlyList<AIToolDefinition> GetLlmToolsForRole(string? role)
+    {
+        return GetToolsForRole(role)
+            .Where(t => CanonicalLlmToolNames.Contains(t.Name))
+            .ToList();
+    }
+
     public object BuildGeminiToolsDeclaration(string? role)
     {
-        var allowedTools = GetToolsForRole(role);
+        var allowedTools = GetLlmToolsForRole(role);
         var declarations = allowedTools.Select(t =>
         {
             var props = new Dictionary<string, object>();
@@ -710,7 +743,7 @@ public class ToolRegistry : IToolRegistry
 
     public List<object> BuildOpenAiToolsDeclaration(string? role)
     {
-        var allowedTools = GetToolsForRole(role);
+        var allowedTools = GetLlmToolsForRole(role);
         return allowedTools.Select(t =>
         {
             var props = new Dictionary<string, object>();

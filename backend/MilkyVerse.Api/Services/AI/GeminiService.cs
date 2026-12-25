@@ -70,7 +70,7 @@ public class GeminiService : IGeminiService
     public GeminiService(IHttpClientFactory httpClientFactory, IToolRegistry toolRegistry, ILogger<GeminiService> logger)
     {
         _httpClient = httpClientFactory.CreateClient();
-        _httpClient.Timeout = TimeSpan.FromSeconds(12);
+        _httpClient.Timeout = TimeSpan.FromSeconds(15);
         _toolRegistry = toolRegistry;
         _logger = logger;
     }
@@ -302,11 +302,42 @@ public class GeminiService : IGeminiService
 
         foreach (var modelName in candidateModels)
         {
+            if (cancellationToken.IsCancellationRequested) break;
+
             try
             {
                 var endpoint = isVertexExpress
                     ? $"https://aiplatform.googleapis.com/v1beta1/publishers/google/models/{modelName}:generateContent"
                     : $"https://generativelanguage.googleapis.com/v1beta/models/{modelName}:generateContent";
+
+                // Disable hidden thinking on Gemini 2.5 models so responses return in ~1-2s instead of 8-15s
+                bool supportsThinkingBudget = modelName.StartsWith("gemini-2.5", StringComparison.OrdinalIgnoreCase);
+
+                object generationConfig = toolsPayload != null
+                    ? (supportsThinkingBudget
+                        ? new
+                        {
+                            temperature = 0.3,
+                            maxOutputTokens = 900,
+                            thinkingConfig = new { thinkingBudget = 0 }
+                        }
+                        : new
+                        {
+                            temperature = 0.3,
+                            maxOutputTokens = 900
+                        })
+                    : (supportsThinkingBudget
+                        ? new
+                        {
+                            temperature = 0.2,
+                            maxOutputTokens = 128,
+                            thinkingConfig = new { thinkingBudget = 0 }
+                        }
+                        : new
+                        {
+                            temperature = 0.2,
+                            maxOutputTokens = 128
+                        });
 
                 object payload = toolsPayload != null
                     ? new
@@ -318,11 +349,7 @@ public class GeminiService : IGeminiService
                         },
                         contents = contents,
                         tools = toolsPayload,
-                        generationConfig = new
-                        {
-                            temperature = 0.35,
-                            maxOutputTokens = 1500
-                        }
+                        generationConfig = generationConfig
                     }
                     : new
                     {
@@ -332,18 +359,17 @@ public class GeminiService : IGeminiService
                             parts = new[] { new { text = request.SystemPrompt } }
                         },
                         contents = contents,
-                        generationConfig = new
-                        {
-                            temperature = 0.2,
-                            maxOutputTokens = 128
-                        }
+                        generationConfig = generationConfig
                     };
+
+                using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                attemptCts.CancelAfter(TimeSpan.FromSeconds(8));
 
                 using var reqMsg = new HttpRequestMessage(HttpMethod.Post, endpoint);
                 reqMsg.Headers.Add("x-goog-api-key", cleanKey);
                 reqMsg.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
 
-                var httpRes = await _httpClient.SendAsync(reqMsg, cancellationToken);
+                var httpRes = await _httpClient.SendAsync(reqMsg, attemptCts.Token);
 
                 if (!httpRes.IsSuccessStatusCode)
                 {
@@ -432,6 +458,11 @@ public class GeminiService : IGeminiService
                 }
 
                 return result;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                lastErrorMsg = "Yêu cầu tới AI bị hủy hoặc hết thời gian chờ.";
+                break;
             }
             catch (Exception ex)
             {
