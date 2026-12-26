@@ -49,7 +49,7 @@ public class CodOrderDeliveryTests
             Email = "shipper1@milkyverse.com",
             PasswordHash = "hash",
             PhoneNumber = "0905556666",
-            Role = "DeliveryStaff",
+            Role = Roles.Staff,
             IsActive = true
         };
         var shipper2 = new User
@@ -58,7 +58,7 @@ public class CodOrderDeliveryTests
             Email = "shipper2@milkyverse.com",
             PasswordHash = "hash",
             PhoneNumber = "0907778888",
-            Role = "DeliveryStaff",
+            Role = Roles.Staff,
             IsActive = true
         };
         var product = new Product
@@ -330,9 +330,9 @@ public class CodOrderDeliveryTests
         Assert.False(hijackTransit.Success);
         Assert.StartsWith("FORBIDDEN:", hijackTransit.Message);
 
-        var hijackOrderApi = await orderService.UpdateOrderStatusAsync(orderId, new UpdateOrderStatusRequest { Status = "Delivering" }, shipper2.Id, "DeliveryStaff", shipper2.FullName);
-        Assert.False(hijackOrderApi.Success);
-        Assert.StartsWith("FORBIDDEN:", hijackOrderApi.Message);
+        var hijackClaim = await deliveryService.ClaimOrderForDeliveryAsync(shipper2.Id, orderId, "Thử giành đơn");
+        Assert.False(hijackClaim.Success);
+        Assert.StartsWith("FORBIDDEN:", hijackClaim.Message);
     }
 
     // Test 11: Đơn SePay online hết hạn vẫn được xử lý theo cơ chế hết hạn riêng, không ảnh hưởng COD
