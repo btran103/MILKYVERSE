@@ -4,15 +4,15 @@
 
 ## ✨ 1. Chức năng chính
 
-- **AI Barista:** Tư vấn và đề xuất đồ uống theo khẩu vị, ngân sách và nhu cầu của khách hàng.
+- **AI Barista:** Chatbot AI Agent tích hợp Function Calling (tối ưu tốc độ phản hồi & trả lời đúng trọng tâm), tư vấn đồ uống theo khẩu vị/ngân sách, lọc an toàn dị ứng, hỗ trợ tự pha DIY, thêm giỏ hàng và tra cứu đơn hàng.
 - **DIY Drink Studio:** Cho phép khách hàng tự thiết kế ly trà sữa bằng cách lựa chọn kích cỡ, lượng đường, lượng đá và topping.
 - **Quản lý thực đơn:** Hiển thị danh mục, tìm kiếm sản phẩm và xem chi tiết đồ uống.
-- **Giỏ hàng và thanh toán:** Quản lý giỏ hàng, áp dụng mã giảm giá và đặt hàng trực tuyến.
-- **Theo dõi đơn hàng:** Xem lịch sử mua hàng và theo dõi trạng thái đơn hàng.
-- **Quản lý kho nguyên liệu:** Theo dõi số lượng tồn kho, quản lý nhập xuất và cảnh báo nguyên liệu sắp hết.
-- **Quản trị hệ thống:** Quản lý sản phẩm, đơn hàng, doanh thu và tồn kho.
-- **Xác thực và phân quyền:** Đăng ký, đăng nhập bằng JWT và phân quyền Customer, Staff, Admin.
-- **Kiểm thử tự động:** Sử dụng xUnit để kiểm thử các chức năng của hệ thống.
+- **Giỏ hàng và thanh toán:** Quản lý giỏ hàng, áp dụng mã giảm giá và đặt hàng trực tuyến (COD & VietQR SePay).
+- **Theo dõi đơn hàng:** Xem lịch sử mua hàng và theo dõi trạng thái đơn hàng theo thời gian thực.
+- **Quản lý kho nguyên liệu:** Theo dõi số lượng tồn kho, quản lý nhập xuất (FEFO) và cảnh báo nguyên liệu sắp hết.
+- **Quản trị hệ thống:** Quản lý sản phẩm, đơn hàng, nhân sự, doanh thu và tồn kho.
+- **Xác thực và phân quyền:** Đăng ký (OTP Email), đăng nhập bằng JWT và phân quyền 3 vai trò `Customer`, `Staff`, `Admin`.
+- **Kiểm thử tự động:** Kết hợp **Unit Test** (xUnit — 41 test cases) và **Automation Test E2E** (Java + Selenium WebDriver 4 + TestNG theo Page Object Model).
 
 ## 🛠️ 2. Công nghệ sử dụng
 
@@ -35,24 +35,34 @@
 - Swagger / OpenAPI
 
 ### Trí tuệ nhân tạo và kiểm thử
-- Google Gemini API
-- Local Barista Engine dự phòng
-- xUnit
+- Google Gemini API / Vertex AI Express (Function Calling)
+- Local Agent Engine dự phòng
+- xUnit (.NET Unit Testing)
+- Selenium WebDriver 4 + TestNG + Apache Maven (Java E2E UI Automation Testing)
 
 ## 📁 3. Cấu trúc thư mục dự án
 
 ```text
 MILKYVERSE/
+├── automation-tests/       # Bộ kiểm thử tự động E2E (Selenium 4 + TestNG)
+│   ├── src/test/java/com/milkyverse/tests/
+│   │   ├── config/         # Cấu hình URL, headless, tài khoản test
+│   │   ├── base/           # BaseTest (WebDriver, Wait, Screenshot khi fail)
+│   │   ├── pages/          # Page Object Model (Login, Menu, Cart, DIY, AI Barista)
+│   │   └── suites/         # TestNG Suites (Auth, MenuAndCart, DiyStudio, AiBarista, CheckoutGuard)
+│   ├── pom.xml
+│   ├── testng.xml
+│   └── README.md
 ├── backend/
 │   ├── MilkyVerse.Api/
 │   │   ├── Controllers/    # Xử lý các yêu cầu API
-│   │   ├── Services/       # Xử lý nghiệp vụ
-│   │   ├── Models/         # Các lớp mô hình dữ liệu
+│   │   ├── Services/       # Xử lý nghiệp vụ & Services/AI/ (Orchestrator, GeminiService, Tools)
+│   │   ├── Models/         # Các lớp mô hình dữ liệu & phân quyền RBAC
 │   │   ├── DTOs/           # Đối tượng truyền dữ liệu
 │   │   ├── Data/           # DbContext và khởi tạo dữ liệu
 │   │   ├── Program.cs      # Cấu hình ứng dụng
 │   │   └── appsettings.json
-│   └── MilkyVerse.Tests/   # Bộ kiểm thử tự động
+│   └── MilkyVerse.Tests/   # Bộ Unit Test (.NET xUnit — 41 test cases)
 └── frontend/
     ├── public/             # Tài nguyên tĩnh (hình ảnh, logo, icon)
     ├── src/
@@ -76,6 +86,7 @@ MILKYVERSE/
 - Node.js và npm
 - .NET SDK tương thích với dự án Backend
 - MySQL 8.0+ nếu sử dụng MySQL
+- Java 17+, Apache Maven và Google Chrome (nếu chạy Automation Test Selenium + TestNG)
 
 ### Bước 1: Khởi chạy Backend
 
@@ -106,11 +117,32 @@ Mở trình duyệt tại địa chỉ: http://localhost:3000
 
 ### Bước 3: Chạy kiểm thử tự động
 
+#### 3.1. Unit Test (Backend — xUnit)
+
+Bao gồm 41 test cases kiểm thử nghiệp vụ (`BusinessLogicTests`), quy trình đơn hàng COD/SePay & giao hàng (`CodOrderDeliveryTests`), và AI Agent / Guardrails / Tool Registry (`AIAgentTests`):
+
 ```bash
 dotnet test backend/MilkyVerse.Tests
 ```
 
-Kiểm tra kết quả Terminal để biết số lượng kiểm thử thành công và thất bại.
+#### 3.2. Automation Test E2E (Frontend — Selenium 4 + TestNG)
+
+Đảm bảo Backend (`http://localhost:5000`) và Frontend (`http://localhost:3000`) đang chạy, sau đó chạy:
+
+```bash
+cd automation-tests
+
+# Chạy toàn bộ 5 suite (Auth, Menu & Cart, DIY Studio, AI Barista, Checkout Guard)
+mvn test
+
+# Hoặc chạy ở chế độ Headless (không mở cửa sổ Chrome)
+mvn test -Dheadless=true
+
+# Chạy với URL tùy chỉnh
+mvn test -DbaseUrl=http://localhost:3000 -Dheadless=true
+```
+
+> Khi có test case thất bại, ảnh chụp màn hình tự động được lưu tại `automation-tests/target/screenshots/`. Xem thêm chi tiết tại [automation-tests/README.md](automation-tests/README.md).
 
 ## 🔐 5. Tài khoản dùng thử
 
