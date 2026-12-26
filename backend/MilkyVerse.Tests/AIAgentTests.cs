@@ -750,12 +750,12 @@ public class AIAgentTests
         var ownOrder = await toolMap["get_order_status"].ExecuteAsync(ToArgs(new { orderCode = "MV2026USER1" }), user1Ctx);
         Assert.True(ownOrder.Success);
 
-        // 11d. Verify POST /api/ai/config has [Authorize(Roles = "Admin")]
+        // 11d. Verify POST /api/ai/config has [Authorize(Policy = AuthPolicies.AdminOnly)]
         var configMethod = typeof(AIController).GetMethod(nameof(AIController.Configure));
         Assert.NotNull(configMethod);
         var authAttr = configMethod!.GetCustomAttribute<AuthorizeAttribute>();
         Assert.NotNull(authAttr);
-        Assert.Equal("Admin", authAttr!.Roles);
+        Assert.Equal(AuthPolicies.AdminOnly, authAttr!.Policy);
     }
 
     // 12. Vertex AI Express (AQ.*) & Live API Routing Test
@@ -781,6 +781,105 @@ public class AIAgentTests
         Assert.Single(mockGemini.CapturedRequests[1].ToolTurnBatches);
         Assert.Contains(res.ExecutedTools, t => t.ToolName == "search_menu");
         Assert.Contains(res.SuggestedDrinks, d => d.ProductId == 2);
+    }
+
+    // 13. Conversational intents (greeting, thanks, store info) answer directly without dumping random drinks
+    [Theory]
+    [InlineData("Xin chào")]
+    [InlineData("Cảm ơn Milky nhé")]
+    [InlineData("Quán mở cửa mấy giờ?")]
+    [InlineData("Bạn là ai?")]
+    public async Task LocalAgent_ConversationalIntents_RespondDirectlyWithoutDumpingMenu(string prompt)
+    {
+        using var db = CreateTestDbContext();
+        var (_, _, _, _, orchestrator, _) = BuildAgentStack(db);
+
+        var res = await orchestrator.ProcessChatAsync(
+            userId: 1,
+            userRole: "Customer",
+            request: new AIChatRequest { Message = prompt },
+            resolvedApiKey: null,
+            resolvedProvider: "Local",
+            resolvedModel: "local");
+
+        Assert.False(string.IsNullOrWhiteSpace(res.Reply));
+        Assert.Empty(res.SuggestedDrinks);
+        Assert.Empty(res.ExecutedTools);
+    }
+
+    // 14. Unmatched ambiguous prompt asks for clarification instead of returning unrelated drinks
+    [Fact]
+    public async Task LocalAgent_UnmatchedAmbiguousPrompt_AsksForClarificationInsteadOfRandomMenu()
+    {
+        using var db = CreateTestDbContext();
+        var (_, _, _, _, orchestrator, _) = BuildAgentStack(db);
+
+        var res = await orchestrator.ProcessChatAsync(
+            userId: 1,
+            userRole: "Customer",
+            request: new AIChatRequest { Message = "xyz123abc999 không liên quan" },
+            resolvedApiKey: null,
+            resolvedProvider: "Local",
+            resolvedModel: "local");
+
+        Assert.Contains("chưa tìm thấy", res.Reply, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(res.SuggestedDrinks);
+    }
+
+    // 15. Allergy safety filter excludes allergic ingredient completely
+    [Fact]
+    public async Task LocalAgent_AllergyExclusion_NeverSuggestsExcludedIngredient()
+    {
+        using var db = CreateTestDbContext();
+        db.Products.Add(new Product
+        {
+            Id = 99,
+            CategoryId = 1,
+            Name = "Trà chanh mật ong",
+            Slug = "tra-chanh-mat-ong",
+            Description = "Trà chanh tươi thanh mát",
+            BasePrice = 30000,
+            IsBestSeller = true,
+            IsActive = true,
+            StockStatus = 1,
+            ProductType = "DRINK"
+        });
+        await db.SaveChangesAsync();
+
+        var (_, _, _, _, orchestrator, _) = BuildAgentStack(db);
+        var res = await orchestrator.ProcessChatAsync(
+            userId: 1,
+            userRole: "Customer",
+            request: new AIChatRequest { Message = "Tôi bị dị ứng với chanh, gợi ý đồ uống giải nhiệt giúp tôi" },
+            resolvedApiKey: null,
+            resolvedProvider: "Local",
+            resolvedModel: "local");
+
+        Assert.NotEmpty(res.SuggestedDrinks);
+        Assert.DoesNotContain(res.SuggestedDrinks, d => d.Name.Contains("chanh", StringComparison.OrdinalIgnoreCase));
+    }
+
+    // 16. SkillLoaderService only injects archify prompt when user asks for diagrams/architecture
+    [Fact]
+    public void SkillLoaderService_OnlyInjectsArchifyWhenRelevant()
+    {
+        var loader = new SkillLoaderService();
+        var normalPromptSection = loader.BuildSkillsPromptSection("Gợi ý trà sữa ít ngọt dưới 40k");
+        Assert.Equal(string.Empty, normalPromptSection);
+    }
+
+    // 17. ToolRegistry sends deduplicated canonical tools to LLM and respects RBAC
+    [Fact]
+    public void ToolRegistry_BuildsSlimCanonicalOpenAiToolDeclarations_ByRole()
+    {
+        var registry = new ToolRegistry();
+        var customerTools = registry.BuildOpenAiToolsDeclaration("Customer");
+        var adminTools = registry.BuildOpenAiToolsDeclaration("Admin");
+
+        // Customer gets slim set (~13 tools) instead of bloated 31+ duplicate tools
+        Assert.InRange(customerTools.Count, 8, 16);
+        // Admin gets additional analytics & warehouse tools
+        Assert.True(adminTools.Count > customerTools.Count);
     }
 }
 
