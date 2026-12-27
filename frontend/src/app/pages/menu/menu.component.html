@@ -286,17 +286,17 @@
           </div>
 
           <!-- Price & Action button -->
-          <div class="pt-4 mt-3 border-t border-[#FAF7F2] flex items-center justify-between">
-            <div>
+          <div class="pt-4 mt-3 border-t border-[#FAF7F2] flex items-center justify-between gap-2">
+            <div class="shrink-0">
               <span class="text-base font-black text-[#6F4E37]">
                 {{ formatPrice(getProdPrice(p)) }}
               </span>
             </div>
 
-            <div class="flex items-center gap-1.5">
+            <div class="flex items-center justify-end gap-2">
               <a
                 [routerLink]="['/menu', getProdSlug(p)]"
-                class="px-2.5 py-1.5 rounded-xl border border-[#EFE6DC] text-[11px] font-bold text-[#6F4E37] hover:bg-[#FAF7F2] transition-colors"
+                class="px-3 py-1.5 rounded-xl border border-[#EFE6DC] text-[11px] font-bold text-[#6F4E37] hover:bg-[#FAF7F2] hover:border-[#6F4E37]/40 transition-colors inline-flex items-center justify-center whitespace-nowrap"
                 title="Xem giới thiệu, nguyên liệu & đánh giá"
               >
                 Chi tiết
@@ -304,27 +304,8 @@
 
               <button
                 type="button"
-                (click)="handleQuickAdd(p)"
-                [disabled]="addedId === getProdId(p)"
-                class="p-2 rounded-xl font-bold text-xs flex items-center justify-center transition-all"
-                [ngClass]="
-                  addedId === getProdId(p)
-                    ? 'bg-[#4E7D55] text-white scale-95'
-                    : 'bg-[#2D2522] text-white hover:bg-[#4A3324] shadow-sm active:scale-95'
-                "
-                title="Thêm vào giỏ hàng"
-              >
-                @if (addedId === getProdId(p)) {
-                  <lucide-icon name="check" class="w-4 h-4"></lucide-icon>
-                } @else {
-                  <lucide-icon name="plus" class="w-4 h-4"></lucide-icon>
-                }
-              </button>
-
-              <button
-                type="button"
                 (click)="handleQuickBuyNow(p)"
-                class="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-[#6F4E37] to-[#8B5A2B] text-white text-[11px] font-bold hover:brightness-110 shadow-sm flex items-center gap-1 active:scale-95 transition-all shrink-0"
+                class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#6F4E37] to-[#8B5A2B] text-white text-[11px] font-bold hover:brightness-110 shadow-sm inline-flex items-center justify-center gap-1 active:scale-95 transition-all shrink-0 whitespace-nowrap cursor-pointer"
                 title="Mua ngay lập tức"
               >
                 <lucide-icon name="zap" class="w-3 h-3 text-amber-300 fill-amber-300"></lucide-icon>

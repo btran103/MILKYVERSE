@@ -6,6 +6,12 @@ import { LucideAngularModule } from 'lucide-angular';
 import { Product, User } from '../../models';
 import { CommentItem } from './types';
 
+export interface ProductQuickOrderEvent {
+  product: Product;
+  sugarLevel: string;
+  iceLevel: string;
+}
+
 @Component({
   selector: 'app-product-detail-modal',
   standalone: true,
@@ -17,8 +23,8 @@ export class ProductDetailModalComponent {
   @Output() closeModal = new EventEmitter<void>();
   @Input() user: User | null = null;
   @Input() comments: CommentItem[] = [];
-  @Output() quickAdd = new EventEmitter<Product>();
-  @Output() quickBuyNow = new EventEmitter<Product>();
+  @Output() quickAdd = new EventEmitter<ProductQuickOrderEvent>();
+  @Output() quickBuyNow = new EventEmitter<ProductQuickOrderEvent>();
   @Input() dishReviewText = '';
   @Output() dishReviewTextChange = new EventEmitter<string>();
   @Input() dishReviewRating = 5;
@@ -27,6 +33,25 @@ export class ProductDetailModalComponent {
   @Output() dishReviewSubmit = new EventEmitter<void>();
 
   readonly stars = [1, 2, 3, 4, 5];
+  readonly sugarOptions = [
+    { value: '0%', label: '0% - Vị mộc mạc' },
+    { value: '30%', label: '30% - Thanh nhẹ' },
+    { value: '50%', label: '50% - Chuẩn vị (Ngon nhất)' },
+    { value: '70%', label: '70% - Ngọt dịu' },
+    { value: '100%', label: '100% - Ngọt đậm' },
+  ];
+  readonly iceOptions = ['0%', '30%', '50%', '70%', '100%'];
+
+  selectedSugar = '50%';
+  selectedIce = '70%';
+
+  selectSugar(level: string) {
+    this.selectedSugar = level;
+  }
+
+  selectIce(level: string) {
+    this.selectedIce = level;
+  }
 
   get prodName(): string {
     return this.selectedProduct?.Name ?? this.selectedProduct?.name ?? 'Trà sữa Signature';
@@ -56,13 +81,21 @@ export class ProductDetailModalComponent {
 
   handleQuickAdd() {
     if (!this.selectedProduct) return;
-    this.quickAdd.emit(this.selectedProduct);
+    this.quickAdd.emit({
+      product: this.selectedProduct,
+      sugarLevel: this.selectedSugar,
+      iceLevel: this.selectedIce,
+    });
     this.closeModal.emit();
   }
 
   handleQuickBuyNow() {
     if (!this.selectedProduct) return;
-    this.quickBuyNow.emit(this.selectedProduct);
+    this.quickBuyNow.emit({
+      product: this.selectedProduct,
+      sugarLevel: this.selectedSugar,
+      iceLevel: this.selectedIce,
+    });
     this.closeModal.emit();
   }
 

@@ -10,7 +10,10 @@ import { SignatureSectionComponent } from '../../components/home/signature-secti
 import { ReviewSectionComponent } from '../../components/home/review-section.component';
 import { CategorySectionComponent } from '../../components/home/category-section.component';
 import { PromoBannerComponent } from '../../components/home/promo-banner.component';
-import { ProductDetailModalComponent } from '../../components/home/product-detail-modal.component';
+import {
+  ProductDetailModalComponent,
+  ProductQuickOrderEvent,
+} from '../../components/home/product-detail-modal.component';
 import { CommentItem, INITIAL_COMMENTS } from '../../components/home/types';
 
 @Component({
@@ -99,7 +102,12 @@ export class HomeComponent implements OnInit {
     this.selectedProduct = null;
   }
 
-  handleQuickAdd(product: Product): void {
+  handleQuickAdd(input: Product | ProductQuickOrderEvent): void {
+    if (!input) return;
+    const isPayload = 'product' in input;
+    const product = isPayload ? input.product : input;
+    const sugarLevel = isPayload ? input.sugarLevel : '50%';
+    const iceLevel = isPayload ? input.iceLevel : '70%';
     if (!product) return;
     const prodId = product.Id ?? product.id;
     const prodName = product.Name ?? product.name ?? 'Trà sữa MilkyVerse';
@@ -113,8 +121,8 @@ export class HomeComponent implements OnInit {
       imageUrl: prodImage,
       itemType: type,
       size: type === 'DRINK' ? 'M' : 'Standard',
-      sugarLevel: type === 'DRINK' ? '50%' : undefined,
-      iceLevel: type === 'DRINK' ? '70%' : undefined,
+      sugarLevel: type === 'DRINK' ? sugarLevel : undefined,
+      iceLevel: type === 'DRINK' ? iceLevel : undefined,
       spicyLevel: type === 'FOOD' && product.spicyLevel ? `Cấp ${product.spicyLevel}` : undefined,
       unitPrice: prodPrice,
       quantity: 1,
@@ -133,7 +141,12 @@ export class HomeComponent implements OnInit {
     }
   }
 
-  handleQuickBuyNow(product: Product): void {
+  handleQuickBuyNow(input: Product | ProductQuickOrderEvent): void {
+    if (!input) return;
+    const isPayload = 'product' in input;
+    const product = isPayload ? input.product : input;
+    const sugarLevel = isPayload ? input.sugarLevel : '50%';
+    const iceLevel = isPayload ? input.iceLevel : '70%';
     if (!product) return;
     const prodId = product.Id ?? product.id;
     const prodName = product.Name ?? product.name ?? 'Trà sữa MilkyVerse';
@@ -147,8 +160,8 @@ export class HomeComponent implements OnInit {
       imageUrl: prodImage,
       itemType: type,
       size: type === 'DRINK' ? 'M' : 'Standard',
-      sugarLevel: type === 'DRINK' ? '50%' : undefined,
-      iceLevel: type === 'DRINK' ? '70%' : undefined,
+      sugarLevel: type === 'DRINK' ? sugarLevel : undefined,
+      iceLevel: type === 'DRINK' ? iceLevel : undefined,
       spicyLevel: type === 'FOOD' && product.spicyLevel ? `Cấp ${product.spicyLevel}` : undefined,
       unitPrice: prodPrice,
       quantity: 1,
