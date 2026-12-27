@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import {
+  ChangeDetectorRef,
   Component,
   ElementRef,
   OnDestroy,
@@ -42,6 +43,7 @@ export class AiBaristaWidgetComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private api = inject(ApiService);
   private cart = inject(CartService);
+  private cdr = inject(ChangeDetectorRef);
 
   @ViewChild('messagesEnd') messagesEnd?: ElementRef<HTMLDivElement>;
 
@@ -111,6 +113,7 @@ export class AiBaristaWidgetComponent implements OnInit, OnDestroy {
         .getAIStatus()
         .then((st) => {
           this.aiStatus = st;
+          this.cdr.detectChanges();
         })
         .catch(() => {});
     }
@@ -127,9 +130,11 @@ export class AiBaristaWidgetComponent implements OnInit, OnDestroy {
 
   showToast(text: string) {
     this.toastText = text;
+    this.cdr.detectChanges();
     setTimeout(() => {
       if (this.toastText === text) {
         this.toastText = null;
+        this.cdr.detectChanges();
       }
     }, 3000);
   }
@@ -148,6 +153,7 @@ export class AiBaristaWidgetComponent implements OnInit, OnDestroy {
     this.messages = [...this.messages, userMsg];
     this.inputMessage = '';
     this.loading = true;
+    this.cdr.detectChanges();
     this.scrollToBottom();
 
     try {
@@ -239,6 +245,7 @@ export class AiBaristaWidgetComponent implements OnInit, OnDestroy {
       ];
     } finally {
       this.loading = false;
+      this.cdr.detectChanges();
       this.scrollToBottom();
     }
   }
@@ -267,9 +274,11 @@ export class AiBaristaWidgetComponent implements OnInit, OnDestroy {
 
     if (success) {
       this.quickAddedId = id;
+      this.cdr.detectChanges();
       setTimeout(() => {
         if (this.quickAddedId === id) {
           this.quickAddedId = null;
+          this.cdr.detectChanges();
         }
       }, 2000);
     }

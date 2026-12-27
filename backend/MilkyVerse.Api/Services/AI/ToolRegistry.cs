@@ -68,6 +68,20 @@ public class ToolRegistry : IToolRegistry
 
         Register(new AIToolDefinition
         {
+            Name = "search_knowledge_base",
+            Category = "RAG",
+            Description = "Tra cứu kho tri thức RAG của MilkyVerse (Vector Cosine Similarity) về chính sách cửa hàng, giao hàng, thanh toán COD/SePay, hủy đơn, bảo quản, dinh dưỡng, dị ứng, hướng dẫn DIY và khuyến mãi.",
+            AllowedRoles = new HashSet<string>(AllRoles, StringComparer.OrdinalIgnoreCase),
+            Parameters = new Dictionary<string, AIToolParameterSchema>
+            {
+                ["query"] = new() { Type = "string", Description = "Câu hỏi hoặc chủ đề cần tra cứu" },
+                ["topK"] = new() { Type = "integer", Description = "Số đoạn tri thức tối đa (1..5)" }
+            },
+            RequiredParameters = new() { "query" }
+        });
+
+        Register(new AIToolDefinition
+        {
             Name = "search_menu",
             Category = "Product",
             Description = "Tìm kiếm thực đơn MilkyVerse (chỉ món IsActive). Lọc theo query, maxPrice, productType, noCaffeine, vegan, maxSpicyLevel, limit.",
@@ -668,6 +682,7 @@ public class ToolRegistry : IToolRegistry
     private static readonly HashSet<string> CanonicalLlmToolNames = new(StringComparer.OrdinalIgnoreCase)
     {
         // Core customer & ordering tools (concise, non-overlapping)
+        "search_knowledge_base",
         "search_menu",
         "get_product_detail",
         "list_toppings",

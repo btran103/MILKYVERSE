@@ -609,48 +609,118 @@
 
         @if (pType === 'DRINK') {
           <div class="space-y-2 pt-2">
-            <div class="p-3 rounded-2xl border border-[#EFE6DC] bg-[#FAF7F2] text-xs space-y-1">
+            <button
+              type="button"
+              (click)="selectedSugar = '0%'"
+              class="w-full text-left p-3 rounded-2xl text-xs space-y-1 transition-all cursor-pointer"
+              [ngClass]="
+                selectedSugar === '0%'
+                  ? 'border-2 border-[#6F4E37] bg-[#F7D6D0]/30 shadow-sm'
+                  : 'border border-[#EFE6DC] bg-[#FAF7F2] hover:border-[#6F4E37]/60'
+              "
+            >
               <div class="flex items-center justify-between">
                 <span class="font-extrabold text-[#6F4E37]">0% Đường (Không Đường)</span>
-                <span class="text-[10px] bg-white px-2 py-0.5 rounded-full font-bold text-[#786C65] border">Healthy</span>
+                <span
+                  class="text-[10px] px-2 py-0.5 rounded-full font-bold"
+                  [ngClass]="selectedSugar === '0%' ? 'bg-[#6F4E37] text-white' : 'bg-white text-[#786C65] border'"
+                >
+                  {{ selectedSugar === '0%' ? 'Đang chọn' : 'Healthy' }}
+                </span>
               </div>
               <p class="text-[11px] text-[#786C65]">Vị trà mộc mạc nguyên bản, hơi chát nhẹ đầu lưỡi và ngọt hậu thanh khiết.</p>
-            </div>
+            </button>
 
-            <div class="p-3 rounded-2xl border border-[#EFE6DC] bg-[#FAF7F2] text-xs space-y-1">
+            <button
+              type="button"
+              (click)="selectedSugar = '30%'"
+              class="w-full text-left p-3 rounded-2xl text-xs space-y-1 transition-all cursor-pointer"
+              [ngClass]="
+                selectedSugar === '30%'
+                  ? 'border-2 border-[#6F4E37] bg-[#F7D6D0]/30 shadow-sm'
+                  : 'border border-[#EFE6DC] bg-[#FAF7F2] hover:border-[#6F4E37]/60'
+              "
+            >
               <div class="flex items-center justify-between">
                 <span class="font-extrabold text-[#6F4E37]">30% Đường (Ít Ngọt)</span>
-                <span class="text-[10px] bg-white px-2 py-0.5 rounded-full font-bold text-[#786C65] border">Thanh Nhẹ</span>
+                <span
+                  class="text-[10px] px-2 py-0.5 rounded-full font-bold"
+                  [ngClass]="selectedSugar === '30%' ? 'bg-[#6F4E37] text-white' : 'bg-white text-[#786C65] border'"
+                >
+                  {{ selectedSugar === '30%' ? 'Đang chọn' : 'Thanh Nhẹ' }}
+                </span>
               </div>
               <p class="text-[11px] text-[#786C65]">Vị ngọt dịu nhẹ thoang thoảng, giữ trọn 100% nốt hương hoa của lá trà tươi.</p>
-            </div>
+            </button>
 
-            <div class="p-3.5 rounded-2xl border-2 border-[#6F4E37] bg-[#F7D6D0]/30 text-xs space-y-1 shadow-sm">
+            <button
+              type="button"
+              (click)="selectedSugar = '50%'"
+              class="w-full text-left p-3.5 rounded-2xl text-xs space-y-1 transition-all cursor-pointer"
+              [ngClass]="
+                selectedSugar === '50%'
+                  ? 'border-2 border-[#6F4E37] bg-[#F7D6D0]/30 shadow-sm'
+                  : 'border border-[#EFE6DC] bg-[#FAF7F2] hover:border-[#6F4E37]/60'
+              "
+            >
               <div class="flex items-center justify-between">
                 <span class="font-black text-[#6F4E37] flex items-center gap-1.5">
                   <lucide-icon name="sparkles" class="w-3.5 h-3.5 text-[#C5A059]"></lucide-icon>
                   50% Đường (Khuyên Dùng)
                 </span>
-                <span class="text-[10px] bg-[#6F4E37] text-white px-2 py-0.5 rounded-full font-bold">Chuẩn MilkyVerse</span>
+                <span
+                  class="text-[10px] px-2 py-0.5 rounded-full font-bold"
+                  [ngClass]="selectedSugar === '50%' ? 'bg-[#6F4E37] text-white' : 'bg-white text-[#786C65] border'"
+                >
+                  {{ selectedSugar === '50%' ? 'Đang chọn • Chuẩn MilkyVerse' : 'Chuẩn MilkyVerse' }}
+                </span>
               </div>
               <p class="text-[11px] text-[#2D2522] font-medium">Tỷ lệ vàng cân bằng hoàn mỹ giữa vị đậm đà của cốt trà và vị béo ngậy thanh trùng.</p>
-            </div>
+            </button>
 
-            <div class="p-3 rounded-2xl border border-[#EFE6DC] bg-[#FAF7F2] text-xs space-y-1">
+            <button
+              type="button"
+              (click)="selectedSugar = '70%'"
+              class="w-full text-left p-3 rounded-2xl text-xs space-y-1 transition-all cursor-pointer"
+              [ngClass]="
+                selectedSugar === '70%'
+                  ? 'border-2 border-[#6F4E37] bg-[#F7D6D0]/30 shadow-sm'
+                  : 'border border-[#EFE6DC] bg-[#FAF7F2] hover:border-[#6F4E37]/60'
+              "
+            >
               <div class="flex items-center justify-between">
                 <span class="font-extrabold text-[#6F4E37]">70% Đường</span>
-                <span class="text-[10px] bg-white px-2 py-0.5 rounded-full font-bold text-[#786C65] border">Ngọt Dịu</span>
+                <span
+                  class="text-[10px] px-2 py-0.5 rounded-full font-bold"
+                  [ngClass]="selectedSugar === '70%' ? 'bg-[#6F4E37] text-white' : 'bg-white text-[#786C65] border'"
+                >
+                  {{ selectedSugar === '70%' ? 'Đang chọn' : 'Ngọt Dịu' }}
+                </span>
               </div>
               <p class="text-[11px] text-[#786C65]">Vị ngọt êm ái, béo ngậy hài hòa rất dễ uống cho mọi lứa tuổi.</p>
-            </div>
+            </button>
 
-            <div class="p-3 rounded-2xl border border-[#EFE6DC] bg-[#FAF7F2] text-xs space-y-1">
+            <button
+              type="button"
+              (click)="selectedSugar = '100%'"
+              class="w-full text-left p-3 rounded-2xl text-xs space-y-1 transition-all cursor-pointer"
+              [ngClass]="
+                selectedSugar === '100%'
+                  ? 'border-2 border-[#6F4E37] bg-[#F7D6D0]/30 shadow-sm'
+                  : 'border border-[#EFE6DC] bg-[#FAF7F2] hover:border-[#6F4E37]/60'
+              "
+            >
               <div class="flex items-center justify-between">
                 <span class="font-extrabold text-[#6F4E37]">100% Đường (Đậm Đà)</span>
-                <span class="text-[10px] bg-white px-2 py-0.5 rounded-full font-bold text-[#786C65] border">Truyền Thống</span>
+                <span
+                  class="text-[10px] px-2 py-0.5 rounded-full font-bold"
+                  [ngClass]="selectedSugar === '100%' ? 'bg-[#6F4E37] text-white' : 'bg-white text-[#786C65] border'"
+                >
+                  {{ selectedSugar === '100%' ? 'Đang chọn' : 'Truyền Thống' }}
+                </span>
               </div>
               <p class="text-[11px] text-[#786C65]">Dành cho tín đồ hảo ngọt, ngon nhất khi uống cùng nhiều đá lạnh tan dần.</p>
-            </div>
+            </button>
           </div>
         } @else {
           <div class="space-y-3 pt-2 text-xs text-[#786C65]">

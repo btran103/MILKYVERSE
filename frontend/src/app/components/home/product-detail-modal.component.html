@@ -56,17 +56,51 @@
 
           <p class="text-xs text-[#786C65] leading-relaxed">{{ prodDesc }}</p>
 
-          <!-- Cẩm nang mức độ đường uống -->
-          <div class="p-3.5 rounded-2xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs space-y-1.5">
-            <div class="flex items-center gap-2 font-bold text-[#6F4E37]">
-              <lucide-icon name="coffee" class="w-4 h-4"></lucide-icon>
-              <span>Mức Độ Đường Uống Khuyên Dùng:</span>
+          <!-- Chọn mức độ đường & đá -->
+          <div class="p-3.5 rounded-2xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs space-y-3">
+            <div class="space-y-1.5">
+              <div class="flex items-center gap-2 font-bold text-[#6F4E37]">
+                <lucide-icon name="coffee" class="w-4 h-4"></lucide-icon>
+                <span>Chọn Mức Độ Đường:</span>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                @for (opt of sugarOptions; track opt.value) {
+                  <button
+                    type="button"
+                    (click)="selectSugar(opt.value)"
+                    class="p-1.5 rounded-lg border text-left transition-all cursor-pointer"
+                    [ngClass]="
+                      selectedSugar === opt.value
+                        ? 'bg-[#6F4E37] text-white border-[#6F4E37] font-bold shadow-xs'
+                        : 'bg-white text-[#786C65] border-[#EFE6DC] hover:border-[#6F4E37] hover:text-[#2D2522]'
+                    "
+                  >
+                    {{ opt.label }}
+                  </button>
+                }
+              </div>
             </div>
-            <div class="grid grid-cols-2 gap-1.5 text-[11px] text-[#786C65]">
-              <span class="bg-white p-1.5 rounded-lg border">0% - Vị mộc mạc</span>
-              <span class="bg-white p-1.5 rounded-lg border">30% - Thanh nhẹ</span>
-              <span class="bg-[#6F4E37] text-white p-1.5 rounded-lg font-bold">50% - Chuẩn vị (Ngon nhất)</span>
-              <span class="bg-white p-1.5 rounded-lg border">70% - Ngọt dịu</span>
+
+            <div class="space-y-1.5">
+              <div class="flex items-center gap-2 font-bold text-[#6F4E37]">
+                <span>Chọn Mức Đá:</span>
+              </div>
+              <div class="grid grid-cols-5 gap-1.5 text-[11px]">
+                @for (ice of iceOptions; track ice) {
+                  <button
+                    type="button"
+                    (click)="selectIce(ice)"
+                    class="py-1.5 rounded-lg border text-center transition-all cursor-pointer"
+                    [ngClass]="
+                      selectedIce === ice
+                        ? 'bg-[#6F4E37] text-white border-[#6F4E37] font-bold shadow-xs'
+                        : 'bg-white text-[#786C65] border-[#EFE6DC] hover:border-[#6F4E37] hover:text-[#2D2522]'
+                    "
+                  >
+                    {{ ice }}
+                  </button>
+                }
+              </div>
             </div>
           </div>
 

@@ -283,8 +283,10 @@ public class AIAgentTests
         var toolExec = new ToolExecutionService(db, registry, diyService, orderService, sePayService, convService, NullLogger<ToolExecutionService>.Instance);
         var mockGemini = new MockGeminiService();
 
+        var ragService = new RagKnowledgeService(db, NullLogger<RagKnowledgeService>.Instance);
         var agentTools = new List<IAgentTool>
         {
+            new SearchKnowledgeBaseTool(ragService),
             new SearchMenuTool(productService),
             new GetProductDetailTool(productService),
             new ListToppingsTool(productService),
@@ -295,7 +297,7 @@ public class AIAgentTests
             new AddToCartTool(db)
         };
 
-        var orchestrator = new MilkyAIOrchestrator(db, mockGemini, registry, toolExec, convService, NullLogger<MilkyAIOrchestrator>.Instance, agentTools);
+        var orchestrator = new MilkyAIOrchestrator(db, mockGemini, registry, toolExec, convService, NullLogger<MilkyAIOrchestrator>.Instance, agentTools, null, ragService);
 
         return (registry, convService, toolExec, mockGemini, orchestrator, agentTools);
     }
@@ -783,11 +785,10 @@ public class AIAgentTests
         Assert.Contains(res.SuggestedDrinks, d => d.ProductId == 2);
     }
 
-    // 13. Conversational intents (greeting, thanks, store info) answer directly without dumping random drinks
+    // 13. Conversational intents (greeting, thanks, identity) answer directly without dumping random drinks
     [Theory]
     [InlineData("Xin chào")]
     [InlineData("Cảm ơn Milky nhé")]
-    [InlineData("Quán mở cửa mấy giờ?")]
     [InlineData("Bạn là ai?")]
     public async Task LocalAgent_ConversationalIntents_RespondDirectlyWithoutDumpingMenu(string prompt)
     {
@@ -880,6 +881,91 @@ public class AIAgentTests
         Assert.InRange(customerTools.Count, 8, 16);
         // Admin gets additional analytics & warehouse tools
         Assert.True(adminTools.Count > customerTools.Count);
+    }
+
+    // 18. Cold weather + "30 đá" + "giá 50 trở xuống" parses maxPrice=50000, ignores "30 đá" as price, and excludes cold soda
+    [Fact]
+    public async Task LocalAgent_ColdWeatherWithIceLevelAndPriceCap_ParsesPriceCorrectlyAndExcludesSoda()
+    {
+        using var db = CreateTestDbContext();
+        var (_, _, _, _, orchestrator, _) = BuildAgentStack(db);
+
+        var res = await orchestrator.ProcessChatAsync(
+            userId: 1,
+            userRole: "Customer",
+            request: new AIChatRequest { Message = "trời đang lạnh có loại nào tầm 30 đá già 50 trở xuống ko" },
+            resolvedApiKey: null,
+            resolvedProvider: "Local",
+            resolvedModel: "local");
+
+        Assert.NotEmpty(res.SuggestedDrinks);
+        Assert.All(res.SuggestedDrinks, d => Assert.True(d.EstimatedPrice <= 50000));
+        Assert.All(res.SuggestedDrinks, d => Assert.Contains("30%", d.IceRecommend));
+        Assert.DoesNotContain(res.SuggestedDrinks, d => d.Name.Contains("Soda", StringComparison.OrdinalIgnoreCase));
+    }
+
+    // 19. RAG Knowledge Service indexes documents/chunks/embeddings and retrieves relevant policy via cosine similarity
+    [Fact]
+    public async Task RagKnowledgeService_IndexesDocumentsAndRetrievesRelevantChunks()
+    {
+        using var db = CreateTestDbContext();
+        var rag = new RagKnowledgeService(db, NullLogger<RagKnowledgeService>.Instance);
+
+        var status = await rag.GetStatusAsync();
+        Assert.True(status.Enabled);
+        Assert.True(status.DocumentCount >= 5);
+        Assert.True(status.ChunkCount >= 9);
+        Assert.Equal(status.ChunkCount, status.EmbeddingCount);
+        Assert.True(status.FaqCount >= 4);
+
+        var policyHits = await rag.RetrieveAsync("Chính sách đổi trả và hủy đơn hàng như thế nào?", topK: 3);
+        Assert.NotEmpty(policyHits);
+        Assert.Contains(policyHits, h => h.Content.Contains("hủy đơn", StringComparison.OrdinalIgnoreCase) || h.Content.Contains("đổi mới", StringComparison.OrdinalIgnoreCase));
+
+        var storeHits = await rag.RetrieveAsync("Quán mở cửa mấy giờ và phí ship bao nhiêu?", topK: 2);
+        Assert.NotEmpty(storeHits);
+        Assert.Contains(storeHits, h => h.Content.Contains("08:00", StringComparison.OrdinalIgnoreCase));
+    }
+
+    // 20. Orchestrator uses RAG to answer store policy & FAQ questions with rag_search tool log
+    [Fact]
+    public async Task Orchestrator_PolicyQuestion_UsesRagSearchWithoutDumpingRandomDrinks()
+    {
+        using var db = CreateTestDbContext();
+        var (_, _, _, _, orchestrator, _) = BuildAgentStack(db);
+
+        var res = await orchestrator.ProcessChatAsync(
+            userId: 1,
+            userRole: "Customer",
+            request: new AIChatRequest { Message = "Chính sách đổi trả và bảo quản trà sữa thế nào?" },
+            resolvedApiKey: null,
+            resolvedProvider: "Local",
+            resolvedModel: "local");
+
+        Assert.Contains(res.ExecutedTools, t => t.ToolName == "rag_search");
+        Assert.Contains("RAG", res.Reply, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(res.SuggestedDrinks);
+    }
+
+    // 21. Ordering "30 đá" (without % sign) sets IceLevel = "30%" accurately and keeps SugarLevel = "50%"
+    [Fact]
+    public async Task LocalAgent_OrderWith30IceWithoutPercent_SetsExact30PercentIce()
+    {
+        using var db = CreateTestDbContext();
+        var (_, _, _, _, orchestrator, _) = BuildAgentStack(db);
+
+        var res = await orchestrator.ProcessChatAsync(
+            userId: 1,
+            userRole: "Customer",
+            request: new AIChatRequest { Message = "đặt cho tui 1 ly trà sữa truyền thống 30 đá" },
+            resolvedApiKey: null,
+            resolvedProvider: "Local",
+            resolvedModel: "local");
+
+        Assert.NotNull(res.CartAction);
+        Assert.Single(res.CartAction!.CurrentCart);
+        Assert.Equal("30%", res.CartAction.CurrentCart[0].IceLevel);
+        Assert.Equal("50%", res.CartAction.CurrentCart[0].SugarLevel);
     }
 }
 

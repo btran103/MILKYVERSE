@@ -18,7 +18,8 @@ public class MenuPage {
     private final By searchInput = By.cssSelector("input[name='searchQuery']");
     private final By searchSubmitBtn = By.cssSelector("form button[type='submit']");
     private final By productCards = By.cssSelector("div.group.bg-white.rounded-3xl");
-    private final By quickAddButtons = By.cssSelector("button[title='Thêm vào giỏ hàng']");
+    private final By detailLinks = By.xpath("//a[normalize-space(.)='Chi tiết']");
+    private final By addToCartOnDetailBtn = By.xpath("//button[contains(normalize-space(.), 'Thêm Vào Giỏ Hàng')]");
     private final By emptyState = By.xpath("//h3[contains(normalize-space(.), 'Không tìm thấy món nào phù hợp')]");
     private final By priceSelect = By.xpath("//span[contains(., 'Mức giá')]/following-sibling::select");
     private final By sortSelect = By.xpath("//span[contains(., 'Sắp xếp')]/following-sibling::select");
@@ -64,11 +65,12 @@ public class MenuPage {
     }
 
     public void quickAddFirstProduct() {
-        List<WebElement> buttons = wait.until(ExpectedConditions.presenceOfAllElementsLocatedBy(quickAddButtons));
-        if (buttons.isEmpty()) {
-            throw new IllegalStateException("No quick-add buttons found on Menu page.");
+        List<WebElement> links = wait.until(ExpectedConditions.presenceOfAllElementsLocatedBy(detailLinks));
+        if (links.isEmpty()) {
+            throw new IllegalStateException("No product detail links found on Menu page.");
         }
-        wait.until(ExpectedConditions.elementToBeClickable(buttons.get(0))).click();
+        wait.until(ExpectedConditions.elementToBeClickable(links.get(0))).click();
+        wait.until(ExpectedConditions.elementToBeClickable(addToCartOnDetailBtn)).click();
     }
 
     public boolean isEmptyStateVisible() {

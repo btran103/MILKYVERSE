@@ -37,6 +37,10 @@ public class MilkyVerseDbContext : DbContext
     public DbSet<ProductReview> ProductReviews => Set<ProductReview>();
     public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<AIKnowledgeDocument> AIKnowledgeDocuments => Set<AIKnowledgeDocument>();
+    public DbSet<AIKnowledgeChunk> AIKnowledgeChunks => Set<AIKnowledgeChunk>();
+    public DbSet<AIEmbedding> AIEmbeddings => Set<AIEmbedding>();
+    public DbSet<AIFaq> AIFaqs => Set<AIFaq>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

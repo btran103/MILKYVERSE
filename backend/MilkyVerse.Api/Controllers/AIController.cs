@@ -18,19 +18,22 @@ public class AIController : ControllerBase
     private readonly IToolRegistry _toolRegistry;
     private readonly IAuditLogService? _auditLog;
     private readonly ISkillLoaderService? _skillLoader;
+    private readonly IRagKnowledgeService? _ragService;
 
     public AIController(
         IAIBaristaService aiService,
         IConversationService conversationService,
         IToolRegistry toolRegistry,
         IAuditLogService? auditLog = null,
-        ISkillLoaderService? skillLoader = null)
+        ISkillLoaderService? skillLoader = null,
+        IRagKnowledgeService? ragService = null)
     {
         _aiService = aiService;
         _conversationService = conversationService;
         _toolRegistry = toolRegistry;
         _auditLog = auditLog;
         _skillLoader = skillLoader;
+        _ragService = ragService;
     }
 
     private (int? UserId, string Role) GetCurrentUserIdentity()
@@ -51,6 +54,29 @@ public class AIController : ControllerBase
     {
         var result = await _aiService.GetStatusAsync();
         return Ok(result);
+    }
+
+    [HttpGet("rag/status")]
+    public async Task<IActionResult> GetRagStatus()
+    {
+        if (_ragService == null)
+        {
+            return Ok(ApiResponse<object>.Ok(new { enabled = false }));
+        }
+        var status = await _ragService.GetStatusAsync();
+        return Ok(ApiResponse<RagStatusDto>.Ok(status));
+    }
+
+    [HttpPost("rag/reindex")]
+    [Authorize(Policy = AuthPolicies.AdminOnly)]
+    public async Task<IActionResult> ReindexRag()
+    {
+        if (_ragService == null)
+        {
+            return BadRequest(ApiResponse<object>.Fail("RAG service chưa được kích hoạt."));
+        }
+        var status = await _ragService.ReindexKnowledgeBaseAsync();
+        return Ok(ApiResponse<RagStatusDto>.Ok(status, "Đã lập chỉ mục lại kho tri thức RAG thành công."));
     }
 
     [HttpGet("skills")]

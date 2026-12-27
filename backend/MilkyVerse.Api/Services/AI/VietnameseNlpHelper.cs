@@ -50,7 +50,8 @@ public static class VietnameseNlpHelper
         "nhat", "nhieu", "it", "xem", "danh", "sach", "nhung", "cac", "cai", "nay", "kia", "do", "day",
         "ve", "vi", "huong", "mui", "kieu", "the", "nao", "bao", "nhieu", "dat", "mua", "them", "lay",
         "vs", "di", "ung", "kieng", "tranh", "ghet", "nhung", "nen", "thi", "gio", "con", "du", "thay",
-        "nguoi", "minh", "ban", "khach", "uong", "nuoc", "do", "mon", "thuc", "lien", "quan", "chua", "dung", "ne", "tru"
+        "nguoi", "minh", "ban", "khach", "uong", "nuoc", "do", "mon", "thuc", "lien", "quan", "chua", "dung", "ne", "tru",
+        "lanh", "nong", "am", "da", "duong", "tro", "xuong", "len", "size", "thoi", "tiet", "sang", "trua", "chieu", "toi", "dem"
     };
 
     /// <summary>
@@ -103,7 +104,7 @@ public static class VietnameseNlpHelper
             MaxPrice = maxPrice,
             NoCaffeine = ContainsAny(ascii, "khong caffeine", "ko caffeine", "mat ngu", "kho ngu", "buoi toi", "tre em", "ba bau", "khong tra"),
             VeganOrNoMilk = ContainsAny(ascii, "thuan chay", "vegan", "an chay", "khong sua", "ko sua", "lactose", "yen mach", "hanh nhan", "eat clean", "an kieng", "giam can"),
-            WarmOrNoIce = ContainsAny(ascii, "bi ho", "dau hong", "rat co", "viem hong", "khan tieng", "cam lanh", "uong am", "khong da", "ko da", "troi lanh"),
+            WarmOrNoIce = ContainsAny(ascii, "bi ho", "dau hong", "rat co", "viem hong", "khan tieng", "cam lanh", "uong am", "uong nong", "khong da", "ko da", "troi lanh", "troi dang lanh", "lanh qua", "mua lanh"),
             LowSugar = ContainsAny(ascii, "it ngot", "it duong", "khong duong", "ko duong", "an kieng", "giam can", "eat clean"),
             CoolingOrFruity = ContainsAny(ascii, "mat lanh", "thanh mat", "giai nhiet", "giai khat", "troi nong", "oi buc", "chua ngot", "trai cay", "thanh nhiet"),
             CreamyOrCheese = ContainsAny(ascii, "beo ngay", "kem cheese", "macchiato", "kem muoi", "kem trung", "pho mai"),
@@ -354,6 +355,24 @@ public static class VietnameseNlpHelper
             if (vegan.Any()) candidates = vegan;
         }
 
+        if (intent.WarmOrNoIce)
+        {
+            var warmFriendly = candidates.Where(p =>
+            {
+                var s = (p.Slug ?? "").ToLowerInvariant();
+                var d = RemoveDiacritics(p.Description);
+                var c = RemoveDiacritics(p.Category?.Name ?? "");
+                return !s.Contains("soda") &&
+                       !s.Contains("da-xay") &&
+                       !s.Contains("frappe") &&
+                       !c.Contains("soda") &&
+                       !c.Contains("da xay") &&
+                       !d.Contains("lanh buot") &&
+                       !d.Contains("sui bot");
+            }).ToList();
+            if (warmFriendly.Any()) candidates = warmFriendly;
+        }
+
         var candidateList = candidates.ToList();
         var scored = new List<(Product Product, int Score, string MatchReason)>();
 
@@ -395,10 +414,10 @@ public static class VietnameseNlpHelper
             var slugStr = (p.Slug ?? "").ToLowerInvariant();
             if (intent.WarmOrNoIce && p.ProductType == "DRINK")
             {
-                if (slugStr.Contains("cam-sa") || slugStr.Contains("mat-ong") || slugStr.Contains("tac") || slugStr.Contains("chanh") || slugStr.Contains("cam") || slugStr.Contains("hoa-cuc") || slugStr.Contains("sua-tuoi"))
+                if (slugStr.Contains("cam-sa") || slugStr.Contains("mat-ong") || slugStr.Contains("tac") || slugStr.Contains("chanh") || slugStr.Contains("cam") || slugStr.Contains("hoa-cuc") || slugStr.Contains("sua-tuoi") || slugStr.Contains("cacao") || slugStr.Contains("tra-sua") || slugStr.Contains("o-long"))
                 {
                     score += 20;
-                    reason = "Thanh ấm cổ họng, khuyên dùng 0% đá (pha ấm)";
+                    reason = "Dịu ấm, phù hợp trời lạnh (khuyên chọn ít đá / uống ấm)";
                 }
             }
 
@@ -438,9 +457,9 @@ public static class VietnameseNlpHelper
                 }
             }
 
-            if (intent.MeaningfulKeywords.Count == 0 && (intent.ExcludedKeywords.Any() || intent.MinPrice.HasValue || intent.MaxPrice.HasValue || intent.NoCaffeine || intent.VeganOrNoMilk || !string.IsNullOrWhiteSpace(intent.ProductType)))
+            if (intent.MeaningfulKeywords.Count == 0 && (intent.ExcludedKeywords.Any() || intent.MinPrice.HasValue || intent.MaxPrice.HasValue || intent.NoCaffeine || intent.VeganOrNoMilk || intent.WarmOrNoIce || intent.LowSugar || intent.CoolingOrFruity || intent.CreamyOrCheese || intent.EnergyOrCaffeine || !string.IsNullOrWhiteSpace(intent.ProductType)))
             {
-                // Pure filter / allergy query (e.g. "dị ứng với chanh uống gì được?" or "đồ uống từ 25k đến 40k")
+                // Pure filter / weather / allergy query (e.g. "trời đang lạnh giá 50 trở xuống")
                 score += p.IsBestSeller ? 8 : 5;
                 if (intent.ExcludedKeywords.Any())
                 {
@@ -494,7 +513,13 @@ public static class VietnameseNlpHelper
             if (!decimal.TryParse(rawNum, out var val)) continue;
 
             var afterIdx = m.Index + m.Length;
-            if (afterIdx < ascii.Length && ascii[afterIdx] == '%') continue;
+            var restAfter = afterIdx < ascii.Length ? ascii[afterIdx..].TrimStart() : "";
+            // Skip percentages, ice/sugar levels, and item counts (e.g. "30 đá", "50% đường", "2 ly")
+            if (restAfter.StartsWith("%") ||
+                Regex.IsMatch(restAfter, @"^(da|duong|ly|coc|phan|suat|cap)\b"))
+            {
+                continue;
+            }
 
             if (val < 1000)
             {
@@ -502,7 +527,12 @@ public static class VietnameseNlpHelper
                 {
                     val *= 1000;
                 }
-                else if (val >= 15 && val <= 300 && (ascii.Contains("nghin") || ascii.Contains("ngan") || ascii.Contains("ngin") || ascii.Contains("->") || ascii.Contains("tu ") || ascii.Contains("den ") || ascii.Contains("toi ") || ascii.Contains("duoi ")))
+                else if (val >= 15 && val <= 300 && (
+                    ascii.Contains("nghin") || ascii.Contains("ngan") || ascii.Contains("ngin") ||
+                    ascii.Contains("->") || ascii.Contains("tu ") || ascii.Contains("den ") ||
+                    ascii.Contains("toi ") || ascii.Contains("duoi ") || ascii.Contains("tro xuong") ||
+                    ascii.Contains("tro len") || ascii.Contains("gia ") || ascii.Contains("tam ") ||
+                    ascii.Contains("toi da") || ascii.Contains("khong qua")))
                 {
                     val *= 1000;
                 }
@@ -695,24 +725,43 @@ public static class VietnameseNlpHelper
                clauseAscii.Contains("binh thuong");
     }
 
+    public static string ExtractIceLevel(string ascii, string defaultIce = "70%")
+    {
+        if (string.IsNullOrWhiteSpace(ascii)) return defaultIce;
+
+        if (Regex.IsMatch(ascii, @"\b(0\s*%?\s*da|da\s*0\s*%?|khong\s+da|ko\s+da|k\s+da|uong\s+am|uong\s+nong)\b")) return "0%";
+        if (Regex.IsMatch(ascii, @"\b(30\s*%?\s*da|da\s*30\s*%?|it\s+da)\b")) return "30%";
+        if (Regex.IsMatch(ascii, @"\b(50\s*%?\s*da|da\s*50\s*%?|da\s+vua|nua\s+da)\b")) return "50%";
+        if (Regex.IsMatch(ascii, @"\b(70\s*%?\s*da|da\s*70\s*%?)\b")) return "70%";
+        if (Regex.IsMatch(ascii, @"\b(100\s*%?\s*da|da\s*100\s*%?|nhieu\s+da|full\s+da)\b")) return "100%";
+
+        return defaultIce;
+    }
+
+    public static string ExtractSugarLevel(string ascii, string defaultSugar = "50%")
+    {
+        if (string.IsNullOrWhiteSpace(ascii)) return defaultSugar;
+
+        // Strip ice-level mentions first so "30% đá" or "30 đá" never pollutes sugar detection
+        var withoutIce = Regex.Replace(ascii, @"\b(?:0|30|50|70|100)\s*%?\s*da\b|\bda\s*(?:0|30|50|70|100)\s*%?\b", " ");
+
+        if (Regex.IsMatch(withoutIce, @"\b(0\s*%?\s*duong|duong\s*0\s*%?|0%|khong\s+duong|ko\s+duong|khong\s+ngot)\b")) return "0%";
+        if (Regex.IsMatch(withoutIce, @"\b(30\s*%?\s*duong|duong\s*30\s*%?|30%|it\s+duong|it\s+ngot)\b")) return "30%";
+        if (Regex.IsMatch(withoutIce, @"\b(50\s*%?\s*duong|duong\s*50\s*%?|50%|duong\s+vua|ngot\s+vua)\b")) return "50%";
+        if (Regex.IsMatch(withoutIce, @"\b(70\s*%?\s*duong|duong\s*70\s*%?|70%|ngot\s+diu)\b")) return "70%";
+        if (Regex.IsMatch(withoutIce, @"\b(100\s*%?\s*duong|duong\s*100\s*%?|100%|binh\s+thuong|chuan\s+vi|nhieu\s+duong)\b")) return "100%";
+
+        return defaultSugar;
+    }
+
     private static ParsedCartItemClause BuildClauseItem(string clauseText, Product product)
     {
         var ascii = RemoveDiacritics(clauseText);
 
         int qty = ExtractClauseQuantity(ascii);
         string size = Regex.IsMatch(ascii, @"\bsize\s*l\b|\bly\s*lon\b") ? "L" : "M";
-
-        string sugar = "50%";
-        if (ascii.Contains("0%") || ascii.Contains("khong duong") || ascii.Contains("khong ngot")) sugar = "0%";
-        else if (ascii.Contains("30%") || ascii.Contains("it duong") || ascii.Contains("it ngot")) sugar = "30%";
-        else if (ascii.Contains("70%") || ascii.Contains("ngot diu")) sugar = "70%";
-        else if (ascii.Contains("100%") || ascii.Contains("binh thuong") || ascii.Contains("chuan vi") || ascii.Contains("nhieu duong")) sugar = "100%";
-
-        string ice = "70%";
-        if (ascii.Contains("0% da") || ascii.Contains("khong da") || ascii.Contains("uong am") || ascii.Contains("nong")) ice = "0%";
-        else if (ascii.Contains("30% da") || ascii.Contains("it da")) ice = "30%";
-        else if (ascii.Contains("50% da") || ascii.Contains("da vua")) ice = "50%";
-        else if (ascii.Contains("100% da") || ascii.Contains("nhieu da")) ice = "100%";
+        string sugar = ExtractSugarLevel(ascii, "50%");
+        string ice = ExtractIceLevel(ascii, "70%");
 
         string spicy = "Không cay";
         var spicyMatch = Regex.Match(ascii, @"cap\s*(\d)");

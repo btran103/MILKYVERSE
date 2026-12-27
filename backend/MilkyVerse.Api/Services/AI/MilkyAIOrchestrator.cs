@@ -32,6 +32,7 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
     private readonly ILogger<MilkyAIOrchestrator> _logger;
     private readonly Dictionary<string, IAgentTool> _diAgentTools;
     private readonly ISkillLoaderService? _skillLoader;
+    private readonly IRagKnowledgeService? _ragService;
 
     public MilkyAIOrchestrator(
         MilkyVerseDbContext db,
@@ -41,7 +42,8 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
         IConversationService conversationService,
         ILogger<MilkyAIOrchestrator> logger,
         IEnumerable<IAgentTool>? agentTools = null,
-        ISkillLoaderService? skillLoader = null)
+        ISkillLoaderService? skillLoader = null,
+        IRagKnowledgeService? ragService = null)
     {
         _db = db;
         _geminiService = geminiService;
@@ -52,6 +54,7 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
         _diAgentTools = (agentTools ?? Enumerable.Empty<IAgentTool>())
             .ToDictionary(t => t.Name, t => t, StringComparer.OrdinalIgnoreCase);
         _skillLoader = skillLoader;
+        _ragService = ragService;
     }
 
     public async Task<AIChatResponse> ProcessChatAsync(
@@ -139,6 +142,9 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
             : "Giỏ hàng đang trống";
 
         var skillsSection = _skillLoader?.BuildSkillsPromptSection(request.Message);
+        var ragSection = _ragService != null
+            ? await _ragService.BuildRagPromptContextAsync(request.Message, topK: 3, cancellationToken)
+            : string.Empty;
         var systemPrompt = MilkySystemPrompt.Build(
             effectiveRole,
             user?.FullName,
@@ -146,7 +152,8 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
             activeMenuCount,
             activeToppingCount,
             cartSummary,
-            skillsSection);
+            skillsSection,
+            ragSection);
 
         AIChatResponse finalResponse;
 
@@ -415,8 +422,30 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
             return BuildFinalChatResponse(execContext, replyBuilder.ToString().Trim(), !isFallback, "MilkyVerse Local Agent Engine", apiError);
         }
 
-        if (ContainsAny(ascii, "gio mo cua", "may gio mo cua", "may gio dong cua", "mo cua may gio", "phi ship", "giao hang mat bao lau", "co giao hang khong", "co ship khong", "dia chi quan", "quan o dau", "cach dat hang"))
+        if (ContainsAny(ascii, "gio mo cua", "may gio mo cua", "may gio dong cua", "mo cua may gio", "phi ship", "giao hang mat bao lau", "co giao hang khong", "co ship khong", "dia chi quan", "quan o dau", "cach dat hang", "chinh sach", "doi tra", "bao quan", "bao hanh", "huy don", "tich diem", "loyalty", "hang thanh vien", "qua 15 phut"))
         {
+            if (_ragService != null)
+            {
+                var ragHits = await _ragService.RetrieveAsync(message, topK: 2, minScore: 0.18, ct);
+                if (ragHits.Count > 0)
+                {
+                    execContext.ExecutedTools.Add(new AIToolExecutionLogDto
+                    {
+                        ToolName = "rag_search",
+                        ArgumentsJson = JsonSerializer.Serialize(new { query = message, topK = 2 }),
+                        ResultSummary = $"Truy xuất RAG tìm thấy {ragHits.Count} nguồn tri thức (độ tương đồng {ragHits[0].Score:0.00}).",
+                        Success = true
+                    });
+
+                    replyBuilder.AppendLine("📚 **Thông tin từ Kho Tri Thức MilkyVerse (RAG):**\n");
+                    foreach (var hit in ragHits)
+                    {
+                        replyBuilder.AppendLine($"• **{hit.DocumentTitle}:** {hit.Content}");
+                    }
+                    return BuildFinalChatResponse(execContext, replyBuilder.ToString().Trim(), !isFallback, "MilkyVerse RAG + Local Agent Engine", apiError);
+                }
+            }
+
             replyBuilder.AppendLine("📍 **Thông tin phục vụ MilkyVerse:**");
             replyBuilder.AppendLine("• **Giờ mở cửa:** 08:00 – 22:00 hằng ngày (kể cả Thứ 7, Chủ nhật).");
             replyBuilder.AppendLine("• **Giao hàng:** Giao nhanh nội thành trong khoảng **20–35 phút**, hỗ trợ mã `FREESHIP` cho đơn đủ điều kiện.");
@@ -701,9 +730,8 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
             bool isSave = ascii.Contains("luu cong thuc");
             bool isReference = ascii.Contains("tham khao") || ascii.Contains("tai nha");
             var size = Regex.IsMatch(ascii, @"\bsize\s*l\b") ? "L" : "M";
-            var sugar = ascii.Contains("0%") || ascii.Contains("khong duong") ? "0%"
-                      : ascii.Contains("30%") || ascii.Contains("it ngot") || ascii.Contains("it duong") ? "30%" : "50%";
-            var ice = ascii.Contains("0% da") || ascii.Contains("khong da") ? "0%" : "70%";
+            var sugar = VietnameseNlpHelper.ExtractSugarLevel(ascii, "50%");
+            var ice = VietnameseNlpHelper.ExtractIceLevel(ascii, "70%");
             var toppings = ExtractMentionedToppings(ascii);
 
             await _toolExecutor.ExecuteToolAsync("GenerateRecipe", CreateJsonArgs(
@@ -876,6 +904,28 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
 
         if (rankedMatches.Count == 0 && !isMenuOrFilterRequest)
         {
+            if (_ragService != null)
+            {
+                var ragFallbackHits = await _ragService.RetrieveAsync(message, topK: 2, minScore: 0.28, ct);
+                if (ragFallbackHits.Count > 0)
+                {
+                    execContext.ExecutedTools.Add(new AIToolExecutionLogDto
+                    {
+                        ToolName = "rag_search",
+                        ArgumentsJson = JsonSerializer.Serialize(new { query = message, topK = 2 }),
+                        ResultSummary = $"Truy xuất RAG tìm thấy {ragFallbackHits.Count} nguồn tri thức (độ tương đồng {ragFallbackHits[0].Score:0.00}).",
+                        Success = true
+                    });
+
+                    replyBuilder.AppendLine("📚 **Thông tin từ Kho Tri Thức MilkyVerse (RAG):**\n");
+                    foreach (var hit in ragFallbackHits)
+                    {
+                        replyBuilder.AppendLine($"• **{hit.DocumentTitle}:** {hit.Content}");
+                    }
+                    return BuildFinalChatResponse(execContext, replyBuilder.ToString().Trim(), !isFallback, "MilkyVerse RAG + Local Agent Engine", apiError);
+                }
+            }
+
             replyBuilder.AppendLine($"Milky chưa tìm thấy món hoặc thông tin khớp với **\"{message}\"** trong thực đơn MilkyVerse.");
             replyBuilder.AppendLine("Bạn có thể nói rõ hơn nhu cầu của mình không? Ví dụ:");
             replyBuilder.AppendLine("• Tìm đồ uống theo vị/ngân sách (VD: *\"Trà sữa ít ngọt dưới 40k\"*)");
@@ -908,8 +958,9 @@ public class MilkyAIOrchestrator : IMilkyAIOrchestrator
                 .ToList();
         }
 
-        string recSugar = intent.LowSugar ? "30% (Ít ngọt)" : intent.WarmOrNoIce ? "50% (Dịu nhẹ)" : "50%";
-        string recIce = intent.WarmOrNoIce ? "0% Đá (Uống ấm)" : intent.NoCaffeine ? "50%" : "70%";
+        string recSugar = VietnameseNlpHelper.ExtractSugarLevel(ascii, intent.LowSugar ? "30%" : "50%");
+        string defaultRecIce = intent.WarmOrNoIce ? "0%" : intent.NoCaffeine ? "50%" : "70%";
+        string recIce = VietnameseNlpHelper.ExtractIceLevel(ascii, defaultRecIce);
 
         foreach (var (prod, _, matchReason) in displayList)
         {
