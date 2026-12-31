@@ -52,32 +52,100 @@ builder.Services.AddControllersWithViews()
         options.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
     });
 
-// 2. Database Context setup (MySQL with auto-fallback for local testing)
-var dbProvider = builder.Configuration["DatabaseProvider"] ?? "Auto";
+// 2. Database Context setup (SqlServer / MySQL / SQLite)
+var dbProvider = builder.Configuration["DatabaseProvider"] ?? "SqlServer";
+var sqlServerConnStr = builder.Configuration.GetConnectionString("SqlServerConnection")
+    ?? "Server=localhost;Database=MilkyVerseDb;Trusted_Connection=True;TrustServerCertificate=True;";
 var mySqlConnStr = builder.Configuration.GetConnectionString("DefaultConnection") ?? "";
 var sqliteConnStr = builder.Configuration.GetConnectionString("FallbackSqlite") ?? "Data Source=milkyverse_local.db";
+{
+    var sqliteCsb = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(sqliteConnStr);
+    if (!string.IsNullOrWhiteSpace(sqliteCsb.DataSource) &&
+        !sqliteCsb.DataSource.Equals(":memory:", StringComparison.OrdinalIgnoreCase) &&
+        !Path.IsPathRooted(sqliteCsb.DataSource))
+    {
+        var fullSqlitePath = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, sqliteCsb.DataSource));
+        var sqliteDir = Path.GetDirectoryName(fullSqlitePath);
+        if (!string.IsNullOrWhiteSpace(sqliteDir))
+        {
+            Directory.CreateDirectory(sqliteDir);
+        }
+        sqliteCsb.DataSource = fullSqlitePath;
+        sqliteConnStr = sqliteCsb.ToString();
+    }
+}
 
-bool useMySql = false;
+string activeProvider = "SQLite";
+string activeSqlServerConnStr = sqlServerConnStr;
 
-if (dbProvider.Equals("MySQL", StringComparison.OrdinalIgnoreCase) || dbProvider.Equals("Auto", StringComparison.OrdinalIgnoreCase))
+if (dbProvider.Equals("SqlServer", StringComparison.OrdinalIgnoreCase))
+{
+    // Probe configured server first, then common Windows SQL Server instances
+    var candidates = new List<string> { sqlServerConnStr };
+    var configuredCsb = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(sqlServerConnStr);
+    var dbName = string.IsNullOrWhiteSpace(configuredCsb.InitialCatalog) ? "MilkyVerseDb" : configuredCsb.InitialCatalog;
+    foreach (var fallbackServer in new[] { @"localhost\SQLEXPRESS", @".\SQLEXPRESS", @"(localdb)\MSSQLLocalDB", "localhost" })
+    {
+        var alt = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(sqlServerConnStr)
+        {
+            DataSource = fallbackServer,
+            InitialCatalog = dbName
+        };
+        var s = alt.ToString();
+        if (!candidates.Contains(s, StringComparer.OrdinalIgnoreCase))
+            candidates.Add(s);
+    }
+
+    foreach (var candidate in candidates)
+    {
+        try
+        {
+            var probe = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(candidate)
+            {
+                InitialCatalog = "master",
+                ConnectTimeout = 3
+            };
+            using var testConn = new Microsoft.Data.SqlClient.SqlConnection(probe.ToString());
+            testConn.Open();
+            activeSqlServerConnStr = candidate;
+            activeProvider = "SqlServer";
+            break;
+        }
+        catch
+        {
+            // Try next SQL Server instance
+        }
+    }
+
+    if (activeProvider != "SqlServer")
+    {
+        Console.WriteLine("[MilkyVerse Warning] Không kết nối được SQL Server (localhost / SQLEXPRESS / LocalDB). Vui lòng kiểm tra dịch vụ SQL Server đang chạy!");
+        activeProvider = "SqlServer"; // Keep SqlServer so error is explicit rather than silently creating .db
+    }
+}
+else if (dbProvider.Equals("MySQL", StringComparison.OrdinalIgnoreCase) || dbProvider.Equals("Auto", StringComparison.OrdinalIgnoreCase))
 {
     try
     {
-        // Test if MySQL server is reachable
         using var testConn = new MySqlConnector.MySqlConnection(mySqlConnStr);
         testConn.Open();
-        useMySql = true;
+        activeProvider = "MySQL";
     }
     catch
     {
-        useMySql = false;
+        activeProvider = "SQLite";
         Console.WriteLine("[MilkyVerse Info] Chưa phát hiện dịch vụ MySQL đang chạy tại localhost:3306. Hệ thống chuyển sang cơ sở dữ liệu dự phòng SQLite để bạn có thể chạy thử nghiệm ngay lập tức!");
     }
 }
 
 builder.Services.AddDbContext<MilkyVerseDbContext>(options =>
 {
-    if (useMySql)
+    if (activeProvider == "SqlServer")
+    {
+        Console.WriteLine($"[MilkyVerse Info] Đang kết nối tới SQL Server ({activeSqlServerConnStr})...");
+        options.UseSqlServer(activeSqlServerConnStr);
+    }
+    else if (activeProvider == "MySQL")
     {
         Console.WriteLine("[MilkyVerse Info] Đang kết nối tới MySQL database (milkyverse_db)...");
         options.UseMySql(mySqlConnStr, ServerVersion.AutoDetect(mySqlConnStr));
@@ -258,7 +326,7 @@ using (var scope = app.Services.CreateScope())
                         CreatedAt TEXT NOT NULL
                     );");
             }
-            else
+            else if (!context.Database.IsSqlServer())
             {
                 await context.Database.ExecuteSqlRawAsync(@"
                     CREATE TABLE IF NOT EXISTS AuditLogs (
