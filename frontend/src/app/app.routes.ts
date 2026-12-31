@@ -93,43 +93,6 @@ export const routes: Routes = [
         (m) => m.AiBaristaComponent
       ),
   },
-  // Staff & Admin Operational Workspace
-  {
-    path: 'staff-dashboard',
-    canActivate: [staffGuard],
-    loadComponent: () =>
-      import('./pages/staff-dashboard/staff-dashboard.component').then(
-        (m) => m.StaffDashboardComponent
-      ),
-  },
-  {
-    path: 'staff',
-    canActivate: [staffGuard],
-    loadComponent: () =>
-      import('./pages/staff/staff.component').then((m) => m.StaffComponent),
-  },
-  {
-    path: 'counter',
-    canActivate: [staffGuard],
-    loadComponent: () =>
-      import('./pages/counter/counter.component').then((m) => m.CounterComponent),
-  },
-  {
-    path: 'warehouse',
-    canActivate: [staffGuard],
-    loadComponent: () =>
-      import('./pages/warehouse/warehouse.component').then(
-        (m) => m.WarehouseComponent
-      ),
-  },
-  {
-    path: 'delivery',
-    canActivate: [staffGuard],
-    loadComponent: () =>
-      import('./pages/delivery/delivery.component').then(
-        (m) => m.DeliveryComponent
-      ),
-  },
   // Strictly Admin-Only Portal
   {
     path: 'admin',
@@ -179,6 +142,48 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/admin/admin-audit-logs.component').then(
             (m) => m.AdminAuditLogsComponent
+          ),
+      },
+    ],
+  },
+  // Staff & Admin Operational Workspace (with shared left sidebar)
+  {
+    path: '',
+    canActivate: [staffGuard],
+    loadComponent: () =>
+      import('./pages/staff-dashboard/staff-layout.component').then(
+        (m) => m.StaffLayoutComponent
+      ),
+    children: [
+      {
+        path: 'staff-dashboard',
+        loadComponent: () =>
+          import('./pages/staff-dashboard/staff-dashboard.component').then(
+            (m) => m.StaffDashboardComponent
+          ),
+      },
+      {
+        path: 'staff',
+        loadComponent: () =>
+          import('./pages/staff/staff.component').then((m) => m.StaffComponent),
+      },
+      {
+        path: 'counter',
+        loadComponent: () =>
+          import('./pages/counter/counter.component').then((m) => m.CounterComponent),
+      },
+      {
+        path: 'warehouse',
+        loadComponent: () =>
+          import('./pages/warehouse/warehouse.component').then(
+            (m) => m.WarehouseComponent
+          ),
+      },
+      {
+        path: 'delivery',
+        loadComponent: () =>
+          import('./pages/delivery/delivery.component').then(
+            (m) => m.DeliveryComponent
           ),
       },
     ],

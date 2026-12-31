@@ -184,11 +184,6 @@ public class OrderService : IOrderService
                 }
             }
 
-            decimal shippingFee = subtotal >= 200000 ? 0 : 15000;
-            decimal totalAmount = Math.Max(0, subtotal - discount + shippingFee);
-
-            var orderCode = "MV" + DateTime.UtcNow.ToString("yyyyMMdd") + Guid.NewGuid().ToString("N")[..6].ToUpper();
-            var nowUtc = DateTime.UtcNow;
             var paymentMethodNormalized = string.IsNullOrWhiteSpace(request.PaymentMethod) ? "COD" : request.PaymentMethod.Trim().ToUpper();
             if (paymentMethodNormalized == "MOMO")
             {
@@ -197,7 +192,16 @@ public class OrderService : IOrderService
             }
             bool isCod = OrderWorkflow.IsCod(paymentMethodNormalized);
             bool isCash = OrderWorkflow.IsCashAtCounter(paymentMethodNormalized);
+            bool isPosAtCounter = isCash ||
+                (!string.IsNullOrWhiteSpace(request.ShippingAddress) &&
+                 request.ShippingAddress.Contains("tại quầy", StringComparison.OrdinalIgnoreCase));
             bool isOffline = isCod || isCash;
+
+            decimal shippingFee = isPosAtCounter ? 0 : (subtotal >= 200000 ? 0 : 15000);
+            decimal totalAmount = Math.Max(0, subtotal - discount + shippingFee);
+
+            var orderCode = "MV" + DateTime.UtcNow.ToString("yyyyMMdd") + Guid.NewGuid().ToString("N")[..6].ToUpper();
+            var nowUtc = DateTime.UtcNow;
 
             // COD and CASH at counter never have an online payment expiry timer and start with PendingConfirmation + Unpaid.
             DateTime? paymentExpiresAt = isOffline ? null : nowUtc.AddMinutes(15);
@@ -230,6 +234,8 @@ public class OrderService : IOrderService
             await _context.SaveChangesAsync();
 
             // Record initial history
+            var actorUser = userId.HasValue ? await _context.Users.FindAsync(userId.Value) : null;
+            bool isStaffActor = actorUser != null && Roles.IsAdminOrStaff(actorUser.Role);
             _context.OrderStatusHistories.Add(new OrderStatusHistory
             {
                 OrderId = order.Id,
@@ -240,8 +246,8 @@ public class OrderService : IOrderService
                         ? "Đặt hàng COD thành công. Chờ cửa hàng xác nhận (thanh toán tiền mặt khi nhận hàng)."
                         : $"Đơn hàng mới được tạo thành công ({paymentMethodNormalized}). Thời hạn thanh toán 15:00 (hết hạn lúc {paymentExpiresAt!.Value:HH:mm:ss} UTC).",
                 ChangedByUserId = userId,
-                ChangedByName = request.CustomerName.Trim(),
-                ChangedByRole = userId.HasValue ? "Customer" : "Guest",
+                ChangedByName = isStaffActor ? actorUser!.FullName : request.CustomerName.Trim(),
+                ChangedByRole = isStaffActor ? actorUser!.Role : (userId.HasValue ? Roles.Customer : "Guest"),
                 CreatedAt = nowUtc
             });
 

@@ -17,19 +17,19 @@
     <div class="flex items-center gap-2 bg-[#FAF7F2] p-1.5 rounded-2xl border border-[#EFE6DC]">
       <button
         type="button"
-        (click)="activeMainTab = 'ORDERS'"
-        class="px-4 py-2 rounded-xl text-xs font-bold transition-all"
-        [ngClass]="activeMainTab === 'ORDERS' ? 'bg-[#6F4E37] text-white shadow-sm' : 'text-[#786C65] hover:text-[#2D2522]'"
+        (click)="activeMainTab = 'POS'"
+        class="px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
+        [ngClass]="activeMainTab === 'POS' ? 'bg-[#6F4E37] text-white shadow-sm' : 'text-[#786C65] hover:text-[#2D2522]'"
       >
-        Quản Lý Đơn &amp; Thu Tiền ({{ orders.length }})
+        POS Chọn Món &amp; Thanh Toán ({{ products.length }} món)
       </button>
       <button
         type="button"
-        (click)="activeMainTab = 'POS'"
-        class="px-4 py-2 rounded-xl text-xs font-bold transition-all"
-        [ngClass]="activeMainTab === 'POS' ? 'bg-[#6F4E37] text-white shadow-sm' : 'text-[#786C65] hover:text-[#2D2522]'"
+        (click)="activeMainTab = 'ORDERS'"
+        class="px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
+        [ngClass]="activeMainTab === 'ORDERS' ? 'bg-[#6F4E37] text-white shadow-sm' : 'text-[#786C65] hover:text-[#2D2522]'"
       >
-        POS Đặt Món Cho Khách Tại Quầy
+        Quản Lý Đơn &amp; Thu Tiền ({{ orders.length }})
       </button>
     </div>
   </div>
@@ -265,12 +265,26 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
       <!-- Menu Selection (Left) -->
       <div class="lg:col-span-7 bg-white p-6 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-4">
-        <h2 class="font-extrabold text-base text-[#2D2522]">
-          Chọn Món Cho Khách Tại Quầy
-        </h2>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="font-extrabold text-base text-[#2D2522]">
+              Danh Sách Chọn Món Tại Quầy ({{ filteredPosProducts.length }})
+            </h2>
+            <p class="text-[11px] text-[#786C65]">Nhấn vào món để thêm nhanh vào hóa đơn thanh toán</p>
+          </div>
+          <div class="relative w-full sm:w-60">
+            <input
+              type="text"
+              placeholder="Tìm tên đồ uống..."
+              [(ngModel)]="posSearchQuery"
+              class="w-full pl-9 pr-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
+            />
+            <lucide-icon name="search" class="w-4 h-4 text-[#786C65] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none flex items-center justify-center"></lucide-icon>
+          </div>
+        </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[560px] overflow-y-auto pr-1">
-          @for (p of products; track getProductId(p)) {
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[580px] overflow-y-auto pr-1">
+          @for (p of filteredPosProducts; track getProductId(p)) {
             <div
               (click)="handlePosAddToCart(p)"
               class="p-3 rounded-2xl bg-[#FAF7F2] border border-[#EFE6DC] hover:border-[#6F4E37] cursor-pointer transition-all flex flex-col justify-between group"
@@ -299,69 +313,73 @@
       <div class="lg:col-span-5 bg-white p-6 rounded-3xl border border-[#EFE6DC] shadow-sm space-y-5">
         <div class="border-b border-[#FAF7F2] pb-3">
           <h3 class="font-black text-base text-[#2D2522]">Hóa Đơn Tại Quầy POS</h3>
-          <p class="text-xs text-[#786C65]">Nhân viên thu ngân: {{ auth.user()?.fullName || 'Nguyễn Thu Ngân' }}</p>
+          <p class="text-xs text-[#786C65]">
+            Nhân viên đặt món &amp; thu ngân: <strong class="text-[#6F4E37]">{{ auth.user()?.fullName || 'Nhân viên quầy' }}</strong>
+          </p>
         </div>
 
-        <!-- Customer Inputs -->
+        <!-- Payment Method & Optional Customer Info -->
         <div class="space-y-3">
-          <div>
-            <label class="text-xs font-bold text-[#2D2522] block mb-1">Tên khách hàng:</label>
-            <input
-              type="text"
-              placeholder="Khách hàng T"
-              [(ngModel)]="posCustomerName"
-              class="w-full px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs font-bold focus:outline-none focus:border-[#6F4E37]"
-            />
-          </div>
-
-          <div>
-            <label class="text-xs font-bold text-[#2D2522] block mb-1">Số điện thoại:</label>
-            <input
-              type="tel"
-              placeholder="0908888777"
-              [(ngModel)]="posCustomerPhone"
-              class="w-full px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs font-bold focus:outline-none focus:border-[#6F4E37]"
-            />
-          </div>
-
           <div>
             <label class="text-xs font-bold text-[#2D2522] block mb-1">Phương thức thanh toán:</label>
             <div class="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                (click)="posPaymentMethod = 'SEPAY'"
-                class="py-2.5 px-3 rounded-xl text-xs font-bold border transition-all flex flex-col items-center gap-0.5"
-                [ngClass]="posPaymentMethod === 'SEPAY' ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-[#FAF7F2] text-[#2D2522] border-[#EFE6DC]'"
-              >
-                <span>Chuyển Khoản QR</span>
-                <span class="text-[10px] font-medium opacity-85">Hệ thống tự nhận</span>
-              </button>
-              <button
-                type="button"
                 (click)="posPaymentMethod = 'CASH'"
-                class="py-2.5 px-3 rounded-xl text-xs font-bold border transition-all flex flex-col items-center gap-0.5"
+                class="py-2.5 px-3 rounded-xl text-xs font-bold border transition-all flex flex-col items-center gap-0.5 cursor-pointer"
                 [ngClass]="posPaymentMethod === 'CASH' ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-[#FAF7F2] text-[#2D2522] border-[#EFE6DC]'"
               >
                 <span>Tiền Mặt Tại Quầy</span>
                 <span class="text-[10px] font-medium opacity-85">Thu ngân xác nhận</span>
               </button>
+              <button
+                type="button"
+                (click)="posPaymentMethod = 'SEPAY'"
+                class="py-2.5 px-3 rounded-xl text-xs font-bold border transition-all flex flex-col items-center gap-0.5 cursor-pointer"
+                [ngClass]="posPaymentMethod === 'SEPAY' ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-[#FAF7F2] text-[#2D2522] border-[#EFE6DC]'"
+              >
+                <span>Chuyển Khoản Online (QR)</span>
+                <span class="text-[10px] font-medium opacity-85">Hệ thống tự nhận</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[11px] font-bold text-[#786C65] block mb-1">Tên khách (không bắt buộc):</label>
+              <input
+                type="text"
+                placeholder="Khách lẻ tại quầy"
+                [(ngModel)]="posCustomerName"
+                class="w-full px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs font-semibold focus:outline-none focus:border-[#6F4E37]"
+              />
+            </div>
+
+            <div>
+              <label class="text-[11px] font-bold text-[#786C65] block mb-1">SĐT khách (không bắt buộc):</label>
+              <input
+                type="tel"
+                placeholder="Bỏ trống nếu mua trực tiếp"
+                [(ngModel)]="posCustomerPhone"
+                class="w-full px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs font-semibold focus:outline-none focus:border-[#6F4E37]"
+              />
             </div>
           </div>
 
           <!-- Voucher Input -->
           <div>
-            <label class="text-xs font-bold text-[#2D2522] block mb-1">Mã giảm giá cho khách:</label>
+            <label class="text-[11px] font-bold text-[#786C65] block mb-1">Mã giảm giá (nếu khách có):</label>
             <div class="flex items-center gap-2">
               <input
                 type="text"
-                placeholder="#MK2095F54"
+                placeholder="VD: MILKYNEW, AIBARISTA..."
                 [(ngModel)]="posPromoCode"
                 class="flex-1 px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs font-mono font-bold focus:outline-none focus:border-[#6F4E37]"
               />
               <button
                 type="button"
                 (click)="handleApplyPromo()"
-                class="px-3 py-2 rounded-xl bg-[#6F4E37] text-white text-xs font-bold hover:bg-[#4A3324]"
+                class="px-3 py-2 rounded-xl bg-[#6F4E37] text-white text-xs font-bold hover:bg-[#4A3324] cursor-pointer"
               >
                 Áp dụng
               </button>
@@ -370,27 +388,55 @@
         </div>
 
         <!-- Cart Items List -->
-        <div class="space-y-2 border-t border-b border-[#FAF7F2] py-3 max-h-48 overflow-y-auto pr-1">
+        <div class="space-y-2 border-t border-b border-[#FAF7F2] py-3 max-h-60 overflow-y-auto pr-1">
           @if (posCart.length === 0) {
-            <p class="text-xs text-[#786C65] text-center py-4">Chưa chọn món nào</p>
+            <p class="text-xs text-[#786C65] text-center py-4">Chưa chọn món nào — nhấn vào món bên trái để thêm</p>
           } @else {
             @for (item of posCart; track $index) {
-              <div class="flex items-center justify-between text-xs p-2 rounded-xl bg-[#FAF7F2]">
-                <div class="flex-1">
-                  <p class="font-bold text-[#2D2522]">{{ getProductName(item.product) }}</p>
-                  <p class="text-[10px] text-[#786C65]">
-                    Size {{ item.size }} • {{ item.sugar }} đường • {{ item.ice }} đá
-                  </p>
+              <div class="p-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC]/70 space-y-2 text-xs">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="font-bold text-[#2D2522] truncate">{{ getProductName(item.product) }}</p>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      (click)="handlePosQtyChange($index, -1)"
+                      class="w-6 h-6 rounded-lg bg-white border border-[#EFE6DC] font-bold text-[#2D2522] hover:bg-[#EFE6DC] cursor-pointer"
+                    >-</button>
+                    <span class="font-black text-[#6F4E37] w-5 text-center">{{ item.quantity }}</span>
+                    <button
+                      type="button"
+                      (click)="handlePosQtyChange($index, 1)"
+                      class="w-6 h-6 rounded-lg bg-white border border-[#EFE6DC] font-bold text-[#2D2522] hover:bg-[#EFE6DC] cursor-pointer"
+                    >+</button>
+                    <button
+                      type="button"
+                      (click)="handlePosRemove($index)"
+                      class="text-red-500 hover:text-red-700 p-1 cursor-pointer"
+                      title="Xóa món"
+                    >
+                      <lucide-icon name="trash-2" class="w-3.5 h-3.5"></lucide-icon>
+                    </button>
+                  </div>
                 </div>
-                <div class="flex items-center gap-2">
-                  <span class="font-black text-[#6F4E37]">x{{ item.quantity }}</span>
-                  <button
-                    type="button"
-                    (click)="handlePosRemove($index)"
-                    class="text-red-500 hover:text-red-700 p-1"
-                  >
-                    <lucide-icon name="trash-2" class="w-3.5 h-3.5"></lucide-icon>
-                  </button>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <select [(ngModel)]="item.size" class="px-2 py-1 rounded-lg bg-white border border-[#EFE6DC] text-[10px] font-bold">
+                    <option value="M">Size M</option>
+                    <option value="L">Size L (+8k)</option>
+                  </select>
+                  <select [(ngModel)]="item.sugar" class="px-2 py-1 rounded-lg bg-white border border-[#EFE6DC] text-[10px] font-bold">
+                    <option value="0%">0% đường</option>
+                    <option value="30%">30% đường</option>
+                    <option value="50%">50% đường</option>
+                    <option value="70%">70% đường</option>
+                    <option value="100%">100% đường</option>
+                  </select>
+                  <select [(ngModel)]="item.ice" class="px-2 py-1 rounded-lg bg-white border border-[#EFE6DC] text-[10px] font-bold">
+                    <option value="0%">0% đá</option>
+                    <option value="30%">30% đá</option>
+                    <option value="50%">50% đá</option>
+                    <option value="70%">70% đá</option>
+                    <option value="100%">100% đá</option>
+                  </select>
                 </div>
               </div>
             }

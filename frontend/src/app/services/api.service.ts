@@ -36,10 +36,18 @@ export class ApiService {
   private tickTimer: ReturnType<typeof setTimeout> | null = null;
 
   private scheduleTick(): void {
-    if (this.tickTimer) return;
+    if (this.tickTimer) {
+      clearTimeout(this.tickTimer);
+    }
     this.tickTimer = setTimeout(() => {
       this.tickTimer = null;
       try {
+        // In Angular 21 zoneless mode, appRef.tick() only checks dirty views.
+        // Calling detectChanges() on each root ComponentRef refreshes all CheckAlways
+        // child views (Admin, Staff, Menu, Home, etc.) immediately after async fetch calls.
+        for (const compRef of this.appRef.components) {
+          compRef.changeDetectorRef.detectChanges();
+        }
         this.appRef.tick();
       } catch {
         // Ignore if app is already destroyed or ticking
