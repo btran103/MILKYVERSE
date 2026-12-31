@@ -1,4 +1,4 @@
-import { Component, OnDestroy, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -16,6 +16,7 @@ export class RegisterComponent implements OnDestroy {
   private router = inject(Router);
   private auth = inject(AuthService);
   private api = inject(ApiService);
+  private cdr = inject(ChangeDetectorRef);
 
   step: 1 | 2 = 1;
 
@@ -90,6 +91,7 @@ export class RegisterComponent implements OnDestroy {
       } else {
         this.otpCountdown -= 1;
       }
+      this.cdr.detectChanges();
     }, 1000);
   }
 
@@ -128,6 +130,7 @@ export class RegisterComponent implements OnDestroy {
     }
 
     this.loading = true;
+    this.cdr.detectChanges();
     try {
       await this.api.sendOtp(this.email.trim(), 'register');
       this.otpSentMessage = `Đã gửi mã OTP 6 chữ số tới hộp thư ${this.email.trim()}. Vui lòng mở email để lấy mã xác thực.`;
@@ -137,6 +140,7 @@ export class RegisterComponent implements OnDestroy {
       this.error = err instanceof Error ? err.message : 'Không thể gửi mã xác nhận đến email.';
     } finally {
       this.loading = false;
+      this.cdr.detectChanges();
     }
   }
 
@@ -144,6 +148,7 @@ export class RegisterComponent implements OnDestroy {
     if (this.otpCountdown > 0 || this.isSendingOtp) return;
     this.error = null;
     this.isSendingOtp = true;
+    this.cdr.detectChanges();
     try {
       await this.api.sendOtp(this.email.trim(), 'register');
       this.otpSentMessage = `Đã gửi lại mã OTP mới tới hộp thư ${this.email.trim()}. Vui lòng kiểm tra email của bạn.`;
@@ -152,6 +157,7 @@ export class RegisterComponent implements OnDestroy {
       this.error = err instanceof Error ? err.message : 'Lỗi khi gửi lại mã OTP.';
     } finally {
       this.isSendingOtp = false;
+      this.cdr.detectChanges();
     }
   }
 
@@ -165,6 +171,7 @@ export class RegisterComponent implements OnDestroy {
     }
 
     this.loading = true;
+    this.cdr.detectChanges();
     try {
       const res = await this.auth.register({
         fullName: this.fullName.trim(),
@@ -184,6 +191,7 @@ export class RegisterComponent implements OnDestroy {
       this.error = err instanceof Error ? err.message : 'Đăng ký không thành công.';
     } finally {
       this.loading = false;
+      this.cdr.detectChanges();
     }
   }
 }

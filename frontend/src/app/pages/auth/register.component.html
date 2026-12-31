@@ -44,9 +44,9 @@
     </div>
   </div>
 
-  @if (error) {
-    <div class="p-3.5 rounded-2xl bg-red-50 text-red-700 border border-red-200 text-xs flex items-center gap-2.5 animate-in fade-in">
-      <lucide-icon name="alert-circle" class="w-4 h-4 shrink-0"></lucide-icon>
+  @if (error && error.trim()) {
+    <div class="p-3.5 rounded-2xl bg-red-50 text-red-700 border border-red-200 text-xs font-semibold flex items-center gap-2.5">
+      <lucide-icon name="alert-circle" class="w-4 h-4 shrink-0 text-red-600"></lucide-icon>
       <span>{{ error }}</span>
     </div>
   }
@@ -197,13 +197,6 @@
           <lucide-icon name="map-pin" class="w-4 h-4 text-[#786C65] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></lucide-icon>
         </div>
       </div>
-
-      @if (error) {
-        <div class="p-3.5 rounded-2xl bg-red-50 text-red-700 border border-red-200 text-xs flex items-center gap-2.5 animate-in fade-in">
-          <lucide-icon name="alert-circle" class="w-4 h-4 shrink-0"></lucide-icon>
-          <span>{{ error }}</span>
-        </div>
-      }
 
       <button
         type="submit"

@@ -346,7 +346,7 @@
             class="inline-flex items-center gap-1.5 text-xs font-bold text-[#6F4E37] hover:underline pt-1"
           >
             <span>Khám phá menu ngay</span>
-            <lucide-icon name="arrow-left" class="w-3.5 h-3.5 rotate-180"></lucide-icon>
+            <lucide-icon name="arrow-right" class="w-3.5 h-3.5"></lucide-icon>
           </a>
         </div>
       } @else {
@@ -513,7 +513,7 @@
                 [(ngModel)]="fullName"
                 class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37] font-semibold"
               />
-              <lucide-icon name="user" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3"></lucide-icon>
+              <lucide-icon name="user" class="w-4 h-4 text-[#786C65] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none flex items-center justify-center"></lucide-icon>
             </div>
           </div>
 
@@ -528,7 +528,7 @@
                   [value]="auth.user()?.email || ''"
                   class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-gray-100 border border-[#EFE6DC] text-xs text-gray-500 cursor-not-allowed"
                 />
-                <lucide-icon name="mail" class="w-4 h-4 text-gray-400 absolute left-3.5 top-3"></lucide-icon>
+                <lucide-icon name="mail" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none flex items-center justify-center"></lucide-icon>
               </div>
             </div>
 
@@ -542,7 +542,7 @@
                   [(ngModel)]="phoneNumber"
                   class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37] font-semibold"
                 />
-                <lucide-icon name="phone" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3"></lucide-icon>
+                <lucide-icon name="phone" class="w-4 h-4 text-[#786C65] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none flex items-center justify-center"></lucide-icon>
               </div>
             </div>
           </div>
@@ -557,7 +557,7 @@
                 [(ngModel)]="address"
                 class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
               />
-              <lucide-icon name="map-pin" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3"></lucide-icon>
+              <lucide-icon name="map-pin" class="w-4 h-4 text-[#786C65] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none flex items-center justify-center"></lucide-icon>
             </div>
           </div>
         </div>
@@ -581,7 +581,7 @@
                   [(ngModel)]="password"
                   class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
                 />
-                <lucide-icon name="lock" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3"></lucide-icon>
+                <lucide-icon name="lock" class="w-4 h-4 text-[#786C65] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none flex items-center justify-center"></lucide-icon>
               </div>
             </div>
 
@@ -595,7 +595,7 @@
                   [(ngModel)]="confirmPassword"
                   class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EFE6DC] text-xs focus:outline-none focus:border-[#6F4E37]"
                 />
-                <lucide-icon name="lock" class="w-4 h-4 text-[#786C65] absolute left-3.5 top-3"></lucide-icon>
+                <lucide-icon name="lock" class="w-4 h-4 text-[#786C65] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none flex items-center justify-center"></lucide-icon>
               </div>
             </div>
           </div>

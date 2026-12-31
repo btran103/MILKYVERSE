@@ -36,13 +36,14 @@ export class CounterComponent implements OnDestroy {
 
   readonly ITEMS_PER_PAGE = 5;
 
-  activeMainTab: 'ORDERS' | 'POS' = 'ORDERS';
+  activeMainTab: 'POS' | 'ORDERS' = 'POS';
   orders: OrderResponse[] = [];
   shippers: User[] = [];
   products: Product[] = [];
   toppings: Topping[] = [];
   loading = true;
   searchQuery = '';
+  posSearchQuery = '';
 
   // Assign Shipper modal state
   assigningOrder: OrderResponse | null = null;
@@ -55,11 +56,11 @@ export class CounterComponent implements OnDestroy {
   chatInput = '';
 
   // POS Order Form State
-  posCustomerName = 'Khách T';
-  posCustomerPhone = '0908888777';
-  posPaymentMethod: 'SEPAY' | 'CASH' = 'SEPAY';
-  posPromoCode = '#MK2095F54';
-  posDiscount = 25000;
+  posCustomerName = '';
+  posCustomerPhone = '';
+  posPaymentMethod: 'CASH' | 'SEPAY' = 'CASH';
+  posPromoCode = '';
+  posDiscount = 0;
   posCart: PosCartItem[] = [];
   posCreating = false;
   posSuccessMsg: string | null = null;
@@ -422,26 +423,54 @@ export class CounterComponent implements OnDestroy {
 
   handlePosAddToCart(product: Product) {
     const pid = product.Id ?? product.id;
-    const existingIndex = this.posCart.findIndex((i) => (i.product.Id ?? i.product.id) === pid);
+    const existingIndex = this.posCart.findIndex(
+      (i) => (i.product.Id ?? i.product.id) === pid && i.size === 'M' && i.sugar === '50%' && i.ice === '70%'
+    );
     if (existingIndex >= 0) {
       this.posCart[existingIndex].quantity += 1;
     } else {
       this.posCart = [...this.posCart, { product, size: 'M', sugar: '50%', ice: '70%', quantity: 1 }];
     }
+    this.cdr.markForCheck();
+  }
+
+  handlePosQtyChange(idx: number, delta: number) {
+    const item = this.posCart[idx];
+    if (!item) return;
+    const next = item.quantity + delta;
+    if (next <= 0) {
+      this.handlePosRemove(idx);
+      return;
+    }
+    item.quantity = next;
+    this.cdr.markForCheck();
   }
 
   handlePosRemove(idx: number) {
     this.posCart = this.posCart.filter((_, i) => i !== idx);
+    this.cdr.markForCheck();
   }
 
-  handleApplyPromo() {
+  async handleApplyPromo() {
     const code = this.posPromoCode.trim().toUpperCase();
-    if (code === '#MK2095F54' || code === 'MK2095F54' || code.startsWith('#MK') || code.startsWith('MK')) {
-      this.posDiscount = 25000;
-      alert(`Áp dụng mã ưu đãi ${code}: Giảm ngay 25.000đ!`);
-    } else {
-      this.posDiscount = 15000;
-      alert(`Áp dụng mã ${code}: Giảm 15.000đ`);
+    if (!code) {
+      this.posDiscount = 0;
+      return;
+    }
+    try {
+      const res = await this.api.validatePromo(code, this.posSubtotal);
+      if (res.isValid) {
+        this.posDiscount = res.discountAmount || 0;
+        alert(`Áp dụng mã ${code}: Giảm ${this.formatVnd(this.posDiscount)}!`);
+      } else {
+        this.posDiscount = 0;
+        alert(res.message || 'Mã giảm giá không hợp lệ.');
+      }
+    } catch (err) {
+      this.posDiscount = 0;
+      alert(err instanceof Error ? err.message : 'Không thể kiểm tra mã giảm giá.');
+    } finally {
+      this.cdr.markForCheck();
     }
   }
 
@@ -465,17 +494,22 @@ export class CounterComponent implements OnDestroy {
         toppings: [],
       }));
 
+      const staffName = this.auth.user()?.fullName || 'Nhân viên quầy';
       const createdOrder = await this.api.createOrder({
-        customerName: this.posCustomerName.trim() || 'Khách Hàng T',
-        customerPhone: this.posCustomerPhone.trim() || '0908888777',
-        shippingAddress: 'Dùng tại quầy / Mang đi (Chi nhánh Quận 1)',
+        customerName: this.posCustomerName.trim() || 'Khách lẻ tại quầy',
+        customerPhone: this.posCustomerPhone.trim() || 'Tại quầy',
+        shippingAddress: 'Dùng tại quầy / Mang đi (POS)',
         paymentMethod: this.posPaymentMethod,
-        promotionCode: this.posPromoCode.trim() || '#MK2095F54',
-        note: `Đơn đặt tại quầy POS bởi ${this.auth.user()?.fullName || 'Thu ngân'}`,
+        promotionCode: this.posPromoCode.trim() || undefined,
+        note: `Đơn đặt tại quầy POS bởi nhân viên ${staffName}`,
         items: itemsPayload,
       });
 
       this.posCart = [];
+      this.posPromoCode = '';
+      this.posDiscount = 0;
+      this.posCustomerName = '';
+      this.posCustomerPhone = '';
 
       if (this.posPaymentMethod === 'SEPAY') {
         // Khách chuyển khoản: mở mã QR ngay và tải lại danh sách nền
@@ -495,10 +529,20 @@ export class CounterComponent implements OnDestroy {
     }
   }
 
+  get filteredPosProducts(): Product[] {
+    if (!this.posSearchQuery.trim()) return this.products;
+    const q = this.posSearchQuery.toLowerCase();
+    return this.products.filter((p) => {
+      const name = (p.Name ?? p.name ?? '').toLowerCase();
+      return name.includes(q);
+    });
+  }
+
   get posSubtotal(): number {
     return this.posCart.reduce((sum, item) => {
-      const price = item.product.BasePrice ?? item.product.basePrice ?? 0;
-      return sum + price * item.quantity;
+      const base = item.product.BasePrice ?? item.product.basePrice ?? 0;
+      const sizeExtra = item.size === 'L' ? 8000 : 0;
+      return sum + (base + sizeExtra) * item.quantity;
     }, 0);
   }
 
