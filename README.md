@@ -19,20 +19,15 @@
 ### Frontend
 - Angular 21 (Standalone Components & Signals)
 - TypeScript
-- HTML5 / CSS3
-- Tailwind CSS v4
-- Lucide Angular
-- Angular Router & Signals State Management
+- HTM
+- CSS
 
 ### Backend
 - ASP.NET Core Web API
 - C#
 - Entity Framework Core
 - MySQL 8.0+
-- SQLite dự phòng khi được cấu hình
-- JWT Bearer Authentication
-- BCrypt
-- Swagger / OpenAPI
+
 
 ### Trí tuệ nhân tạo và kiểm thử
 - Google Gemini API / Vertex AI Express (Function Calling)
