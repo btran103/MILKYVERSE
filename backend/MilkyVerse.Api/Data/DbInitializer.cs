@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using MilkyVerse.Api.Models;
 
 namespace MilkyVerse.Api.Data;
@@ -30,6 +30,13 @@ public static class DbInitializer
                     }
                 }
             }
+            else if (context.Database.IsSqlServer())
+            {
+                using var cmd = connection.CreateCommand();
+                cmd.CommandText = $"SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = '{tableName}' AND COLUMN_NAME = '{columnName}';";
+                var result = await cmd.ExecuteScalarAsync();
+                columnExists = Convert.ToInt32(result) > 0;
+            }
             else
             {
                 using var cmd = connection.CreateCommand();
@@ -40,7 +47,15 @@ public static class DbInitializer
 
             if (!columnExists)
             {
-                await context.Database.ExecuteSqlRawAsync($"ALTER TABLE {tableName} ADD COLUMN {columnName} {columnType};");
+                if (context.Database.IsSqlServer())
+                {
+                    var sqlServerType = columnType.Equals("INTEGER", StringComparison.OrdinalIgnoreCase) ? "INT NULL" : "NVARCHAR(MAX) NULL";
+                    await context.Database.ExecuteSqlRawAsync($"ALTER TABLE [{tableName}] ADD [{columnName}] {sqlServerType};");
+                }
+                else
+                {
+                    await context.Database.ExecuteSqlRawAsync($"ALTER TABLE {tableName} ADD COLUMN {columnName} {columnType};");
+                }
             }
         }
         catch
@@ -233,7 +248,7 @@ public static class DbInitializer
                     );
                 ");
             }
-            else
+            else if (!context.Database.IsSqlServer())
             {
                 await context.Database.ExecuteSqlRawAsync(@"
                     CREATE TABLE IF NOT EXISTS FavoriteRecipes (
@@ -323,7 +338,7 @@ public static class DbInitializer
                     );
                 ");
             }
-            else
+            else if (!context.Database.IsSqlServer())
             {
                 await context.Database.ExecuteSqlRawAsync(@"
                     CREATE TABLE IF NOT EXISTS PaymentTransactions (
@@ -408,11 +423,11 @@ public static class DbInitializer
         // ==========================================
         var admin = new User
         {
-            FullName = "Quáº£n trá»‹ viÃªn MilkyVerse",
+            FullName = "Quản trị viên MilkyVerse",
             Email = "admin@milkyverse.com",
             PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin@123"),
             PhoneNumber = "0901234567",
-            Address = "Sá»‘ 1 ÄÆ°á»ng ThiÃªn HÃ , Quáº­n 1, TP.HCM",
+            Address = "Số 1 Đường Thiên Hà, Quận 1, TP.HCM",
             Role = "Admin",
             IsActive = true,
             IsEmailVerified = true,
@@ -421,11 +436,11 @@ public static class DbInitializer
 
         var manager = new User
         {
-            FullName = "LÃª Quáº£n LÃ½ (Cá»­a hÃ ng trÆ°á»Ÿng)",
+            FullName = "Lê Quản Lý (Cửa hàng trưởng)",
             Email = "manager@milkyverse.com",
             PasswordHash = BCrypt.Net.BCrypt.HashPassword("Manager@123"),
             PhoneNumber = "0903334455",
-            Address = "Sá»‘ 88 ÄÆ°á»ng VÅ© Trá»¥, Quáº­n 1, TP.HCM",
+            Address = "Số 88 Đường Vũ Trụ, Quận 1, TP.HCM",
             Role = "Manager",
             IsActive = true,
             IsEmailVerified = true,
@@ -434,11 +449,11 @@ public static class DbInitializer
 
         var staff = new User
         {
-            FullName = "Nguyá»…n Barista & Báº¿p (NhÃ¢n viÃªn quáº§y)",
+            FullName = "Nguyễn Barista & Bếp (Nhân viên quầy)",
             Email = "staff@milkyverse.com",
             PasswordHash = BCrypt.Net.BCrypt.HashPassword("Staff@123"),
             PhoneNumber = "0909876543",
-            Address = "Chi nhÃ¡nh MilkyVerse Quáº­n 3, TP.HCM",
+            Address = "Chi nhánh MilkyVerse Quận 3, TP.HCM",
             Role = "Staff",
             IsActive = true,
             IsEmailVerified = true,
@@ -447,11 +462,11 @@ public static class DbInitializer
 
         var warehouse = new User
         {
-            FullName = "Pháº¡m Thá»§ Kho (Quáº£n lÃ½ kho & FEFO)",
+            FullName = "Phạm Thủ Kho (Quản lý kho & FEFO)",
             Email = "warehouse@milkyverse.com",
             PasswordHash = BCrypt.Net.BCrypt.HashPassword("Warehouse@123"),
             PhoneNumber = "0911223344",
-            Address = "Kho Tá»•ng MilkyVerse, BÃ¬nh Tháº¡nh, TP.HCM",
+            Address = "Kho Tổng MilkyVerse, Bình Thạnh, TP.HCM",
             Role = "WarehouseStaff",
             IsActive = true,
             IsEmailVerified = true,
@@ -460,11 +475,11 @@ public static class DbInitializer
 
         var shipper = new User
         {
-            FullName = "HoÃ ng Giao HÃ ng (Shipper MilkyVerse)",
+            FullName = "Hoàng Giao Hàng (Shipper MilkyVerse)",
             Email = "shipper@milkyverse.com",
             PasswordHash = BCrypt.Net.BCrypt.HashPassword("Shipper@123"),
             PhoneNumber = "0977889900",
-            Address = "Äá»™i Giao Váº­n MilkyVerse Galaxy Express",
+            Address = "Đội Giao Vận MilkyVerse Galaxy Express",
             Role = "DeliveryStaff",
             IsActive = true,
             IsEmailVerified = true,
@@ -473,11 +488,11 @@ public static class DbInitializer
 
         var customer = new User
         {
-            FullName = "Tráº§n Báº£o Ngá»c (KhÃ¡ch VIP)",
+            FullName = "Trần Bảo Ngọc (Khách VIP)",
             Email = "khachhang@milkyverse.com",
             PasswordHash = BCrypt.Net.BCrypt.HashPassword("Customer@123"),
             PhoneNumber = "0988776655",
-            Address = "123 ÄÆ°á»ng Sá»¯a TÆ°Æ¡i, PhÆ°á»ng Báº¿n NghÃ©, Quáº­n 1, TP.HCM",
+            Address = "123 Đường Sữa Tươi, Phường Bến Nghé, Quận 1, TP.HCM",
             Role = "Customer",
             IsActive = true,
             IsEmailVerified = true,
@@ -493,10 +508,10 @@ public static class DbInitializer
         // Drinks (11 Drink Categories)
         var catClassic = new Category
         {
-            Name = "TrÃ  Sá»¯a Truyá»n Thá»‘ng",
+            Name = "Trà Sữa Truyền Thống",
             Slug = "tra-sua-truyen-thong",
             CategoryType = "DRINK",
-            Description = "HÆ°Æ¡ng vá»‹ trÃ  sá»¯a cá»• Ä‘iá»ƒn Ä‘áº­m Ä‘Ã  tá»« lÃ¡ há»“ng trÃ  tuyá»ƒn chá»n vÃ  sá»¯a bÃ©o ngáº­y chuáº©n vá»‹ ÄÃ i Loan.",
+            Description = "Hương vị trà sữa cổ điển đậm đà từ lá hồng trà tuyển chọn và sữa béo ngậy chuẩn vị Đài Loan.",
             ImageUrl = "/images/products/tra-sua-truyen-thong.jpeg",
             DisplayOrder = 1,
             IsActive = true
@@ -504,10 +519,10 @@ public static class DbInitializer
 
         var catFruit = new Category
         {
-            Name = "TrÃ  TrÃ¡i CÃ¢y",
+            Name = "Trà Trái Cây",
             Slug = "tra-trai-cay",
             CategoryType = "DRINK",
-            Description = "Thanh mÃ¡t giáº£i nhiá»‡t vá»›i 100% trÃ¡i cÃ¢y nhiá»‡t Ä‘á»›i tÆ°Æ¡i ngon tá»± nhiÃªn giÃ u vitamin.",
+            Description = "Thanh mát giải nhiệt với 100% trái cây nhiệt đới tươi ngon tự nhiên giàu vitamin.",
             ImageUrl = "/images/products/tra-dao-cam-sa.jpeg",
             DisplayOrder = 2,
             IsActive = true
@@ -515,10 +530,10 @@ public static class DbInitializer
 
         var catPureTea = new Category
         {
-            Name = "TrÃ  NguyÃªn Cháº¥t & TrÃ  Pha Vá»‹",
+            Name = "Trà Nguyên Chất & Trà Pha Vị",
             Slug = "tra-nguyen-chat-pha-vi",
             CategoryType = "DRINK",
-            Description = "ThÆ°á»Ÿng thá»©c cá»‘t trÃ  má»™c thanh khiáº¿t tuyá»ƒn chá»n tá»« nhá»¯ng Ä‘á»“i trÃ  danh tiáº¿ng vÃ  cÃ¡c biáº¿n táº¥u pha vá»‹ má»™c máº¡c.",
+            Description = "Thưởng thức cốt trà mộc thanh khiết tuyển chọn từ những đồi trà danh tiếng và các biến tấu pha vị mộc mạc.",
             ImageUrl = "/images/products/tra-o-long.jpeg",
             DisplayOrder = 3,
             IsActive = true
@@ -526,10 +541,10 @@ public static class DbInitializer
 
         var catCheese = new Category
         {
-            Name = "TrÃ  Macchiato & Kem Cheese",
+            Name = "Trà Macchiato & Kem Cheese",
             Slug = "tra-macchiato-kem-cheese",
             CategoryType = "DRINK",
-            Description = "Lá»›p kem sá»¯a phÃ´ mai Anchor bá»“ng bá»nh bÃ©o máº·n sÃ¡nh má»‹n káº¿t há»£p ná»n trÃ  háº£o háº¡ng thÆ¡m mÃ¡t.",
+            Description = "Lớp kem sữa phô mai Anchor bồng bềnh béo mặn sánh mịn kết hợp nền trà hảo hạng thơm mát.",
             ImageUrl = "/images/products/tra-o-long-kem-cheese.jpeg",
             DisplayOrder = 4,
             IsActive = true
@@ -537,10 +552,10 @@ public static class DbInitializer
 
         var catFreshMilkDrink = new Category
         {
-            Name = "Sá»¯a TÆ°Æ¡i & Äá»“ Uá»‘ng Sá»¯a",
+            Name = "Sữa Tươi & Đồ Uống Sữa",
             Slug = "sua-tuoi-do-uong-sua",
             CategoryType = "DRINK",
-            Description = "Sá»¯a tÆ°Æ¡i thanh trÃ¹ng ÄÃ  Láº¡t nguyÃªn cháº¥t 100% bÃ©o ngáº­y tá»± nhiÃªn káº¿t há»£p cÃ¡c nguyÃªn liá»‡u thÆ°á»£ng háº¡ng.",
+            Description = "Sữa tươi thanh trùng Đà Lạt nguyên chất 100% béo ngậy tự nhiên kết hợp các nguyên liệu thượng hạng.",
             ImageUrl = "/images/products/sua-tuoi-tran-chau-duong-den.jpeg",
             DisplayOrder = 5,
             IsActive = true
@@ -548,10 +563,10 @@ public static class DbInitializer
 
         var catMatchaCacao = new Category
         {
-            Name = "Matcha & Äá»“ Uá»‘ng Cacao",
+            Name = "Matcha & Đồ Uống Cacao",
             Slug = "matcha-cacao",
             CategoryType = "DRINK",
-            Description = "Nghá»‡ thuáº­t pha cháº¿ bá»™t trÃ  xanh Uji Nháº­t Báº£n vÃ  cacao nguyÃªn cháº¥t thÆ¡m lá»«ng ná»“ng nÃ n.",
+            Description = "Nghệ thuật pha chế bột trà xanh Uji Nhật Bản và cacao nguyên chất thơm lừng nồng nàn.",
             ImageUrl = "/images/products/matcha-latte.jpeg",
             DisplayOrder = 6,
             IsActive = true
@@ -559,10 +574,10 @@ public static class DbInitializer
 
         var catFrappeIceBlended = new Category
         {
-            Name = "Frappe & Äá»“ Uá»‘ng ÄÃ¡ Xay",
+            Name = "Frappe & Đồ Uống Đá Xay",
             Slug = "frappe-da-xay",
             CategoryType = "DRINK",
-            Description = "Thá»©c uá»‘ng Ä‘Ã¡ xay tuyáº¿t sÃ¡nh má»‹n mÃ¡t láº¡nh, phá»§ kem whipping bÃ©o ngáº­y bá»“ng bá»nh phong cÃ¡ch hiá»‡n Ä‘áº¡i.",
+            Description = "Thức uống đá xay tuyết sánh mịn mát lạnh, phủ kem whipping béo ngậy bồng bềnh phong cách hiện đại.",
             ImageUrl = "/images/products/matcha-da-xay-frappe.jpeg",
             DisplayOrder = 7,
             IsActive = true
@@ -570,10 +585,10 @@ public static class DbInitializer
 
         var catFruitJuice = new Category
         {
-            Name = "NÆ°á»›c Ã‰p TrÃ¡i CÃ¢y",
+            Name = "Nước Ép Trái Cây",
             Slug = "nuoc-ep-trai-cay",
             CategoryType = "DRINK",
-            Description = "100% nÆ°á»›c Ã©p nguyÃªn cháº¥t tá»« hoa quáº£ tÆ°Æ¡i há»¯u cÆ¡, khÃ´ng thÃªm Ä‘Æ°á»ng hÃ³a há»c, thanh lá»c cÆ¡ thá»ƒ.",
+            Description = "100% nước ép nguyên chất từ hoa quả tươi hữu cơ, không thêm đường hóa học, thanh lọc cơ thể.",
             ImageUrl = "/images/products/nuoc-ep-cam.jpeg",
             DisplayOrder = 8,
             IsActive = true
@@ -581,10 +596,10 @@ public static class DbInitializer
 
         var catSodaGas = new Category
         {
-            Name = "Soda & Äá»“ Uá»‘ng CÃ³ Gas",
+            Name = "Soda & Đồ Uống Có Gas",
             Slug = "soda-do-uong-co-gas",
             CategoryType = "DRINK",
-            Description = "Soda bá»t ga sáº£ng khoÃ¡i káº¿t há»£p siro trÃ¡i cÃ¢y nháº­p kháº©u vÃ  lÃ¡ báº¡c hÃ  mÃ¡t láº¡nh xua tan náº¯ng hÃ¨.",
+            Description = "Soda bọt ga sảng khoái kết hợp siro trái cây nhập khẩu và lá bạc hà mát lạnh xua tan nắng hè.",
             ImageUrl = "/images/products/soda-chanh.jpeg",
             DisplayOrder = 9,
             IsActive = true
@@ -592,10 +607,10 @@ public static class DbInitializer
 
         var catLemonRefreshment = new Category
         {
-            Name = "NÆ°á»›c Chanh & Äá»“ Uá»‘ng Giáº£i KhÃ¡t",
+            Name = "Nước Chanh & Đồ Uống Giải Khát",
             Slug = "nuoc-chanh-giai-khat",
             CategoryType = "DRINK",
-            Description = "CÃ¡c mÃ³n nÆ°á»›c giáº£i khÃ¡t dÃ¢n dÃ£ má»™c máº¡c tá»« chanh tÆ°Æ¡i, táº¯c, mÆ¡, sáº¥u, dá»«a xiÃªm tá»± nhiÃªn mÃ¡t ruá»™t.",
+            Description = "Các món nước giải khát dân dã mộc mạc từ chanh tươi, tắc, mơ, sấu, dừa xiêm tự nhiên mát ruột.",
             ImageUrl = "/images/products/chanh-mat-ong.jpeg",
             DisplayOrder = 10,
             IsActive = true
@@ -603,10 +618,10 @@ public static class DbInitializer
 
         var catCoffee = new Category
         {
-            Name = "CÃ  PhÃª & Äá»“ Uá»‘ng Bá»• Sung",
+            Name = "Cà Phê & Đồ Uống Bổ Sung",
             Slug = "ca-phe-do-uong-bo-sung",
             CategoryType = "DRINK",
-            Description = "Háº¡t cÃ  phÃª Robusta BuÃ´n Ma Thuá»™t & Arabica Cáº§u Äáº¥t phá»‘i trá»™n tinh táº¿, Ä‘Ã¡nh thá»©c má»i nguá»“n cáº£m há»©ng.",
+            Description = "Hạt cà phê Robusta Buôn Ma Thuột & Arabica Cầu Đất phối trộn tinh tế, đánh thức mọi nguồn cảm hứng.",
             ImageUrl = "/images/products/ca-phe-den.jpeg",
             DisplayOrder = 11,
             IsActive = true
@@ -614,10 +629,10 @@ public static class DbInitializer
 
         var catOolong = new Category
         {
-            Name = "TrÃ  Sá»¯a Oolong & Rang",
+            Name = "Trà Sữa Oolong & Rang",
             Slug = "tra-sua-oolong-rang",
             CategoryType = "DRINK",
-            Description = "Háº­u vá»‹ sÃ¢u láº¯ng, thÆ¡m ná»“ng khÃ³i gá»— vÃ  trÃ  Ã´ long thÆ°á»£ng háº¡ng tá»« cao nguyÃªn.",
+            Description = "Hậu vị sâu lắng, thơm nồng khói gỗ và trà ô long thượng hạng từ cao nguyên.",
             ImageUrl = "/images/products/tra-o-long-kem-cheese.jpeg",
             DisplayOrder = 12,
             IsActive = true
@@ -633,14 +648,14 @@ public static class DbInitializer
         // ==========================================
         // 3. INGREDIENTS (DRINK & FOOD & WAREHOUSE)
         // ==========================================
-        var ingBlackTea = new Ingredient { Name = "Cá»‘t Há»“ng TrÃ  Ceylon", Unit = "ml", CurrentStock = 25000, MinAlertThreshold = 3000, UnitCost = 30, CategoryType = "BEVERAGE" };
-        var ingGreenTea = new Ingredient { Name = "Cá»‘t Lá»¥c TrÃ  LÃ i", Unit = "ml", CurrentStock = 20000, MinAlertThreshold = 3000, UnitCost = 35, CategoryType = "BEVERAGE" };
-        var ingOolongTea = new Ingredient { Name = "Cá»‘t Ã” Long Rang KhÃ³i", Unit = "ml", CurrentStock = 18000, MinAlertThreshold = 2500, UnitCost = 45, CategoryType = "BEVERAGE" };
-        var ingFreshMilk = new Ingredient { Name = "Sá»¯a TÆ°Æ¡i Thanh TrÃ¹ng Dalat", Unit = "ml", CurrentStock = 30000, MinAlertThreshold = 5000, UnitCost = 28, CategoryType = "BEVERAGE" };
-        var ingSugarSyrup = new Ingredient { Name = "NÆ°á»›c ÄÆ°á»ng MÃ­a Tá»± NhiÃªn", Unit = "ml", CurrentStock = 40000, MinAlertThreshold = 5000, UnitCost = 15, CategoryType = "BEVERAGE" };
-        var ingPearl = new Ingredient { Name = "TrÃ¢n ChÃ¢u Äen HoÃ ng Kim", Unit = "g", CurrentStock = 15000, MinAlertThreshold = 2000, UnitCost = 50, CategoryType = "BEVERAGE" };
-        var ingWhitePearl = new Ingredient { Name = "TrÃ¢n ChÃ¢u Tráº¯ng 3Q GiÃ²n", Unit = "g", CurrentStock = 12000, MinAlertThreshold = 1500, UnitCost = 65, CategoryType = "BEVERAGE" };
-        var ingCheeseFoam = new Ingredient { Name = "Kem PhÃ´ Mai Cheese Foam", Unit = "g", CurrentStock = 8000, MinAlertThreshold = 1000, UnitCost = 110, CategoryType = "BEVERAGE" };
+        var ingBlackTea = new Ingredient { Name = "Cốt Hồng Trà Ceylon", Unit = "ml", CurrentStock = 25000, MinAlertThreshold = 3000, UnitCost = 30, CategoryType = "BEVERAGE" };
+        var ingGreenTea = new Ingredient { Name = "Cốt Lục Trà Lài", Unit = "ml", CurrentStock = 20000, MinAlertThreshold = 3000, UnitCost = 35, CategoryType = "BEVERAGE" };
+        var ingOolongTea = new Ingredient { Name = "Cốt Ô Long Rang Khói", Unit = "ml", CurrentStock = 18000, MinAlertThreshold = 2500, UnitCost = 45, CategoryType = "BEVERAGE" };
+        var ingFreshMilk = new Ingredient { Name = "Sữa Tươi Thanh Trùng Dalat", Unit = "ml", CurrentStock = 30000, MinAlertThreshold = 5000, UnitCost = 28, CategoryType = "BEVERAGE" };
+        var ingSugarSyrup = new Ingredient { Name = "Nước Đường Mía Tự Nhiên", Unit = "ml", CurrentStock = 40000, MinAlertThreshold = 5000, UnitCost = 15, CategoryType = "BEVERAGE" };
+        var ingPearl = new Ingredient { Name = "Trân Châu Đen Hoàng Kim", Unit = "g", CurrentStock = 15000, MinAlertThreshold = 2000, UnitCost = 50, CategoryType = "BEVERAGE" };
+        var ingWhitePearl = new Ingredient { Name = "Trân Châu Trắng 3Q Giòn", Unit = "g", CurrentStock = 12000, MinAlertThreshold = 1500, UnitCost = 65, CategoryType = "BEVERAGE" };
+        var ingCheeseFoam = new Ingredient { Name = "Kem Phô Mai Cheese Foam", Unit = "g", CurrentStock = 8000, MinAlertThreshold = 1000, UnitCost = 110, CategoryType = "BEVERAGE" };
 
         context.Ingredients.AddRange(
             ingBlackTea, ingGreenTea, ingOolongTea, ingFreshMilk, ingSugarSyrup, ingPearl, ingWhitePearl, ingCheeseFoam
@@ -650,26 +665,26 @@ public static class DbInitializer
         // ==========================================
         // 4. TOPPINGS (DRINKS & FOOD: 20 DRINK TOPPINGS + FOOD TOPPINGS)
         // ==========================================
-        var topPearl = new Topping { IngredientId = ingPearl.Id, Name = "TrÃ¢n chÃ¢u hoÃ ng kim", Price = 10000, PortionAmount = 45, IsAvailable = true };
-        var topWhitePearl = new Topping { IngredientId = ingPearl.Id, Name = "TrÃ¢n chÃ¢u tráº¯ng", Price = 10000, PortionAmount = 45, IsAvailable = true };
-        var topBlackPearl = new Topping { IngredientId = ingPearl.Id, Name = "TrÃ¢n chÃ¢u Ä‘en", Price = 8000, PortionAmount = 45, IsAvailable = true };
-        var topBrownSugarPearl = new Topping { IngredientId = ingPearl.Id, Name = "TrÃ¢n chÃ¢u Ä‘Æ°á»ng Ä‘en", Price = 10000, PortionAmount = 50, IsAvailable = true };
-        var topMiniPearl = new Topping { IngredientId = ingPearl.Id, Name = "TrÃ¢n chÃ¢u mini", Price = 8000, PortionAmount = 40, IsAvailable = true };
-        var topEggPudding = new Topping { IngredientId = ingPearl.Id, Name = "Pudding trá»©ng", Price = 10000, PortionAmount = 60, IsAvailable = true };
+        var topPearl = new Topping { IngredientId = ingPearl.Id, Name = "Trân châu hoàng kim", Price = 10000, PortionAmount = 45, IsAvailable = true };
+        var topWhitePearl = new Topping { IngredientId = ingPearl.Id, Name = "Trân châu trắng", Price = 10000, PortionAmount = 45, IsAvailable = true };
+        var topBlackPearl = new Topping { IngredientId = ingPearl.Id, Name = "Trân châu đen", Price = 8000, PortionAmount = 45, IsAvailable = true };
+        var topBrownSugarPearl = new Topping { IngredientId = ingPearl.Id, Name = "Trân châu đường đen", Price = 10000, PortionAmount = 50, IsAvailable = true };
+        var topMiniPearl = new Topping { IngredientId = ingPearl.Id, Name = "Trân châu mini", Price = 8000, PortionAmount = 40, IsAvailable = true };
+        var topEggPudding = new Topping { IngredientId = ingPearl.Id, Name = "Pudding trứng", Price = 10000, PortionAmount = 60, IsAvailable = true };
         var topChocoPudding = new Topping { IngredientId = ingPearl.Id, Name = "Pudding socola", Price = 10000, PortionAmount = 60, IsAvailable = true };
-        var topFruitJelly = new Topping { IngredientId = ingPearl.Id, Name = "Tháº¡ch trÃ¡i cÃ¢y", Price = 8000, PortionAmount = 45, IsAvailable = true };
-        var topCoconutJelly = new Topping { IngredientId = ingPearl.Id, Name = "Tháº¡ch dá»«a", Price = 8000, PortionAmount = 45, IsAvailable = true };
-        var topCoffeeJelly = new Topping { IngredientId = ingPearl.Id, Name = "Tháº¡ch cÃ  phÃª", Price = 8000, PortionAmount = 45, IsAvailable = true };
-        var topAloeJelly = new Topping { IngredientId = ingPearl.Id, Name = "Tháº¡ch nha Ä‘am", Price = 8000, PortionAmount = 50, IsAvailable = true };
-        var topCheeseJelly = new Topping { IngredientId = ingPearl.Id, Name = "Tháº¡ch phÃ´ mai", Price = 12000, PortionAmount = 40, IsAvailable = true };
+        var topFruitJelly = new Topping { IngredientId = ingPearl.Id, Name = "Thạch trái cây", Price = 8000, PortionAmount = 45, IsAvailable = true };
+        var topCoconutJelly = new Topping { IngredientId = ingPearl.Id, Name = "Thạch dừa", Price = 8000, PortionAmount = 45, IsAvailable = true };
+        var topCoffeeJelly = new Topping { IngredientId = ingPearl.Id, Name = "Thạch cà phê", Price = 8000, PortionAmount = 45, IsAvailable = true };
+        var topAloeJelly = new Topping { IngredientId = ingPearl.Id, Name = "Thạch nha đam", Price = 8000, PortionAmount = 50, IsAvailable = true };
+        var topCheeseJelly = new Topping { IngredientId = ingPearl.Id, Name = "Thạch phô mai", Price = 12000, PortionAmount = 40, IsAvailable = true };
         var topFlan = new Topping { IngredientId = ingPearl.Id, Name = "Flan", Price = 12000, PortionAmount = 70, IsAvailable = true };
-        var topRedBean = new Topping { IngredientId = ingPearl.Id, Name = "Äáº­u Ä‘á»", Price = 8000, PortionAmount = 45, IsAvailable = true };
-        var topCrystalBobas = new Topping { IngredientId = ingPearl.Id, Name = "Háº¡t thá»§y tinh", Price = 10000, PortionAmount = 45, IsAvailable = true };
+        var topRedBean = new Topping { IngredientId = ingPearl.Id, Name = "Đậu đỏ", Price = 8000, PortionAmount = 45, IsAvailable = true };
+        var topCrystalBobas = new Topping { IngredientId = ingPearl.Id, Name = "Hạt thủy tinh", Price = 10000, PortionAmount = 45, IsAvailable = true };
         var topCheeseFoam = new Topping { IngredientId = ingPearl.Id, Name = "Kem cheese", Price = 15000, PortionAmount = 50, IsAvailable = true };
-        var topEggCream = new Topping { IngredientId = ingPearl.Id, Name = "Kem trá»©ng", Price = 15000, PortionAmount = 50, IsAvailable = true };
-        var topSaltCream = new Topping { IngredientId = ingPearl.Id, Name = "Kem muá»‘i", Price = 15000, PortionAmount = 50, IsAvailable = true };
-        var topOreoCrushed = new Topping { IngredientId = ingPearl.Id, Name = "Oreo nghiá»n", Price = 8000, PortionAmount = 30, IsAvailable = true };
-        var topGrassJelly = new Topping { IngredientId = ingPearl.Id, Name = "SÆ°Æ¡ng sÃ¡o", Price = 8000, PortionAmount = 45, IsAvailable = true };
+        var topEggCream = new Topping { IngredientId = ingPearl.Id, Name = "Kem trứng", Price = 15000, PortionAmount = 50, IsAvailable = true };
+        var topSaltCream = new Topping { IngredientId = ingPearl.Id, Name = "Kem muối", Price = 15000, PortionAmount = 50, IsAvailable = true };
+        var topOreoCrushed = new Topping { IngredientId = ingPearl.Id, Name = "Oreo nghiền", Price = 8000, PortionAmount = 30, IsAvailable = true };
+        var topGrassJelly = new Topping { IngredientId = ingPearl.Id, Name = "Sương sáo", Price = 8000, PortionAmount = 45, IsAvailable = true };
 
         context.Toppings.AddRange(topPearl, topWhitePearl, topBlackPearl, topBrownSugarPearl, topMiniPearl, topEggPudding, topChocoPudding, topFruitJelly, topCoconutJelly, topCoffeeJelly, topAloeJelly, topCheeseJelly, topFlan, topRedBean, topCrystalBobas, topCheeseFoam, topEggCream, topSaltCream, topOreoCrushed, topGrassJelly);
         await context.SaveChangesAsync();
@@ -680,14 +695,14 @@ public static class DbInitializer
         var products = new List<Product>();
 
         // --- 5.1 Complete 163 Drink Products ---
-        // --- 5.1.1 TrÃ  Sá»¯a Truyá»n Thá»‘ng ---
+        // --- 5.1.1 Trà Sữa Truyền Thống ---
         var p1 = new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a truyá»n thá»‘ng",
+            Name = "Trà sữa truyền thống",
             Slug = "tra-sua-truyen-thong",
             ProductType = "DRINK",
-            Description = "Cá»‘t há»“ng trÃ  háº£o háº¡ng hÃ²a quyá»‡n sá»¯a tÆ°Æ¡i thanh trÃ¹ng chuáº©n vá»‹ nguyÃªn báº£n.",
+            Description = "Cốt hồng trà hảo hạng hòa quyện sữa tươi thanh trùng chuẩn vị nguyên bản.",
             BasePrice = 40000,
             ImageUrl = "/images/products/tra-sua-truyen-thong.jpeg",
             IsBestSeller = true,
@@ -699,10 +714,10 @@ public static class DbInitializer
         var p2 = new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a trÃ¢n chÃ¢u Ä‘en",
+            Name = "Trà sữa trân châu đen",
             Slug = "tra-sua-tran-chau-den",
             ProductType = "DRINK",
-            Description = "TrÃ  sá»¯a truyá»n thá»‘ng Ä‘áº­m vá»‹ káº¿t há»£p trÃ¢n chÃ¢u Ä‘en dai giÃ²n sáº§n sáº­t náº¥u máº­t mÃ­a.",
+            Description = "Trà sữa truyền thống đậm vị kết hợp trân châu đen dai giòn sần sật nấu mật mía.",
             BasePrice = 45000,
             ImageUrl = "/images/products/tra-sua-tran-chau-den.jpeg",
             IsBestSeller = true,
@@ -714,10 +729,10 @@ public static class DbInitializer
         var p3 = new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a trÃ¢n chÃ¢u tráº¯ng",
+            Name = "Trà sữa trân châu trắng",
             Slug = "tra-sua-tran-chau-trang",
             ProductType = "DRINK",
-            Description = "TrÃ  sá»¯a thÆ¡m bÃ©o kÃ¨m trÃ¢n chÃ¢u 3Q tráº¯ng ngá»c trai giÃ²n tan thanh nhiá»‡t.",
+            Description = "Trà sữa thơm béo kèm trân châu 3Q trắng ngọc trai giòn tan thanh nhiệt.",
             BasePrice = 45000,
             ImageUrl = "/images/products/tra-sua-tran-chau-trang.jpeg",
             IsBestSeller = false,
@@ -729,10 +744,10 @@ public static class DbInitializer
         var p4 = new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a trÃ¢n chÃ¢u hoÃ ng kim",
+            Name = "Trà sữa trân châu hoàng kim",
             Slug = "tra-sua-tran-chau-hoang-kim",
             ProductType = "DRINK",
-            Description = "TrÃ¢n chÃ¢u hoÃ ng kim náº¥u Ä‘Æ°á»ng nÃ¢u sÃ¡nh Ã³ng, thÆ¡m dáº»o Ä‘áº·c trÆ°ng cá»§a MilkyVerse.",
+            Description = "Trân châu hoàng kim nấu đường nâu sánh óng, thơm dẻo đặc trưng của MilkyVerse.",
             BasePrice = 48000,
             ImageUrl = "/images/products/tra-sua-tran-chau-hoang-kim.jpeg",
             IsBestSeller = true,
@@ -744,10 +759,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a Ä‘Æ°á»ng Ä‘en",
+            Name = "Trà sữa đường đen",
             Slug = "tra-sua-duong-den",
             ProductType = "DRINK",
-            Description = "Vá»‹ ngá»t dá»‹u thÆ¡m ná»“ng cá»§a máº­t mÃ­a Ä‘Æ°á»ng Ä‘en cÃ´ Ä‘áº·c thá»§ cÃ´ng.",
+            Description = "Vị ngọt dịu thơm nồng của mật mía đường đen cô đặc thủ công.",
             BasePrice = 45000,
             ImageUrl = "/images/products/tra-sua-duong-den.jpeg",
             IsBestSeller = false,
@@ -758,10 +773,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a trÃ¢n chÃ¢u Ä‘Æ°á»ng Ä‘en",
+            Name = "Trà sữa trân châu đường đen",
             Slug = "tra-sua-tran-chau-duong-den",
             ProductType = "DRINK",
-            Description = "Sá»± káº¿t há»£p kinh Ä‘iá»ƒn giá»¯a sá»¯a trÃ  Ä‘áº­m Ä‘Ã  vÃ  dÃ²ng trÃ¢n chÃ¢u Ä‘Æ°á»ng Ä‘en nÃ³ng dáº»o.",
+            Description = "Sự kết hợp kinh điển giữa sữa trà đậm đà và dòng trân châu đường đen nóng dẻo.",
             BasePrice = 50000,
             ImageUrl = "/images/products/tra-sua-tran-chau-duong-den.jpeg",
             IsBestSeller = true,
@@ -772,10 +787,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a khoai mÃ´n",
+            Name = "Trà sữa khoai môn",
             Slug = "tra-sua-khoai-mon",
             ProductType = "DRINK",
-            Description = "Vá»‹ khoai mÃ´n bÃ¹i bÃ©o tá»± nhiÃªn, mÃ u tÃ­m pastel ngá»t ngÃ o quyáº¿n rÅ©.",
+            Description = "Vị khoai môn bùi béo tự nhiên, màu tím pastel ngọt ngào quyến rũ.",
             BasePrice = 48000,
             ImageUrl = "/images/products/tra-sua-khoai-mon.jpeg",
             IsBestSeller = false,
@@ -786,10 +801,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a matcha",
+            Name = "Trà sữa matcha",
             Slug = "tra-sua-matcha",
             ProductType = "DRINK",
-            Description = "Bá»™t trÃ  xanh Uji Nháº­t Báº£n nguyÃªn cháº¥t thÆ¡m thanh mÃ¡t, cÃ¢n báº±ng vá»‹ chÃ¡t nháº¹.",
+            Description = "Bột trà xanh Uji Nhật Bản nguyên chất thơm thanh mát, cân bằng vị chát nhẹ.",
             BasePrice = 48000,
             ImageUrl = "/images/products/tra-sua-matcha.jpeg",
             IsBestSeller = false,
@@ -800,10 +815,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a socola",
+            Name = "Trà sữa socola",
             Slug = "tra-sua-socola",
             ProductType = "DRINK",
-            Description = "Socola Ä‘en nguyÃªn cháº¥t Ä‘áº¯ng nháº¹ hÃ²a quyá»‡n cá»‘t sá»¯a ngá»t ngÃ o sÃ¡nh má»‹n.",
+            Description = "Socola đen nguyên chất đắng nhẹ hòa quyện cốt sữa ngọt ngào sánh mịn.",
             BasePrice = 48000,
             ImageUrl = "/images/products/tra-sua-socola.jpeg",
             IsBestSeller = false,
@@ -814,10 +829,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a cacao",
+            Name = "Trà sữa cacao",
             Slug = "tra-sua-cacao",
             ProductType = "DRINK",
-            Description = "Cacao Báº¿n Tre nguyÃªn cháº¥t thÆ¡m lá»«ng ná»“ng nÃ n, Ä‘áº­m Ä‘Ã  vá»‹ truyá»n thá»‘ng.",
+            Description = "Cacao Bến Tre nguyên chất thơm lừng nồng nàn, đậm đà vị truyền thống.",
             BasePrice = 48000,
             ImageUrl = "/images/products/tra-sua-cacao.jpeg",
             IsBestSeller = false,
@@ -828,10 +843,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a dÃ¢u",
+            Name = "Trà sữa dâu",
             Slug = "tra-sua-dau",
             ProductType = "DRINK",
-            Description = "HÆ°Æ¡ng dÃ¢u tÃ¢y ÄÃ  Láº¡t tÆ°Æ¡i má»›i hÃ²a tan trong cá»‘t trÃ  sá»¯a thÆ¡m mÃ¡t.",
+            Description = "Hương dâu tây Đà Lạt tươi mới hòa tan trong cốt trà sữa thơm mát.",
             BasePrice = 48000,
             ImageUrl = "/images/products/tra-sua-dau.jpeg",
             IsBestSeller = false,
@@ -842,10 +857,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a caramel",
+            Name = "Trà sữa caramel",
             Slug = "tra-sua-caramel",
             ProductType = "DRINK",
-            Description = "Sá»‘t caramel náº¥u thá»§ cÃ´ng thÆ¡m ngáº­y mÃ¹i bÆ¡ Ä‘Æ°á»ng chÃ¡y cuá»‘n hÃºt.",
+            Description = "Sốt caramel nấu thủ công thơm ngậy mùi bơ đường cháy cuốn hút.",
             BasePrice = 48000,
             ImageUrl = "/images/products/tra-sua-caramel.jpeg",
             IsBestSeller = false,
@@ -856,10 +871,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a báº¡c hÃ ",
+            Name = "Trà sữa bạc hà",
             Slug = "tra-sua-bac-ha",
             ProductType = "DRINK",
-            Description = "Vá»‹ the mÃ¡t sáº£ng khoÃ¡i cá»§a lÃ¡ báº¡c hÃ  bá»«ng tá»‰nh má»i giÃ¡c quan.",
+            Description = "Vị the mát sảng khoái của lá bạc hà bừng tỉnh mọi giác quan.",
             BasePrice = 45000,
             ImageUrl = "/images/products/tra-sua-bac-ha.jpeg",
             IsBestSeller = false,
@@ -870,10 +885,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a háº¡nh nhÃ¢n",
+            Name = "Trà sữa hạnh nhân",
             Slug = "tra-sua-hanh-nhan",
             ProductType = "DRINK",
-            Description = "Háº¡nh nhÃ¢n nÆ°á»›ng thÆ¡m bÃ¹i Ä‘áº·c trÆ°ng phong cÃ¡ch phÆ°Æ¡ng TÃ¢y.",
+            Description = "Hạnh nhân nướng thơm bùi đặc trưng phong cách phương Tây.",
             BasePrice = 48000,
             ImageUrl = "/images/products/tra-sua-hanh-nhan.jpeg",
             IsBestSeller = false,
@@ -884,10 +899,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a ThÃ¡i xanh",
+            Name = "Trà sữa Thái xanh",
             Slug = "tra-sua-thai-xanh",
             ProductType = "DRINK",
-            Description = "LÃ¡ trÃ  ThÃ¡i xanh thÆ¡m mÃ¡t, mÃ u xanh ngá»c bÃ­ch báº¯t máº¯t giáº£i nhiá»‡t sáº£ng khoÃ¡i.",
+            Description = "Lá trà Thái xanh thơm mát, màu xanh ngọc bích bắt mắt giải nhiệt sảng khoái.",
             BasePrice = 42000,
             ImageUrl = "/images/products/tra-sua-thai-xanh.jpeg",
             IsBestSeller = true,
@@ -898,10 +913,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a ThÃ¡i Ä‘á»",
+            Name = "Trà sữa Thái đỏ",
             Slug = "tra-sua-thai-do",
             ProductType = "DRINK",
-            Description = "TrÃ  ThÃ¡i Ä‘á» truyá»n thá»‘ng thÆ¡m ná»“ng tháº£o má»™c, vá»‹ ngá»t bÃ©o Ä‘áº­m sÃ¢u.",
+            Description = "Trà Thái đỏ truyền thống thơm nồng thảo mộc, vị ngọt béo đậm sâu.",
             BasePrice = 42000,
             ImageUrl = "/images/products/tra-sua-thai-do.jpeg",
             IsBestSeller = false,
@@ -912,10 +927,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a Oreo",
+            Name = "Trà sữa Oreo",
             Slug = "tra-sua-oreo",
             ProductType = "DRINK",
-            Description = "TrÃ  sá»¯a bÃ©o ngáº­y ráº¯c vá»¥n bÃ¡nh quy Oreo giÃ²n rá»¥m thÆ¡m ngon khÃ³ cÆ°á»¡ng.",
+            Description = "Trà sữa béo ngậy rắc vụn bánh quy Oreo giòn rụm thơm ngon khó cưỡng.",
             BasePrice = 52000,
             ImageUrl = "/images/products/tra-sua-oreo.jpeg",
             IsBestSeller = true,
@@ -926,10 +941,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a tiramisu",
+            Name = "Trà sữa tiramisu",
             Slug = "tra-sua-tiramisu",
             ProductType = "DRINK",
-            Description = "HÆ°Æ¡ng vá»‹ bÃ¡nh Tiramisu trá»© danh nÆ°á»›c Ã hÃ²a quyá»‡n lá»›p kem mascarpone bÃ©o ngáº­y.",
+            Description = "Hương vị bánh Tiramisu trứ danh nước Ý hòa quyện lớp kem mascarpone béo ngậy.",
             BasePrice = 55000,
             ImageUrl = "/images/products/tra-sua-tiramisu.jpeg",
             IsBestSeller = false,
@@ -940,10 +955,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a kem cheese",
+            Name = "Trà sữa kem cheese",
             Slug = "tra-sua-kem-cheese",
             ProductType = "DRINK",
-            Description = "Lá»›p cheese foam bá»“ng bá»nh bÃ©o máº·n phá»§ trÃªn ná»n trÃ  sá»¯a truyá»n thá»‘ng.",
+            Description = "Lớp cheese foam bồng bềnh béo mặn phủ trên nền trà sữa truyền thống.",
             BasePrice = 52000,
             ImageUrl = "/images/products/tra-sua-kem-cheese.jpeg",
             IsBestSeller = true,
@@ -954,10 +969,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a kem trá»©ng",
+            Name = "Trà sữa kem trứng",
             Slug = "tra-sua-kem-trung",
             ProductType = "DRINK",
-            Description = "Kem trá»©ng vÃ ng Ã³ng nÆ°á»›ng khÃ² máº·t thÆ¡m lá»«ng bÃ©o ngáº­y ngá»t ngÃ o.",
+            Description = "Kem trứng vàng óng nướng khò mặt thơm lừng béo ngậy ngọt ngào.",
             BasePrice = 52000,
             ImageUrl = "/images/products/tra-sua-kem-trung.jpeg",
             IsBestSeller = true,
@@ -968,10 +983,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a kem muá»‘i",
+            Name = "Trà sữa kem muối",
             Slug = "tra-sua-kem-muoi",
             ProductType = "DRINK",
-            Description = "Lá»›p kem muá»‘i biá»ƒn sÃ¡nh má»‹n Ä‘áº­m vá»‹ máº·n ngá»t hÃ i hÃ²a Ä‘á»™c Ä‘Ã¡o.",
+            Description = "Lớp kem muối biển sánh mịn đậm vị mặn ngọt hài hòa độc đáo.",
             BasePrice = 52000,
             ImageUrl = "/images/products/tra-sua-kem-muoi.jpeg",
             IsBestSeller = false,
@@ -982,10 +997,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a pudding",
+            Name = "Trà sữa pudding",
             Slug = "tra-sua-pudding",
             ProductType = "DRINK",
-            Description = "Pudding trá»©ng tÆ°Æ¡i má»m má»‹n tan ngay Ä‘áº§u lÆ°á»¡i káº¿t há»£p trÃ  sá»¯a Ãªm dá»‹u.",
+            Description = "Pudding trứng tươi mềm mịn tan ngay đầu lưỡi kết hợp trà sữa êm dịu.",
             BasePrice = 48000,
             ImageUrl = "/images/products/tra-sua-pudding.jpeg",
             IsBestSeller = false,
@@ -996,10 +1011,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a flan",
+            Name = "Trà sữa flan",
             Slug = "tra-sua-flan",
             ProductType = "DRINK",
-            Description = "BÃ¡nh flan caramen bÃ©o ngáº­y má»m mÆ°á»£t nguyÃªn chiáº¿c tháº£ trong ly trÃ  sá»¯a.",
+            Description = "Bánh flan caramen béo ngậy mềm mượt nguyên chiếc thả trong ly trà sữa.",
             BasePrice = 50000,
             ImageUrl = "/images/products/tra-sua-flan.jpeg",
             IsBestSeller = false,
@@ -1010,10 +1025,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a tháº¡ch trÃ¡i cÃ¢y",
+            Name = "Trà sữa thạch trái cây",
             Slug = "tra-sua-thach-trai-cay",
             ProductType = "DRINK",
-            Description = "Tháº¡ch trÃ¡i cÃ¢y cáº§u vá»“ng giÃ²n dai thanh mÃ¡t giáº£i nhiá»‡t mÃ¹a hÃ¨.",
+            Description = "Thạch trái cây cầu vồng giòn dai thanh mát giải nhiệt mùa hè.",
             BasePrice = 46000,
             ImageUrl = "/images/products/tra-sua-thach-trai-cay.jpeg",
             IsBestSeller = false,
@@ -1024,10 +1039,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catClassic.Id,
-            Name = "TrÃ  sá»¯a nhiá»u topping",
+            Name = "Trà sữa nhiều topping",
             Slug = "tra-sua-nhieu-topping",
             ProductType = "DRINK",
-            Description = "Bá»¯a tiá»‡c topping thá»‹nh soáº¡n: trÃ¢n chÃ¢u Ä‘en, tháº¡ch 3Q, pudding trá»©ng vÃ  sÆ°Æ¡ng sÃ¡o.",
+            Description = "Bữa tiệc topping thịnh soạn: trân châu đen, thạch 3Q, pudding trứng và sương sáo.",
             BasePrice = 58000,
             ImageUrl = "/images/products/tra-sua-nhieu-topping.jpeg",
             IsBestSeller = true,
@@ -1035,14 +1050,14 @@ public static class DbInitializer
             IsActive = true,
             StockStatus = 1
         });
-        // --- 5.1.2 TrÃ  TrÃ¡i CÃ¢y ---
+        // --- 5.1.2 Trà Trái Cây ---
         products.Add(new Product
         {
             CategoryId = catFruit.Id,
-            Name = "TrÃ  Ä‘Ã o cam sáº£",
+            Name = "Trà đào cam sả",
             Slug = "tra-dao-cam-sa",
             ProductType = "DRINK",
-            Description = "Thá»©c uá»‘ng quá»‘c dÃ¢n: ÄÃ o miáº¿ng giÃ²n rá»¥m, cam vÃ ng má»ng nÆ°á»›c vÃ  hÆ°Æ¡ng sáº£ áº¥m ná»“ng.",
+            Description = "Thức uống quốc dân: Đào miếng giòn rụm, cam vàng mọng nước và hương sả ấm nồng.",
             BasePrice = 45000,
             ImageUrl = "/images/products/tra-dao-cam-sa.jpeg",
             IsBestSeller = true,
@@ -1053,10 +1068,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruit.Id,
-            Name = "TrÃ  váº£i",
+            Name = "Trà vải",
             Slug = "tra-vai",
             ProductType = "DRINK",
-            Description = "HÆ°Æ¡ng váº£i thiá»u ngá»t ngÃ o thanh khiáº¿t káº¿t há»£p ná»n lá»¥c trÃ  lÃ i thanh tao.",
+            Description = "Hương vải thiều ngọt ngào thanh khiết kết hợp nền lục trà lài thanh tao.",
             BasePrice = 45000,
             ImageUrl = "/images/products/tra-vai.jpeg",
             IsBestSeller = true,
@@ -1067,10 +1082,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruit.Id,
-            Name = "TrÃ  chanh dÃ¢y",
+            Name = "Trà chanh dây",
             Slug = "tra-chanh-day",
             ProductType = "DRINK",
-            Description = "Vá»‹ chua ngá»t thanh thoÃ¡t cá»§a chanh dÃ¢y tÆ°Æ¡i nguyÃªn háº¡t bá»«ng tá»‰nh nÄƒng lÆ°á»£ng.",
+            Description = "Vị chua ngọt thanh thoát của chanh dây tươi nguyên hạt bừng tỉnh năng lượng.",
             BasePrice = 42000,
             ImageUrl = "/images/products/tra-chanh-day.jpeg",
             IsBestSeller = false,
@@ -1081,10 +1096,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruit.Id,
-            Name = "TrÃ  dÃ¢u tÃ¢y",
+            Name = "Trà dâu tây",
             Slug = "tra-dau-tay",
             ProductType = "DRINK",
-            Description = "DÃ¢u tÃ¢y tÆ°Æ¡i ngÃ o Ä‘Æ°á»ng thÆ¡m phá»©c, mÃ u Ä‘á» há»“ng rá»±c rá»¡ báº¯t máº¯t.",
+            Description = "Dâu tây tươi ngào đường thơm phức, màu đỏ hồng rực rỡ bắt mắt.",
             BasePrice = 48000,
             ImageUrl = "/images/products/tra-dau-tay.jpeg",
             IsBestSeller = true,
@@ -1095,10 +1110,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruit.Id,
-            Name = "TrÃ  xoÃ i",
+            Name = "Trà xoài",
             Slug = "tra-xoai",
             ProductType = "DRINK",
-            Description = "XoÃ i cÃ¡t chÃ­n má»ng ngá»t thÆ¡m nhiá»‡t Ä‘á»›i hÃ²a cÃ¹ng trÃ  xanh thanh mÃ¡t.",
+            Description = "Xoài cát chín mọng ngọt thơm nhiệt đới hòa cùng trà xanh thanh mát.",
             BasePrice = 45000,
             ImageUrl = "/images/products/tra-xoai.jpeg",
             IsBestSeller = false,
@@ -1109,10 +1124,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruit.Id,
-            Name = "TrÃ  táº¯c",
+            Name = "Trà tắc",
             Slug = "tra-tac",
             ProductType = "DRINK",
-            Description = "TrÃ  táº¯c truyá»n thá»‘ng chua chua ngá»t ngá»t, giáº£i khÃ¡t tá»©c thÃ¬ ngÃ y náº¯ng nÃ³ng.",
+            Description = "Trà tắc truyền thống chua chua ngọt ngọt, giải khát tức thì ngày nắng nóng.",
             BasePrice = 35000,
             ImageUrl = "/images/products/tra-tac.jpeg",
             IsBestSeller = false,
@@ -1123,10 +1138,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruit.Id,
-            Name = "TrÃ  cam chanh",
+            Name = "Trà cam chanh",
             Slug = "tra-cam-chanh",
             ProductType = "DRINK",
-            Description = "Sá»± káº¿t há»£p vitamin C dá»“i dÃ o tá»« cam vÃ ng vÃ  chanh tÆ°Æ¡i mÃ¡t lÃ nh.",
+            Description = "Sự kết hợp vitamin C dồi dào từ cam vàng và chanh tươi mát lành.",
             BasePrice = 42000,
             ImageUrl = "/images/products/tra-cam-chanh.jpeg",
             IsBestSeller = false,
@@ -1137,10 +1152,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruit.Id,
-            Name = "TrÃ  dÆ°a háº¥u",
+            Name = "Trà dưa hấu",
             Slug = "tra-dua-hau",
             ProductType = "DRINK",
-            Description = "NÆ°á»›c Ã©p dÆ°a háº¥u Ä‘á» má»ng ngá»t mÃ¡t tá»± nhiÃªn pha trÃªn ná»n lá»¥c trÃ .",
+            Description = "Nước ép dưa hấu đỏ mọng ngọt mát tự nhiên pha trên nền lục trà.",
             BasePrice = 42000,
             ImageUrl = "/images/products/tra-dua-hau.jpeg",
             IsBestSeller = false,
@@ -1151,10 +1166,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruit.Id,
-            Name = "TrÃ  á»•i há»“ng",
+            Name = "Trà ổi hồng",
             Slug = "tra-oi-hong",
             ProductType = "DRINK",
-            Description = "á»”i há»“ng xÃ¡ lá»‹ thÆ¡m lá»«ng hÆ°Æ¡ng hoa, vá»‹ ngá»t thanh lÆ°u luyáº¿n khÃ³ quÃªn.",
+            Description = "Ổi hồng xá lị thơm lừng hương hoa, vị ngọt thanh lưu luyến khó quên.",
             BasePrice = 46000,
             ImageUrl = "/images/products/tra-oi-hong.jpeg",
             IsBestSeller = true,
@@ -1165,10 +1180,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruit.Id,
-            Name = "TrÃ  dá»©a",
+            Name = "Trà dứa",
             Slug = "tra-dua",
             ProductType = "DRINK",
-            Description = "Dá»©a nhiá»‡t Ä‘á»›i thÆ¡m ngá»t dá»‹u káº¿t há»£p trÃ  xanh mÃ¡t rÆ°á»£i sáº£ng khoÃ¡i.",
+            Description = "Dứa nhiệt đới thơm ngọt dịu kết hợp trà xanh mát rượi sảng khoái.",
             BasePrice = 42000,
             ImageUrl = "/images/products/tra-dua.jpeg",
             IsBestSeller = false,
@@ -1179,10 +1194,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruit.Id,
-            Name = "TrÃ  kiwi",
+            Name = "Trà kiwi",
             Slug = "tra-kiwi",
             ProductType = "DRINK",
-            Description = "Kiwi xanh nháº­p kháº©u má»ng nÆ°á»›c, vá»‹ chua thanh giÃ u dÆ°á»¡ng cháº¥t vÃ  cháº¥t xÆ¡.",
+            Description = "Kiwi xanh nhập khẩu mọng nước, vị chua thanh giàu dưỡng chất và chất xơ.",
             BasePrice = 48000,
             ImageUrl = "/images/products/tra-kiwi.jpeg",
             IsBestSeller = false,
@@ -1193,10 +1208,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruit.Id,
-            Name = "TrÃ  tÃ¡o xanh",
+            Name = "Trà táo xanh",
             Slug = "tra-tao-xanh",
             ProductType = "DRINK",
-            Description = "TÃ¡o xanh giÃ²n ngá»t thanh tao, hÆ°Æ¡ng vá»‹ dá»‹u nháº¹ Ãªm Ã¡i.",
+            Description = "Táo xanh giòn ngọt thanh tao, hương vị dịu nhẹ êm ái.",
             BasePrice = 45000,
             ImageUrl = "/images/products/tra-tao-xanh.jpeg",
             IsBestSeller = false,
@@ -1207,10 +1222,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruit.Id,
-            Name = "TrÃ  nho",
+            Name = "Trà nho",
             Slug = "tra-nho",
             ProductType = "DRINK",
-            Description = "Nho tÃ­m má»ng nÆ°á»›c, vá»‹ ngá»t dá»‹u vÃ  mÃ u sáº¯c báº¯t máº¯t thanh lá»‹ch.",
+            Description = "Nho tím mọng nước, vị ngọt dịu và màu sắc bắt mắt thanh lịch.",
             BasePrice = 46000,
             ImageUrl = "/images/products/tra-nho.jpeg",
             IsBestSeller = false,
@@ -1221,10 +1236,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruit.Id,
-            Name = "TrÃ  dÃ¢u táº±m",
+            Name = "Trà dâu tằm",
             Slug = "tra-dau-tam",
             ProductType = "DRINK",
-            Description = "DÃ¢u táº±m ÄÃ  Láº¡t chua ngá»t Ä‘áº­m Ä‘Ã , giÃ u cháº¥t chá»‘ng oxy hÃ³a tá»± nhiÃªn.",
+            Description = "Dâu tằm Đà Lạt chua ngọt đậm đà, giàu chất chống oxy hóa tự nhiên.",
             BasePrice = 45000,
             ImageUrl = "/images/products/tra-dau-tam.jpeg",
             IsBestSeller = false,
@@ -1235,10 +1250,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruit.Id,
-            Name = "TrÃ  chanh máº­t ong",
+            Name = "Trà chanh mật ong",
             Slug = "tra-chanh-mat-ong-trai-cay",
             ProductType = "DRINK",
-            Description = "Máº­t ong hoa rá»«ng nguyÃªn cháº¥t káº¿t há»£p nÆ°á»›c cá»‘t chanh tÆ°Æ¡i áº¥m Ã¡p dá»‹u cá»• há»ng.",
+            Description = "Mật ong hoa rừng nguyên chất kết hợp nước cốt chanh tươi ấm áp dịu cổ họng.",
             BasePrice = 40000,
             ImageUrl = "/images/products/tra-chanh-mat-ong-trai-cay.jpeg",
             IsBestSeller = false,
@@ -1249,10 +1264,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruit.Id,
-            Name = "TrÃ  chanh dÃ¢y cam",
+            Name = "Trà chanh dây cam",
             Slug = "tra-chanh-day-cam",
             ProductType = "DRINK",
-            Description = "Báº£n hÃ²a táº¥u cam vÃ ng tÆ°Æ¡i vÃ  chanh dÃ¢y chua ngá»t tÆ°Æ¡i mÃ¡t.",
+            Description = "Bản hòa tấu cam vàng tươi và chanh dây chua ngọt tươi mát.",
             BasePrice = 45000,
             ImageUrl = "/images/products/tra-chanh-day-cam.jpeg",
             IsBestSeller = false,
@@ -1263,10 +1278,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruit.Id,
-            Name = "TrÃ  nhiá»‡t Ä‘á»›i tháº­p cáº©m",
+            Name = "Trà nhiệt đới thập cẩm",
             Slug = "tra-nhiet-doi-thap-cam",
             ProductType = "DRINK",
-            Description = "Ngáº­p trÃ n cÃ¡c lÃ¡t trÃ¡i cÃ¢y tÆ°Æ¡i: cam, dÆ°a háº¥u, tÃ¡o, dÃ¢u tÃ¢y vÃ  chanh dÃ¢y.",
+            Description = "Ngập tràn các lát trái cây tươi: cam, dưa hấu, táo, dâu tây và chanh dây.",
             BasePrice = 52000,
             ImageUrl = "/images/products/tra-nhiet-doi-thap-cam.jpeg",
             IsBestSeller = true,
@@ -1277,10 +1292,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruit.Id,
-            Name = "TrÃ  trÃ¡i cÃ¢y nhiá»‡t Ä‘á»›i",
+            Name = "Trà trái cây nhiệt đới",
             Slug = "tra-trai-cay-nhiet-doi",
             ProductType = "DRINK",
-            Description = "TrÃ¡i cÃ¢y tuyá»ƒn chá»n tÆ°Æ¡i má»›i má»—i ngÃ y trÃªn ná»n trÃ  Ã´ long thanh nhÃ£.",
+            Description = "Trái cây tuyển chọn tươi mới mỗi ngày trên nền trà ô long thanh nhã.",
             BasePrice = 50000,
             ImageUrl = "/images/products/tra-trai-cay-nhiet-doi.jpeg",
             IsBestSeller = false,
@@ -1291,10 +1306,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruit.Id,
-            Name = "TrÃ  mÃ£ng cáº§u",
+            Name = "Trà mãng cầu",
             Slug = "tra-mang-cau",
             ProductType = "DRINK",
-            Description = "MÃ£ng cáº§u xiÃªm chua ngá»t dáº»o thÆ¡m, mÃ³n hot trend tÆ°Æ¡i mÃ¡t khÃ³ chá»‘i tá»«.",
+            Description = "Mãng cầu xiêm chua ngọt dẻo thơm, món hot trend tươi mát khó chối từ.",
             BasePrice = 48000,
             ImageUrl = "/images/products/tra-mang-cau.jpeg",
             IsBestSeller = true,
@@ -1305,10 +1320,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruit.Id,
-            Name = "TrÃ  máº­n",
+            Name = "Trà mận",
             Slug = "tra-man",
             ProductType = "DRINK",
-            Description = "Máº­n Háº­u ngÃ¢m chua ngá»t Ä‘áº­m Ä‘Ã  phong vá»‹ nÃºi rá»«ng TÃ¢y Báº¯c.",
+            Description = "Mận Hậu ngâm chua ngọt đậm đà phong vị núi rừng Tây Bắc.",
             BasePrice = 45000,
             ImageUrl = "/images/products/tra-man.jpeg",
             IsBestSeller = false,
@@ -1319,10 +1334,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruit.Id,
-            Name = "TrÃ  dÆ°a lÆ°á»›i",
+            Name = "Trà dưa lưới",
             Slug = "tra-dua-luoi",
             ProductType = "DRINK",
-            Description = "DÆ°a lÆ°á»›i hoÃ ng kim thÆ¡m dá»‹u, ngá»t lÃ nh thanh mÃ¡t giáº£i nhiá»‡t ngÃ y hÃ¨.",
+            Description = "Dưa lưới hoàng kim thơm dịu, ngọt lành thanh mát giải nhiệt ngày hè.",
             BasePrice = 46000,
             ImageUrl = "/images/products/tra-dua-luoi.jpeg",
             IsBestSeller = false,
@@ -1330,14 +1345,14 @@ public static class DbInitializer
             IsActive = true,
             StockStatus = 1
         });
-        // --- 5.1.3 TrÃ  NguyÃªn Cháº¥t & TrÃ  Pha Vá»‹ ---
+        // --- 5.1.3 Trà Nguyên Chất & Trà Pha Vị ---
         products.Add(new Product
         {
             CategoryId = catPureTea.Id,
-            Name = "TrÃ  xanh",
+            Name = "Trà xanh",
             Slug = "tra-xanh-nguyen-chat",
             ProductType = "DRINK",
-            Description = "Lá»¥c trÃ  thÃ¡i nguyÃªn xanh trong thanh khiáº¿t, tiá»n chÃ¡t dá»‹u háº­u ngá»t sÃ¢u.",
+            Description = "Lục trà thái nguyên xanh trong thanh khiết, tiền chát dịu hậu ngọt sâu.",
             BasePrice = 30000,
             ImageUrl = "/images/products/tra-xanh.jpeg",
             IsBestSeller = false,
@@ -1348,10 +1363,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catPureTea.Id,
-            Name = "TrÃ  Ä‘en",
+            Name = "Trà đen",
             Slug = "tra-den-nguyen-chat",
             ProductType = "DRINK",
-            Description = "Há»“ng trÃ  á»§ men toÃ n pháº§n mÃ u há»• phÃ¡ch Ä‘áº­m Ä‘Ã  hÆ°Æ¡ng hoa cá» khÃ´.",
+            Description = "Hồng trà ủ men toàn phần màu hổ phách đậm đà hương hoa cỏ khô.",
             BasePrice = 30000,
             ImageUrl = "/images/products/tra-den.jpeg",
             IsBestSeller = false,
@@ -1362,10 +1377,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catPureTea.Id,
-            Name = "TrÃ  Ã´ long",
+            Name = "Trà ô long",
             Slug = "tra-o-long-nguyen-chat",
             ProductType = "DRINK",
-            Description = "TrÃ  Ã´ long cao nguyÃªn thÆ¡m hÆ°Æ¡ng hoa má»™c, vá»‹ trÃ  Ä‘áº±m tháº¯m tao nhÃ£.",
+            Description = "Trà ô long cao nguyên thơm hương hoa mộc, vị trà đằm thắm tao nhã.",
             BasePrice = 32000,
             ImageUrl = "/images/products/tra-o-long.jpeg",
             IsBestSeller = true,
@@ -1376,10 +1391,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catPureTea.Id,
-            Name = "TrÃ  lÃ i",
+            Name = "Trà lài",
             Slug = "tra-lai-nguyen-chat",
             ProductType = "DRINK",
-            Description = "Lá»¥c trÃ  Æ°á»›p hoa nhÃ i tá»± nhiÃªn thÆ¡m ngÃ¡t thanh tao thÆ° giÃ£n tinh tháº§n.",
+            Description = "Lục trà ướp hoa nhài tự nhiên thơm ngát thanh tao thư giãn tinh thần.",
             BasePrice = 30000,
             ImageUrl = "/images/products/tra-lai.jpeg",
             IsBestSeller = false,
@@ -1390,10 +1405,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catPureTea.Id,
-            Name = "Há»“ng trÃ ",
+            Name = "Hồng trà",
             Slug = "hong-tra-nguyen-chat",
             ProductType = "DRINK",
-            Description = "Cá»‘t há»“ng trÃ  nguyÃªn báº£n Ä‘áº­m vá»‹ thÃ­ch há»£p thÆ°á»Ÿng thá»©c má»™c hoáº·c thÃªm Ä‘Ã¡.",
+            Description = "Cốt hồng trà nguyên bản đậm vị thích hợp thưởng thức mộc hoặc thêm đá.",
             BasePrice = 30000,
             ImageUrl = "/images/products/hong-tra.jpeg",
             IsBestSeller = false,
@@ -1404,10 +1419,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catPureTea.Id,
-            Name = "Lá»¥c trÃ ",
+            Name = "Lục trà",
             Slug = "luc-tra-nguyen-chat",
             ProductType = "DRINK",
-            Description = "Lá»¥c trÃ  non thÆ¡m hÆ°Æ¡ng cá»‘m, vá»‹ thanh mÃ¡t dá»… chá»‹u.",
+            Description = "Lục trà non thơm hương cốm, vị thanh mát dễ chịu.",
             BasePrice = 30000,
             ImageUrl = "/images/products/luc-tra.jpeg",
             IsBestSeller = false,
@@ -1418,10 +1433,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catPureTea.Id,
-            Name = "TrÃ  nhÃ i máº­t ong",
+            Name = "Trà nhài mật ong",
             Slug = "tra-nhai-mat-ong",
             ProductType = "DRINK",
-            Description = "HÆ°Æ¡ng hoa lÃ i quyá»‡n máº­t ong rá»«ng ngá»t thanh tao nhÃ£.",
+            Description = "Hương hoa lài quyện mật ong rừng ngọt thanh tao nhã.",
             BasePrice = 38000,
             ImageUrl = "/images/products/tra-nhai-mat-ong.jpeg",
             IsBestSeller = false,
@@ -1432,10 +1447,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catPureTea.Id,
-            Name = "TrÃ  chanh",
+            Name = "Trà chanh",
             Slug = "tra-chanh-pho-co",
             ProductType = "DRINK",
-            Description = "TrÃ  chanh phá»‘ cá»• truyá»n thá»‘ng Ä‘áº­m Ä‘Ã  chua ngá»t giáº£i khÃ¡t dÃ¢n dÃ£.",
+            Description = "Trà chanh phố cổ truyền thống đậm đà chua ngọt giải khát dân dã.",
             BasePrice = 32000,
             ImageUrl = "/images/products/tra-chanh.jpeg",
             IsBestSeller = true,
@@ -1446,10 +1461,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catPureTea.Id,
-            Name = "TrÃ  chanh máº­t ong",
+            Name = "Trà chanh mật ong",
             Slug = "tra-chanh-mat-ong-pha-vi",
             ProductType = "DRINK",
-            Description = "NÆ°á»›c cá»‘t chanh tÆ°Æ¡i hÃ²a máº­t ong hoa cÃ  phÃª thanh khiáº¿t.",
+            Description = "Nước cốt chanh tươi hòa mật ong hoa cà phê thanh khiết.",
             BasePrice = 38000,
             ImageUrl = "/images/products/tra-chanh-mat-ong.jpeg",
             IsBestSeller = false,
@@ -1460,10 +1475,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catPureTea.Id,
-            Name = "TrÃ  gá»«ng máº­t ong",
+            Name = "Trà gừng mật ong",
             Slug = "tra-gung-mat-ong",
             ProductType = "DRINK",
-            Description = "Gá»«ng tÆ°Æ¡i Ä‘áº­p dáº­p thÆ¡m cay áº¥m ná»“ng káº¿t há»£p máº­t ong tá»‘t cho sá»©c khá»e.",
+            Description = "Gừng tươi đập dập thơm cay ấm nồng kết hợp mật ong tốt cho sức khỏe.",
             BasePrice = 38000,
             ImageUrl = "/images/products/tra-gung-mat-ong.jpeg",
             IsBestSeller = false,
@@ -1474,10 +1489,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catPureTea.Id,
-            Name = "TrÃ  quáº¥t máº­t ong",
+            Name = "Trà quất mật ong",
             Slug = "tra-quat-mat-ong",
             ProductType = "DRINK",
-            Description = "Quáº¥t tÆ°Æ¡i má»ng nÆ°á»›c thÆ¡m tinh dáº§u hÃ²a cÃ¹ng máº­t ong dá»‹u dÃ ng.",
+            Description = "Quất tươi mọng nước thơm tinh dầu hòa cùng mật ong dịu dàng.",
             BasePrice = 38000,
             ImageUrl = "/images/products/tra-quat-mat-ong.jpeg",
             IsBestSeller = false,
@@ -1488,10 +1503,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catPureTea.Id,
-            Name = "TrÃ  váº£i lÃ i",
+            Name = "Trà vải lài",
             Slug = "tra-vai-lai",
             ProductType = "DRINK",
-            Description = "Lá»¥c trÃ  lÃ i Ãªm dá»‹u káº¿t há»£p hÆ°Æ¡ng váº£i thiá»u ngá»t ngÃ o thanh lá»‹ch.",
+            Description = "Lục trà lài êm dịu kết hợp hương vải thiều ngọt ngào thanh lịch.",
             BasePrice = 42000,
             ImageUrl = "/images/products/tra-vai-lai.jpeg",
             IsBestSeller = true,
@@ -1502,10 +1517,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catPureTea.Id,
-            Name = "TrÃ  Ã´ long Ä‘Ã o",
+            Name = "Trà ô long đào",
             Slug = "tra-o-long-dao",
             ProductType = "DRINK",
-            Description = "TrÃ  Ã´ long nÆ°á»›ng thÆ¡m hÆ°Æ¡ng káº¿t há»£p Ä‘Ã o tÆ°Æ¡i má»ng nÆ°á»›c.",
+            Description = "Trà ô long nướng thơm hương kết hợp đào tươi mọng nước.",
             BasePrice = 42000,
             ImageUrl = "/images/products/tra-o-long-dao.jpeg",
             IsBestSeller = false,
@@ -1516,10 +1531,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catPureTea.Id,
-            Name = "TrÃ  Ã´ long dÃ¢u",
+            Name = "Trà ô long dâu",
             Slug = "tra-o-long-dau",
             ProductType = "DRINK",
-            Description = "Sá»± gáº·p gá»¡ giá»¯a trÃ  Ã´ long Ä‘áº±m tháº¯m vÃ  dÃ¢u tÃ¢y ngá»t ngÃ o.",
+            Description = "Sự gặp gỡ giữa trà ô long đằm thắm và dâu tây ngọt ngào.",
             BasePrice = 42000,
             ImageUrl = "/images/products/tra-o-long-dau.jpeg",
             IsBestSeller = false,
@@ -1530,10 +1545,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catPureTea.Id,
-            Name = "TrÃ  xanh cam",
+            Name = "Trà xanh cam",
             Slug = "tra-xanh-cam",
             ProductType = "DRINK",
-            Description = "Lá»¥c trÃ  thanh mÃ¡t phá»‘i tÃ©p cam sÃ nh tÆ°Æ¡i nguyÃªn cháº¥t.",
+            Description = "Lục trà thanh mát phối tép cam sành tươi nguyên chất.",
             BasePrice = 40000,
             ImageUrl = "/images/products/tra-xanh-cam.jpeg",
             IsBestSeller = false,
@@ -1544,10 +1559,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catPureTea.Id,
-            Name = "TrÃ  lÃ i táº¯c",
+            Name = "Trà lài tắc",
             Slug = "tra-lai-tac",
             ProductType = "DRINK",
-            Description = "HÆ°Æ¡ng thÆ¡m hoa lÃ i Ä‘iá»ƒm xuyáº¿t vá»‹ chua thanh sáº£ng khoÃ¡i cá»§a táº¯c tÆ°Æ¡i.",
+            Description = "Hương thơm hoa lài điểm xuyết vị chua thanh sảng khoái của tắc tươi.",
             BasePrice = 38000,
             ImageUrl = "/images/products/tra-lai-tac.jpeg",
             IsBestSeller = false,
@@ -1558,10 +1573,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catPureTea.Id,
-            Name = "TrÃ  atiso Ä‘á»",
+            Name = "Trà atiso đỏ",
             Slug = "tra-atiso-do",
             ProductType = "DRINK",
-            Description = "TrÃ  hoa Hibiscus mÃ u Ä‘á» ruby rá»±c rá»¡, vá»‹ chua thanh tá»± nhiÃªn Ä‘áº¹p da.",
+            Description = "Trà hoa Hibiscus màu đỏ ruby rực rỡ, vị chua thanh tự nhiên đẹp da.",
             BasePrice = 40000,
             ImageUrl = "/images/products/tra-atiso-do.jpeg",
             IsBestSeller = false,
@@ -1569,14 +1584,14 @@ public static class DbInitializer
             IsActive = true,
             StockStatus = 1
         });
-        // --- 5.1.4 TrÃ  Macchiato & Kem Cheese ---
+        // --- 5.1.4 Trà Macchiato & Kem Cheese ---
         products.Add(new Product
         {
             CategoryId = catCheese.Id,
-            Name = "TrÃ  xanh macchiato",
+            Name = "Trà xanh macchiato",
             Slug = "tra-xanh-macchiato",
             ProductType = "DRINK",
-            Description = "Lá»¥c trÃ  thanh mÃ¡t phá»§ lá»›p kem macchiato tráº¯ng muá»‘t sÃ¡nh má»‹n nhÆ° tuyáº¿t.",
+            Description = "Lục trà thanh mát phủ lớp kem macchiato trắng muốt sánh mịn như tuyết.",
             BasePrice = 48000,
             ImageUrl = "/images/products/tra-xanh-macchiato.jpeg",
             IsBestSeller = false,
@@ -1587,10 +1602,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catCheese.Id,
-            Name = "TrÃ  Ã´ long kem cheese",
+            Name = "Trà ô long kem cheese",
             Slug = "tra-o-long-kem-cheese",
             ProductType = "DRINK",
-            Description = "TrÃ  Ã´ long thÆ¡m Ä‘áº­m vá»‹ khÃ³i káº¿t há»£p cheese foam phÃ´ mai bÃ©o máº·n tuyá»‡t Ä‘á»‰nh.",
+            Description = "Trà ô long thơm đậm vị khói kết hợp cheese foam phô mai béo mặn tuyệt đỉnh.",
             BasePrice = 52000,
             ImageUrl = "/images/products/tra-o-long-kem-cheese.jpeg",
             IsBestSeller = true,
@@ -1601,10 +1616,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catCheese.Id,
-            Name = "Há»“ng trÃ  kem muá»‘i",
+            Name = "Hồng trà kem muối",
             Slug = "hong-tra-kem-muoi",
             ProductType = "DRINK",
-            Description = "Há»“ng trÃ  Ceylon Ä‘áº­m Ä‘Ã  nÃ¢ng niu bá»Ÿi lá»›p bá»t kem muá»‘i biá»ƒn máº·n mÃ  quyáº¿n rÅ©.",
+            Description = "Hồng trà Ceylon đậm đà nâng niu bởi lớp bọt kem muối biển mặn mà quyến rũ.",
             BasePrice = 50000,
             ImageUrl = "/images/products/hong-tra-kem-muoi.jpeg",
             IsBestSeller = true,
@@ -1615,10 +1630,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catCheese.Id,
-            Name = "TrÃ  lÃ i kem cheese",
+            Name = "Trà lài kem cheese",
             Slug = "tra-lai-kem-cheese",
             ProductType = "DRINK",
-            Description = "Hoa lÃ i thÆ¡m ngÃ¡t dá»‹u dÃ ng hÃ²a trong lá»›p kem phÃ´ mai bÃ©o ngáº­y mÆ°á»£t mÃ .",
+            Description = "Hoa lài thơm ngát dịu dàng hòa trong lớp kem phô mai béo ngậy mượt mà.",
             BasePrice = 50000,
             ImageUrl = "/images/products/tra-lai-kem-cheese.jpeg",
             IsBestSeller = false,
@@ -1629,10 +1644,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catCheese.Id,
-            Name = "TrÃ  Ä‘Ã o kem cheese",
+            Name = "Trà đào kem cheese",
             Slug = "tra-dao-kem-cheese",
             ProductType = "DRINK",
-            Description = "HÆ°Æ¡ng Ä‘Ã o ngá»t thÆ¡m thanh thoÃ¡t káº¿t há»£p kem phÃ´ mai thÆ¡m ngáº­y ngáº¥t ngÃ¢y.",
+            Description = "Hương đào ngọt thơm thanh thoát kết hợp kem phô mai thơm ngậy ngất ngây.",
             BasePrice = 52000,
             ImageUrl = "/images/products/tra-dao-kem-cheese.jpeg",
             IsBestSeller = true,
@@ -1643,10 +1658,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catCheese.Id,
-            Name = "TrÃ  dÃ¢u kem cheese",
+            Name = "Trà dâu kem cheese",
             Slug = "tra-dau-kem-cheese",
             ProductType = "DRINK",
-            Description = "Vá»‹ chua ngá»t cá»§a dÃ¢u tÃ¢y Ä‘á» má»ng hÃ²a quyá»‡n lá»›p kem bÃ©o máº·n Ä‘á»‰nh cao.",
+            Description = "Vị chua ngọt của dâu tây đỏ mọng hòa quyện lớp kem béo mặn đỉnh cao.",
             BasePrice = 52000,
             ImageUrl = "/images/products/tra-dau-kem-cheese.jpeg",
             IsBestSeller = false,
@@ -1657,10 +1672,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catCheese.Id,
-            Name = "TrÃ  xoÃ i kem cheese",
+            Name = "Trà xoài kem cheese",
             Slug = "tra-xoai-kem-cheese",
             ProductType = "DRINK",
-            Description = "XoÃ i chÃ­n vÃ ng Æ°Æ¡m nhiá»‡t Ä‘á»›i cÃ¹ng kem cheese bÃ©o máº·n bá»“ng bá»nh.",
+            Description = "Xoài chín vàng ươm nhiệt đới cùng kem cheese béo mặn bồng bềnh.",
             BasePrice = 52000,
             ImageUrl = "/images/products/tra-xoai-kem-cheese.jpeg",
             IsBestSeller = false,
@@ -1671,10 +1686,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catCheese.Id,
-            Name = "TrÃ  sá»¯a macchiato",
+            Name = "Trà sữa macchiato",
             Slug = "tra-sua-macchiato",
             ProductType = "DRINK",
-            Description = "TrÃ  sá»¯a truyá»n thá»‘ng nhÃ¢n Ä‘Ã´i Ä‘á»™ bÃ©o ngáº­y vá»›i lá»›p kem macchiato Ä‘áº·c cháº¿.",
+            Description = "Trà sữa truyền thống nhân đôi độ béo ngậy với lớp kem macchiato đặc chế.",
             BasePrice = 52000,
             ImageUrl = "/images/products/tra-sua-macchiato.jpeg",
             IsBestSeller = true,
@@ -1685,10 +1700,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catCheese.Id,
-            Name = "TrÃ  Ä‘en kem trá»©ng",
+            Name = "Trà đen kem trứng",
             Slug = "tra-den-kem-trung",
             ProductType = "DRINK",
-            Description = "Ná»n trÃ  Ä‘en Ä‘áº­m vá»‹ nÃ¢ng Ä‘á»¡ lá»›p kem trá»©ng vÃ ng nÆ°á»›ng chÃ¡y thÆ¡m phá»©c.",
+            Description = "Nền trà đen đậm vị nâng đỡ lớp kem trứng vàng nướng cháy thơm phức.",
             BasePrice = 52000,
             ImageUrl = "/images/products/tra-den-kem-trung.jpeg",
             IsBestSeller = false,
@@ -1699,10 +1714,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catCheese.Id,
-            Name = "TrÃ  Ã´ long kem muá»‘i",
+            Name = "Trà ô long kem muối",
             Slug = "tra-o-long-kem-muoi",
             ProductType = "DRINK",
-            Description = "Ã” long cao nguyÃªn thÆ°á»£ng háº¡ng hÃ²a quyá»‡n kem muá»‘i biá»ƒn tinh khiáº¿t.",
+            Description = "Ô long cao nguyên thượng hạng hòa quyện kem muối biển tinh khiết.",
             BasePrice = 52000,
             ImageUrl = "/images/products/tra-o-long-kem-muoi.jpeg",
             IsBestSeller = false,
@@ -1710,14 +1725,14 @@ public static class DbInitializer
             IsActive = true,
             StockStatus = 1
         });
-        // --- 5.1.5 Sá»¯a TÆ°Æ¡i & Äá»“ Uá»‘ng Sá»¯a ---
+        // --- 5.1.5 Sữa Tươi & Đồ Uống Sữa ---
         products.Add(new Product
         {
             CategoryId = catFreshMilkDrink.Id,
-            Name = "Sá»¯a tÆ°Æ¡i trÃ¢n chÃ¢u Ä‘Æ°á»ng Ä‘en",
+            Name = "Sữa tươi trân châu đường đen",
             Slug = "sua-tuoi-tran-chau-duong-den",
             ProductType = "DRINK",
-            Description = "MÃ³n 'hot trend' vÆ°á»£t thá»i gian: Sá»¯a tÆ°Æ¡i thanh trÃ¹ng láº¡nh cÃ¹ng trÃ¢n chÃ¢u Ä‘Æ°á»ng Ä‘en dáº»o nÃ³ng.",
+            Description = "Món 'hot trend' vượt thời gian: Sữa tươi thanh trùng lạnh cùng trân châu đường đen dẻo nóng.",
             BasePrice = 48000,
             ImageUrl = "/images/products/sua-tuoi-tran-chau-duong-den.jpeg",
             IsBestSeller = true,
@@ -1728,10 +1743,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFreshMilkDrink.Id,
-            Name = "Sá»¯a tÆ°Æ¡i Ä‘Æ°á»ng nÃ¢u",
+            Name = "Sữa tươi đường nâu",
             Slug = "sua-tuoi-duong-nau",
             ProductType = "DRINK",
-            Description = "VÃ¢n Ä‘Æ°á»ng nÃ¢u há»• phÃ¡ch quá»‡t thÃ nh ly Ã´m láº¥y dÃ²ng sá»¯a tÆ°Æ¡i thanh mÃ¡t bÃ©o ngáº­y.",
+            Description = "Vân đường nâu hổ phách quệt thành ly ôm lấy dòng sữa tươi thanh mát béo ngậy.",
             BasePrice = 45000,
             ImageUrl = "/images/products/sua-tuoi-duong-nau.jpeg",
             IsBestSeller = false,
@@ -1742,10 +1757,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFreshMilkDrink.Id,
-            Name = "Sá»¯a tÆ°Æ¡i matcha",
+            Name = "Sữa tươi matcha",
             Slug = "sua-tuoi-matcha",
             ProductType = "DRINK",
-            Description = "Matcha Uji xanh mÆ°á»›t phÃ¢n táº§ng hoÃ n háº£o trÃªn ná»n sá»¯a tÆ°Æ¡i tráº¯ng ngáº§n.",
+            Description = "Matcha Uji xanh mướt phân tầng hoàn hảo trên nền sữa tươi trắng ngần.",
             BasePrice = 48000,
             ImageUrl = "/images/products/sua-tuoi-matcha.jpeg",
             IsBestSeller = true,
@@ -1756,10 +1771,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFreshMilkDrink.Id,
-            Name = "Sá»¯a tÆ°Æ¡i socola",
+            Name = "Sữa tươi socola",
             Slug = "sua-tuoi-socola",
             ProductType = "DRINK",
-            Description = "Sá»‘t socola Ä‘en sÃ¡nh Ä‘áº­m hÃ²a vÃ o sá»¯a tÆ°Æ¡i bÃ©o thÆ¡m ngá»t lá»‹m tim.",
+            Description = "Sốt socola đen sánh đậm hòa vào sữa tươi béo thơm ngọt lịm tim.",
             BasePrice = 48000,
             ImageUrl = "/images/products/sua-tuoi-socola.jpeg",
             IsBestSeller = false,
@@ -1770,10 +1785,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFreshMilkDrink.Id,
-            Name = "Sá»¯a tÆ°Æ¡i dÃ¢u",
+            Name = "Sữa tươi dâu",
             Slug = "sua-tuoi-dau",
             ProductType = "DRINK",
-            Description = "Má»©t dÃ¢u tÃ¢y tÆ°Æ¡i ngÃ o Ä‘Æ°á»ng sÃ¡nh má»‹n káº¿t há»£p sá»¯a tÆ°Æ¡i thanh trÃ¹ng.",
+            Description = "Mứt dâu tây tươi ngào đường sánh mịn kết hợp sữa tươi thanh trùng.",
             BasePrice = 48000,
             ImageUrl = "/images/products/sua-tuoi-dau.jpeg",
             IsBestSeller = true,
@@ -1784,10 +1799,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFreshMilkDrink.Id,
-            Name = "Sá»¯a tÆ°Æ¡i khoai mÃ´n",
+            Name = "Sữa tươi khoai môn",
             Slug = "sua-tuoi-khoai-mon",
             ProductType = "DRINK",
-            Description = "Khoai mÃ´n nghiá»n dáº»o bÃ¹i bÃ©o tá»± nhiÃªn hÃ²a trong dÃ²ng sá»¯a thÆ¡m ngon.",
+            Description = "Khoai môn nghiền dẻo bùi béo tự nhiên hòa trong dòng sữa thơm ngon.",
             BasePrice = 48000,
             ImageUrl = "/images/products/sua-tuoi-khoai-mon.jpeg",
             IsBestSeller = false,
@@ -1798,10 +1813,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFreshMilkDrink.Id,
-            Name = "Sá»¯a tÆ°Æ¡i kem cheese",
+            Name = "Sữa tươi kem cheese",
             Slug = "sua-tuoi-kem-cheese",
             ProductType = "DRINK",
-            Description = "Sá»¯a tÆ°Æ¡i mÃ¡t láº¡nh phá»§ lá»›p kem phÃ´ mai bÃ©o máº·n sÃ¡nh má»‹n bá»“ng bá»nh.",
+            Description = "Sữa tươi mát lạnh phủ lớp kem phô mai béo mặn sánh mịn bồng bềnh.",
             BasePrice = 52000,
             ImageUrl = "/images/products/sua-tuoi-kem-cheese.jpeg",
             IsBestSeller = false,
@@ -1812,10 +1827,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFreshMilkDrink.Id,
-            Name = "Sá»¯a tÆ°Æ¡i trÃ¢n chÃ¢u tráº¯ng",
+            Name = "Sữa tươi trân châu trắng",
             Slug = "sua-tuoi-tran-chau-trang",
             ProductType = "DRINK",
-            Description = "Sá»¯a tÆ°Æ¡i bÃ©o ngá»t thanh tao cÃ¹ng trÃ¢n chÃ¢u ngá»c trai tráº¯ng giÃ²n sáº§n sáº­t.",
+            Description = "Sữa tươi béo ngọt thanh tao cùng trân châu ngọc trai trắng giòn sần sật.",
             BasePrice = 48000,
             ImageUrl = "/images/products/sua-tuoi-tran-chau-trang.jpeg",
             IsBestSeller = false,
@@ -1826,10 +1841,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFreshMilkDrink.Id,
-            Name = "Sá»¯a tÆ°Æ¡i cacao",
+            Name = "Sữa tươi cacao",
             Slug = "sua-tuoi-cacao",
             ProductType = "DRINK",
-            Description = "Cacao nguyÃªn cháº¥t hÃ²a cÃ¹ng sá»¯a tÆ°Æ¡i táº¡o hÆ°Æ¡ng vá»‹ ngá»t Ä‘áº¯ng quyáº¿n rÅ©.",
+            Description = "Cacao nguyên chất hòa cùng sữa tươi tạo hương vị ngọt đắng quyến rũ.",
             BasePrice = 48000,
             ImageUrl = "/images/products/sua-tuoi-cacao.jpeg",
             IsBestSeller = false,
@@ -1840,10 +1855,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFreshMilkDrink.Id,
-            Name = "Sá»¯a tÆ°Æ¡i caramel",
+            Name = "Sữa tươi caramel",
             Slug = "sua-tuoi-caramel",
             ProductType = "DRINK",
-            Description = "Caramel náº¥u bÆ¡ Ä‘Æ°á»ng thÆ¡m ná»“ng hÃ²a tan trong sá»¯a tÆ°Æ¡i mÃ¡t lÃ nh.",
+            Description = "Caramel nấu bơ đường thơm nồng hòa tan trong sữa tươi mát lành.",
             BasePrice = 48000,
             ImageUrl = "/images/products/sua-tuoi-caramel.jpeg",
             IsBestSeller = false,
@@ -1854,10 +1869,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFreshMilkDrink.Id,
-            Name = "Sá»¯a tÆ°Æ¡i máº­t ong",
+            Name = "Sữa tươi mật ong",
             Slug = "sua-tuoi-mat-ong",
             ProductType = "DRINK",
-            Description = "Vá»‹ ngá»t thanh khiáº¿t cá»§a máº­t ong hoa rá»«ng nguyÃªn cháº¥t vÃ  sá»¯a tÆ°Æ¡i dinh dÆ°á»¡ng.",
+            Description = "Vị ngọt thanh khiết của mật ong hoa rừng nguyên chất và sữa tươi dinh dưỡng.",
             BasePrice = 42000,
             ImageUrl = "/images/products/sua-tuoi-mat-ong.jpeg",
             IsBestSeller = false,
@@ -1865,14 +1880,14 @@ public static class DbInitializer
             IsActive = true,
             StockStatus = 1
         });
-        // --- 5.1.6 Matcha & Äá»“ Uá»‘ng Cacao ---
+        // --- 5.1.6 Matcha & Đồ Uống Cacao ---
         products.Add(new Product
         {
             CategoryId = catMatchaCacao.Id,
             Name = "Matcha latte",
             Slug = "matcha-latte",
             ProductType = "DRINK",
-            Description = "Matcha Uji cao cáº¥p Ä‘Ã¡nh bá»t má»‹n mÃ ng cÃ¹ng sá»¯a tÆ°Æ¡i thanh trÃ¹ng nÃ³ng/Ä‘Ã¡.",
+            Description = "Matcha Uji cao cấp đánh bọt mịn màng cùng sữa tươi thanh trùng nóng/đá.",
             BasePrice = 48000,
             ImageUrl = "/images/products/matcha-latte.jpeg",
             IsBestSeller = true,
@@ -1883,10 +1898,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catMatchaCacao.Id,
-            Name = "Matcha latte trÃ¢n chÃ¢u",
+            Name = "Matcha latte trân châu",
             Slug = "matcha-latte-tran-chau",
             ProductType = "DRINK",
-            Description = "Matcha latte thÆ¡m thanh káº¿t há»£p trÃ¢n chÃ¢u hoÃ ng kim dáº»o ngá»t Ä‘áº­m Ä‘Ã .",
+            Description = "Matcha latte thơm thanh kết hợp trân châu hoàng kim dẻo ngọt đậm đà.",
             BasePrice = 52000,
             ImageUrl = "/images/products/matcha-latte-tran-chau.jpeg",
             IsBestSeller = false,
@@ -1900,7 +1915,7 @@ public static class DbInitializer
             Name = "Matcha latte kem cheese",
             Slug = "matcha-latte-kem-cheese",
             ProductType = "DRINK",
-            Description = "Vá»‹ chÃ¡t nháº¹ cá»§a matcha hÃ²a quyá»‡n cÃ¹ng lá»›p kem phÃ´ mai bÃ©o ngáº­y máº·n mÃ²i.",
+            Description = "Vị chát nhẹ của matcha hòa quyện cùng lớp kem phô mai béo ngậy mặn mòi.",
             BasePrice = 55000,
             ImageUrl = "/images/products/matcha-latte-kem-cheese.jpeg",
             IsBestSeller = true,
@@ -1911,10 +1926,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catMatchaCacao.Id,
-            Name = "Matcha latte Ä‘áº­u Ä‘á»",
+            Name = "Matcha latte đậu đỏ",
             Slug = "matcha-latte-dau-do",
             ProductType = "DRINK",
-            Description = "Sá»± káº¿t há»£p chuáº©n vá»‹ Nháº­t: Matcha thanh mÃ¡t vÃ  háº¡t Ä‘áº­u Ä‘á» bÃ¹i ngá»t dáº»o thÆ¡m.",
+            Description = "Sự kết hợp chuẩn vị Nhật: Matcha thanh mát và hạt đậu đỏ bùi ngọt dẻo thơm.",
             BasePrice = 55000,
             ImageUrl = "/images/products/matcha-latte-dau-do.jpeg",
             IsBestSeller = true,
@@ -1925,10 +1940,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catMatchaCacao.Id,
-            Name = "Matcha dÃ¢u",
+            Name = "Matcha dâu",
             Slug = "matcha-dau",
             ProductType = "DRINK",
-            Description = "Hai táº§ng mÃ u xanh - Ä‘á» báº¯t máº¯t, vá»‹ dÃ¢u tÃ¢y ngá»t ngÃ o cÃ¢n báº±ng vá»‹ chÃ¡t matcha.",
+            Description = "Hai tầng màu xanh - đỏ bắt mắt, vị dâu tây ngọt ngào cân bằng vị chát matcha.",
             BasePrice = 52000,
             ImageUrl = "/images/products/matcha-dau.jpeg",
             IsBestSeller = false,
@@ -1939,10 +1954,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catMatchaCacao.Id,
-            Name = "Matcha dá»«a",
+            Name = "Matcha dừa",
             Slug = "matcha-dua",
             ProductType = "DRINK",
-            Description = "Matcha Nháº­t Báº£n thÆ¡m dá»‹u káº¿t há»£p nÆ°á»›c cá»‘t dá»«a Báº¿n Tre bÃ©o bÃ¹i thanh mÃ¡t.",
+            Description = "Matcha Nhật Bản thơm dịu kết hợp nước cốt dừa Bến Tre béo bùi thanh mát.",
             BasePrice = 52000,
             ImageUrl = "/images/products/matcha-dua.jpeg",
             IsBestSeller = false,
@@ -1953,10 +1968,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catMatchaCacao.Id,
-            Name = "Matcha Ä‘Ã¡ xay",
+            Name = "Matcha đá xay",
             Slug = "matcha-da-xay-cacao",
             ProductType = "DRINK",
-            Description = "Matcha xay nhuyá»…n cÃ¹ng Ä‘Ã¡ tuyáº¿t vÃ  sá»¯a, phá»§ ngá»n kem tÆ°Æ¡i whipping cream má»‹n mÃ ng.",
+            Description = "Matcha xay nhuyễn cùng đá tuyết và sữa, phủ ngọn kem tươi whipping cream mịn màng.",
             BasePrice = 55000,
             ImageUrl = "/images/products/matcha-da-xay.jpeg",
             IsBestSeller = true,
@@ -1967,10 +1982,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catMatchaCacao.Id,
-            Name = "Cacao sá»¯a Ä‘Ã¡",
+            Name = "Cacao sữa đá",
             Slug = "cacao-sua-da",
             ProductType = "DRINK",
-            Description = "Cacao nguyÃªn cháº¥t Ä‘áº­m Ä‘Ã  sÃ¡nh quyá»‡n cÃ¹ng sá»¯a Ä‘áº·c vÃ  Ä‘Ã¡ mÃ¡t láº¡nh.",
+            Description = "Cacao nguyên chất đậm đà sánh quyện cùng sữa đặc và đá mát lạnh.",
             BasePrice = 45000,
             ImageUrl = "/images/products/cacao-sua-da.jpeg",
             IsBestSeller = true,
@@ -1981,10 +1996,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catMatchaCacao.Id,
-            Name = "Cacao nÃ³ng",
+            Name = "Cacao nóng",
             Slug = "cacao-nong",
             ProductType = "DRINK",
-            Description = "TÃ¡ch cacao nÃ³ng áº¥m lÃ²ng, thÆ¡m lá»«ng hÆ°Æ¡ng socola xua tan ngÃ y láº¡nh.",
+            Description = "Tách cacao nóng ấm lòng, thơm lừng hương socola xua tan ngày lạnh.",
             BasePrice = 42000,
             ImageUrl = "/images/products/cacao-nong.jpeg",
             IsBestSeller = false,
@@ -1998,7 +2013,7 @@ public static class DbInitializer
             Name = "Cacao kem cheese",
             Slug = "cacao-kem-cheese",
             ProductType = "DRINK",
-            Description = "Cacao Ä‘áº­m Ä‘Ã  sÃ¡nh má»‹n phá»§ lá»›p kem bÃ©o máº·n cheese foam khÃ³ cÆ°á»¡ng.",
+            Description = "Cacao đậm đà sánh mịn phủ lớp kem béo mặn cheese foam khó cưỡng.",
             BasePrice = 52000,
             ImageUrl = "/images/products/cacao-kem-cheese.jpeg",
             IsBestSeller = false,
@@ -2009,10 +2024,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catMatchaCacao.Id,
-            Name = "Cacao Ä‘Ã¡ xay",
+            Name = "Cacao đá xay",
             Slug = "cacao-da-xay-matcha",
             ProductType = "DRINK",
-            Description = "Cacao xay Ä‘Ã¡ tuyáº¿t mÃ¡t láº¡nh sáº£ng khoÃ¡i phá»§ sá»‘t socola vÃ  kem whipping.",
+            Description = "Cacao xay đá tuyết mát lạnh sảng khoái phủ sốt socola và kem whipping.",
             BasePrice = 55000,
             ImageUrl = "/images/products/cacao-da-xay.jpeg",
             IsBestSeller = false,
@@ -2023,10 +2038,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catMatchaCacao.Id,
-            Name = "Socola sá»¯a Ä‘Ã¡",
+            Name = "Socola sữa đá",
             Slug = "socola-sua-da",
             ProductType = "DRINK",
-            Description = "Socola sá»¯a ngá»t ngÃ o Ãªm dá»‹u, mÃ³n khoÃ¡i kháº©u cá»§a tÃ­n Ä‘á»“ Ä‘á»“ ngá»t.",
+            Description = "Socola sữa ngọt ngào êm dịu, món khoái khẩu của tín đồ đồ ngọt.",
             BasePrice = 45000,
             ImageUrl = "/images/products/socola-sua-da.jpeg",
             IsBestSeller = false,
@@ -2037,10 +2052,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catMatchaCacao.Id,
-            Name = "Socola báº¡c hÃ ",
+            Name = "Socola bạc hà",
             Slug = "socola-bac-ha",
             ProductType = "DRINK",
-            Description = "Vá»‹ ngá»t Ä‘áº¯ng cá»§a socola hÃ²a cÃ¹ng vá»‹ the mÃ¡t sáº£ng khoÃ¡i cá»§a siro báº¡c hÃ .",
+            Description = "Vị ngọt đắng của socola hòa cùng vị the mát sảng khoái của siro bạc hà.",
             BasePrice = 48000,
             ImageUrl = "/images/products/socola-bac-ha.jpeg",
             IsBestSeller = false,
@@ -2048,14 +2063,14 @@ public static class DbInitializer
             IsActive = true,
             StockStatus = 1
         });
-        // --- 5.1.7 Frappe & Äá»“ Uá»‘ng ÄÃ¡ Xay ---
+        // --- 5.1.7 Frappe & Đồ Uống Đá Xay ---
         products.Add(new Product
         {
             CategoryId = catFrappeIceBlended.Id,
-            Name = "Matcha Ä‘Ã¡ xay Frappe",
+            Name = "Matcha đá xay Frappe",
             Slug = "matcha-da-xay-frappe",
             ProductType = "DRINK",
-            Description = "Matcha Uji Nháº­t xay nhuyá»…n má»‹n cÃ¹ng sá»¯a vÃ  Ä‘Ã¡ tuyáº¿t, phá»§ kem whipping bÃ©o ngáº­y.",
+            Description = "Matcha Uji Nhật xay nhuyễn mịn cùng sữa và đá tuyết, phủ kem whipping béo ngậy.",
             BasePrice = 55000,
             ImageUrl = "/images/products/matcha-da-xay-frappe.jpeg",
             IsBestSeller = true,
@@ -2066,10 +2081,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFrappeIceBlended.Id,
-            Name = "Socola Ä‘Ã¡ xay Frappe",
+            Name = "Socola đá xay Frappe",
             Slug = "socola-da-xay-frappe",
             ProductType = "DRINK",
-            Description = "Socola Ä‘en thÆ°á»£ng háº¡ng xay cÃ¹ng Ä‘Ã¡ tuyáº¿t mÃ¡t láº¡nh ngáº­p trÃ n nÄƒng lÆ°á»£ng.",
+            Description = "Socola đen thượng hạng xay cùng đá tuyết mát lạnh ngập tràn năng lượng.",
             BasePrice = 55000,
             ImageUrl = "/images/products/socola-da-xay-frappe.jpeg",
             IsBestSeller = false,
@@ -2080,10 +2095,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFrappeIceBlended.Id,
-            Name = "Cacao Ä‘Ã¡ xay Frappe",
+            Name = "Cacao đá xay Frappe",
             Slug = "cacao-da-xay-frappe",
             ProductType = "DRINK",
-            Description = "HÆ°Æ¡ng cacao ná»“ng nÃ n xay má»‹n sÃ¡nh nhÆ° kem tuyáº¿t mÃ¹a hÃ¨.",
+            Description = "Hương cacao nồng nàn xay mịn sánh như kem tuyết mùa hè.",
             BasePrice = 55000,
             ImageUrl = "/images/products/cacao-da-xay-frappe.jpeg",
             IsBestSeller = false,
@@ -2094,10 +2109,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFrappeIceBlended.Id,
-            Name = "Cookies and cream Ä‘Ã¡ xay",
+            Name = "Cookies and cream đá xay",
             Slug = "cookies-and-cream-da-xay",
             ProductType = "DRINK",
-            Description = "BÃ¡nh quy cookies giÃ²n rá»¥m xay cÃ¹ng sá»¯a vani vÃ  phá»§ vá»¥n bÃ¡nh giÃ²n tan.",
+            Description = "Bánh quy cookies giòn rụm xay cùng sữa vani và phủ vụn bánh giòn tan.",
             BasePrice = 58000,
             ImageUrl = "/images/products/cookies-and-cream-da-xay.jpeg",
             IsBestSeller = true,
@@ -2108,10 +2123,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFrappeIceBlended.Id,
-            Name = "Oreo Ä‘Ã¡ xay Frappe",
+            Name = "Oreo đá xay Frappe",
             Slug = "oreo-da-xay-frappe",
             ProductType = "DRINK",
-            Description = "BÃ¡nh Oreo Ä‘en káº¹p kem xay nhuyá»…n cÃ¹ng kem bÃ©o vÃ  sá»‘t socola Ä‘áº­m Ä‘áº·c.",
+            Description = "Bánh Oreo đen kẹp kem xay nhuyễn cùng kem béo và sốt socola đậm đặc.",
             BasePrice = 58000,
             ImageUrl = "/images/products/oreo-da-xay-frappe.jpeg",
             IsBestSeller = true,
@@ -2122,10 +2137,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFrappeIceBlended.Id,
-            Name = "DÃ¢u Ä‘Ã¡ xay Frappe",
+            Name = "Dâu đá xay Frappe",
             Slug = "dau-da-xay-frappe",
             ProductType = "DRINK",
-            Description = "DÃ¢u tÃ¢y tÆ°Æ¡i chua ngá»t xay tuyáº¿t mÃ¡t láº¡nh, mÃ u há»“ng pháº¥n Ä‘Ã¡ng yÃªu.",
+            Description = "Dâu tây tươi chua ngọt xay tuyết mát lạnh, màu hồng phấn đáng yêu.",
             BasePrice = 55000,
             ImageUrl = "/images/products/dau-da-xay-frappe.jpeg",
             IsBestSeller = false,
@@ -2136,10 +2151,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFrappeIceBlended.Id,
-            Name = "XoÃ i Ä‘Ã¡ xay Frappe",
+            Name = "Xoài đá xay Frappe",
             Slug = "xoai-da-xay-frappe",
             ProductType = "DRINK",
-            Description = "XoÃ i cÃ¡t chÃ­n vÃ ng Æ°Æ¡m xay mÃ¡t láº¡nh cÃ¹ng sá»¯a chua vÃ  Ä‘Ã¡ tuyáº¿t sáº£ng khoÃ¡i.",
+            Description = "Xoài cát chín vàng ươm xay mát lạnh cùng sữa chua và đá tuyết sảng khoái.",
             BasePrice = 55000,
             ImageUrl = "/images/products/xoai-da-xay-frappe.jpeg",
             IsBestSeller = false,
@@ -2150,10 +2165,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFrappeIceBlended.Id,
-            Name = "Viá»‡t quáº¥t Ä‘Ã¡ xay Frappe",
+            Name = "Việt quất đá xay Frappe",
             Slug = "viet-quat-da-xay-frappe",
             ProductType = "DRINK",
-            Description = "Viá»‡t quáº¥t Báº¯c Má»¹ má»ng nÆ°á»›c xay Ä‘Ã¡ tuyáº¿t giÃ u cháº¥t chá»‘ng lÃ£o hÃ³a.",
+            Description = "Việt quất Bắc Mỹ mọng nước xay đá tuyết giàu chất chống lão hóa.",
             BasePrice = 58000,
             ImageUrl = "/images/products/viet-quat-da-xay-frappe.jpeg",
             IsBestSeller = true,
@@ -2164,10 +2179,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFrappeIceBlended.Id,
-            Name = "Caramel Ä‘Ã¡ xay Frappe",
+            Name = "Caramel đá xay Frappe",
             Slug = "caramel-da-xay-frappe",
             ProductType = "DRINK",
-            Description = "Sá»‘t caramel náº¥u thÆ¡m bÆ¡ xay cÃ¹ng Ä‘Ã¡ sá»¯a ngá»t ngÃ o Ãªm Ã¡i.",
+            Description = "Sốt caramel nấu thơm bơ xay cùng đá sữa ngọt ngào êm ái.",
             BasePrice = 55000,
             ImageUrl = "/images/products/caramel-da-xay-frappe.jpeg",
             IsBestSeller = false,
@@ -2178,10 +2193,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFrappeIceBlended.Id,
-            Name = "CÃ  phÃª Ä‘Ã¡ xay Frappe",
+            Name = "Cà phê đá xay Frappe",
             Slug = "ca-phe-da-xay-frappe",
             ProductType = "DRINK",
-            Description = "CÃ  phÃª Robusta Äáº¯k Láº¯k Ä‘áº­m Ä‘Ã  xay Ä‘Ã¡ tuyáº¿t sáº£ng khoÃ¡i tá»‰nh tÃ¡o cáº£ ngÃ y.",
+            Description = "Cà phê Robusta Đắk Lắk đậm đà xay đá tuyết sảng khoái tỉnh táo cả ngày.",
             BasePrice = 52000,
             ImageUrl = "/images/products/ca-phe-da-xay-frappe.jpeg",
             IsBestSeller = false,
@@ -2192,10 +2207,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFrappeIceBlended.Id,
-            Name = "Mocha Ä‘Ã¡ xay Frappe",
+            Name = "Mocha đá xay Frappe",
             Slug = "mocha-da-xay-frappe",
             ProductType = "DRINK",
-            Description = "Báº£n hÃ²a táº¥u giá»¯a cÃ  phÃª espresso vÃ  socola Ä‘en xay má»‹n phá»§ kem bÃ´ng tuyáº¿t.",
+            Description = "Bản hòa tấu giữa cà phê espresso và socola đen xay mịn phủ kem bông tuyết.",
             BasePrice = 55000,
             ImageUrl = "/images/products/mocha-da-xay-frappe.jpeg",
             IsBestSeller = false,
@@ -2209,7 +2224,7 @@ public static class DbInitializer
             Name = "Frappuccino caramel",
             Slug = "frappuccino-caramel",
             ProductType = "DRINK",
-            Description = "CÃ  phÃª frappuccino phong cÃ¡ch Ã Ä‘Æ°á»£m vá»‹ caramel bÃ©o ngáº­y vÃ  sá»‘t kem vani.",
+            Description = "Cà phê frappuccino phong cách Ý đượm vị caramel béo ngậy và sốt kem vani.",
             BasePrice = 60000,
             ImageUrl = "/images/products/frappuccino-caramel.jpeg",
             IsBestSeller = true,
@@ -2223,7 +2238,7 @@ public static class DbInitializer
             Name = "Frappuccino socola",
             Slug = "frappuccino-socola",
             ProductType = "DRINK",
-            Description = "Frappuccino socola thÆ°á»£ng háº¡ng rÆ°á»›i sá»‘t fudge socola Ä‘áº­m Ä‘Ã .",
+            Description = "Frappuccino socola thượng hạng rưới sốt fudge socola đậm đà.",
             BasePrice = 60000,
             ImageUrl = "/images/products/frappuccino-socola.jpeg",
             IsBestSeller = false,
@@ -2231,14 +2246,14 @@ public static class DbInitializer
             IsActive = true,
             StockStatus = 1
         });
-        // --- 5.1.8 NÆ°á»›c Ã‰p TrÃ¡i CÃ¢y ---
+        // --- 5.1.8 Nước Ép Trái Cây ---
         products.Add(new Product
         {
             CategoryId = catFruitJuice.Id,
-            Name = "NÆ°á»›c Ã©p cam",
+            Name = "Nước ép cam",
             Slug = "nuoc-ep-cam",
             ProductType = "DRINK",
-            Description = "Cam sÃ nh tÆ°Æ¡i váº¯t nguyÃªn cháº¥t má»ng nÆ°á»›c dá»“i dÃ o vitamin C tÄƒng Ä‘á» khÃ¡ng.",
+            Description = "Cam sành tươi vắt nguyên chất mọng nước dồi dào vitamin C tăng đề kháng.",
             BasePrice = 40000,
             ImageUrl = "/images/products/nuoc-ep-cam.jpeg",
             IsBestSeller = true,
@@ -2249,10 +2264,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruitJuice.Id,
-            Name = "NÆ°á»›c Ã©p dÆ°a háº¥u",
+            Name = "Nước ép dưa hấu",
             Slug = "nuoc-ep-dua-hau",
             ProductType = "DRINK",
-            Description = "DÆ°a háº¥u Ä‘á» ngá»t mÃ¡t tá»± nhiÃªn giáº£i nhiá»‡t tá»©c thÃ¬ trong ngÃ y oi bá»©c.",
+            Description = "Dưa hấu đỏ ngọt mát tự nhiên giải nhiệt tức thì trong ngày oi bức.",
             BasePrice = 38000,
             ImageUrl = "/images/products/nuoc-ep-dua-hau.jpeg",
             IsBestSeller = false,
@@ -2263,10 +2278,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruitJuice.Id,
-            Name = "NÆ°á»›c Ã©p dá»©a",
+            Name = "Nước ép dứa",
             Slug = "nuoc-ep-dua",
             ProductType = "DRINK",
-            Description = "Dá»©a chÃ­n thÆ¡m vÃ ng Æ°Æ¡m chua ngá»t tá»± nhiÃªn há»— trá»£ tiÃªu hÃ³a vÃ  giá»¯ dÃ¡ng.",
+            Description = "Dứa chín thơm vàng ươm chua ngọt tự nhiên hỗ trợ tiêu hóa và giữ dáng.",
             BasePrice = 38000,
             ImageUrl = "/images/products/nuoc-ep-dua.jpeg",
             IsBestSeller = false,
@@ -2277,10 +2292,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruitJuice.Id,
-            Name = "NÆ°á»›c Ã©p tÃ¡o",
+            Name = "Nước ép táo",
             Slug = "nuoc-ep-tao",
             ProductType = "DRINK",
-            Description = "TÃ¡o New Zealand Ã©p nguyÃªn cháº¥t ngá»t thanh giÃ²n mÃ¡t tá»‘t cho tim máº¡ch.",
+            Description = "Táo New Zealand ép nguyên chất ngọt thanh giòn mát tốt cho tim mạch.",
             BasePrice = 42000,
             ImageUrl = "/images/products/nuoc-ep-tao.jpeg",
             IsBestSeller = false,
@@ -2291,10 +2306,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruitJuice.Id,
-            Name = "NÆ°á»›c Ã©p cÃ  rá»‘t",
+            Name = "Nước ép cà rốt",
             Slug = "nuoc-ep-ca-rot",
             ProductType = "DRINK",
-            Description = "CÃ  rá»‘t tÆ°Æ¡i giÃ u beta-carotene sÃ¡ng máº¯t vÃ  Ä‘áº¹p da má»‹n mÃ ng.",
+            Description = "Cà rốt tươi giàu beta-carotene sáng mắt và đẹp da mịn màng.",
             BasePrice = 38000,
             ImageUrl = "/images/products/nuoc-ep-ca-rot.jpeg",
             IsBestSeller = false,
@@ -2305,10 +2320,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruitJuice.Id,
-            Name = "NÆ°á»›c Ã©p á»•i",
+            Name = "Nước ép ổi",
             Slug = "nuoc-ep-oi",
             ProductType = "DRINK",
-            Description = "á»”i ruá»™t há»“ng tÆ°Æ¡i ngon giÃ u vitamin C gáº¥p 4 láº§n cam tÆ°Æ¡i.",
+            Description = "Ổi ruột hồng tươi ngon giàu vitamin C gấp 4 lần cam tươi.",
             BasePrice = 38000,
             ImageUrl = "/images/products/nuoc-ep-oi.jpeg",
             IsBestSeller = true,
@@ -2319,10 +2334,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruitJuice.Id,
-            Name = "NÆ°á»›c Ã©p dÃ¢u",
+            Name = "Nước ép dâu",
             Slug = "nuoc-ep-dau",
             ProductType = "DRINK",
-            Description = "DÃ¢u tÃ¢y ÄÃ  Láº¡t Ã©p nguyÃªn quáº£ mÃ u Ä‘á» tháº¯m quyáº¿n rÅ© vá»‹ chua ngá»t tao nhÃ£.",
+            Description = "Dâu tây Đà Lạt ép nguyên quả màu đỏ thắm quyến rũ vị chua ngọt tao nhã.",
             BasePrice = 48000,
             ImageUrl = "/images/products/nuoc-ep-dau.jpeg",
             IsBestSeller = false,
@@ -2333,10 +2348,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruitJuice.Id,
-            Name = "NÆ°á»›c Ã©p xoÃ i",
+            Name = "Nước ép xoài",
             Slug = "nuoc-ep-xoai",
             ProductType = "DRINK",
-            Description = "XoÃ i cÃ¡t HÃ²a Lá»™c Ã©p má»‹n ngá»t Ä‘áº­m Ä‘Ã  hÆ°Æ¡ng vá»‹ trÃ¡i cÃ¢y nhiá»‡t Ä‘á»›i.",
+            Description = "Xoài cát Hòa Lộc ép mịn ngọt đậm đà hương vị trái cây nhiệt đới.",
             BasePrice = 42000,
             ImageUrl = "/images/products/nuoc-ep-xoai.jpeg",
             IsBestSeller = false,
@@ -2347,10 +2362,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruitJuice.Id,
-            Name = "NÆ°á»›c Ã©p chanh dÃ¢y",
+            Name = "Nước ép chanh dây",
             Slug = "nuoc-ep-chanh-day",
             ProductType = "DRINK",
-            Description = "Chanh dÃ¢y tÆ°Æ¡i lá»c háº¡t chua ngá»t thanh tao kÃ­ch thÃ­ch vá»‹ giÃ¡c.",
+            Description = "Chanh dây tươi lọc hạt chua ngọt thanh tao kích thích vị giác.",
             BasePrice = 38000,
             ImageUrl = "/images/products/nuoc-ep-chanh-day.jpeg",
             IsBestSeller = false,
@@ -2361,10 +2376,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruitJuice.Id,
-            Name = "NÆ°á»›c Ã©p cÃ³c",
+            Name = "Nước ép cóc",
             Slug = "nuoc-ep-coc",
             ProductType = "DRINK",
-            Description = "CÃ³c non chua giÃ²n rá»¥m Ã©p nguyÃªn cháº¥t Ä‘iá»ƒm xuyáº¿t xÃ­u muá»‘i á»›t nháº¹.",
+            Description = "Cóc non chua giòn rụm ép nguyên chất điểm xuyết xíu muối ớt nhẹ.",
             BasePrice = 38000,
             ImageUrl = "/images/products/nuoc-ep-coc.jpeg",
             IsBestSeller = true,
@@ -2375,10 +2390,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruitJuice.Id,
-            Name = "NÆ°á»›c Ã©p thÆ¡m cÃ  rá»‘t",
+            Name = "Nước ép thơm cà rốt",
             Slug = "nuoc-ep-thom-ca-rot",
             ProductType = "DRINK",
-            Description = "Sá»± káº¿t há»£p hoÃ n háº£o giá»¯a vá»‹ ngá»t thanh cÃ  rá»‘t vÃ  chua nháº¹ cá»§a thÆ¡m.",
+            Description = "Sự kết hợp hoàn hảo giữa vị ngọt thanh cà rốt và chua nhẹ của thơm.",
             BasePrice = 42000,
             ImageUrl = "/images/products/nuoc-ep-thom-ca-rot.jpeg",
             IsBestSeller = false,
@@ -2389,10 +2404,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruitJuice.Id,
-            Name = "NÆ°á»›c Ã©p cam cÃ  rá»‘t",
+            Name = "Nước ép cam cà rốt",
             Slug = "nuoc-ep-cam-ca-rot",
             ProductType = "DRINK",
-            Description = "Bá»™ Ä‘Ã´i cam vÃ ng vÃ  cÃ  rá»‘t giÃ u vitamin bá»• sung nÄƒng lÆ°á»£ng tÆ°Æ¡i má»›i.",
+            Description = "Bộ đôi cam vàng và cà rốt giàu vitamin bổ sung năng lượng tươi mới.",
             BasePrice = 42000,
             ImageUrl = "/images/products/nuoc-ep-cam-ca-rot.jpeg",
             IsBestSeller = true,
@@ -2403,10 +2418,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruitJuice.Id,
-            Name = "NÆ°á»›c Ã©p tÃ¡o dá»©a",
+            Name = "Nước ép táo dứa",
             Slug = "nuoc-ep-tao-dua",
             ProductType = "DRINK",
-            Description = "TÃ¡o ngá»t dá»‹u quyá»‡n dá»©a thÆ¡m chua thanh táº¡o hÆ°Æ¡ng vá»‹ thanh lá»c tuyá»‡t vá»i.",
+            Description = "Táo ngọt dịu quyện dứa thơm chua thanh tạo hương vị thanh lọc tuyệt vời.",
             BasePrice = 45000,
             ImageUrl = "/images/products/nuoc-ep-tao-dua.jpeg",
             IsBestSeller = false,
@@ -2417,10 +2432,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruitJuice.Id,
-            Name = "NÆ°á»›c Ã©p dÆ°a háº¥u dá»©a",
+            Name = "Nước ép dưa hấu dứa",
             Slug = "nuoc-ep-dua-hau-dua",
             ProductType = "DRINK",
-            Description = "DÆ°a háº¥u ngá»t nÆ°á»›c phá»‘i dá»©a nhiá»‡t Ä‘á»›i giáº£i nhiá»‡t sáº£ng khoÃ¡i.",
+            Description = "Dưa hấu ngọt nước phối dứa nhiệt đới giải nhiệt sảng khoái.",
             BasePrice = 42000,
             ImageUrl = "/images/products/nuoc-ep-dua-hau-dua.jpeg",
             IsBestSeller = false,
@@ -2431,10 +2446,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catFruitJuice.Id,
-            Name = "NÆ°á»›c Ã©p trÃ¡i cÃ¢y há»—n há»£p",
+            Name = "Nước ép trái cây hỗn hợp",
             Slug = "nuoc-ep-trai-cay-hon-hop",
             ProductType = "DRINK",
-            Description = "CÃ´ng thá»©c detox tá»•ng há»£p cam, tÃ¡o, cÃ  rá»‘t vÃ  dá»©a tÆ°Æ¡i thanh lá»c cÆ¡ thá»ƒ.",
+            Description = "Công thức detox tổng hợp cam, táo, cà rốt và dứa tươi thanh lọc cơ thể.",
             BasePrice = 48000,
             ImageUrl = "/images/products/nuoc-ep-trai-cay-hon-hop.jpeg",
             IsBestSeller = true,
@@ -2442,14 +2457,14 @@ public static class DbInitializer
             IsActive = true,
             StockStatus = 1
         });
-        // --- 5.1.9 Soda & Äá»“ Uá»‘ng CÃ³ Gas ---
+        // --- 5.1.9 Soda & Đồ Uống Có Gas ---
         products.Add(new Product
         {
             CategoryId = catSodaGas.Id,
             Name = "Soda chanh",
             Slug = "soda-chanh",
             ProductType = "DRINK",
-            Description = "Soda chanh tÆ°Æ¡i sá»§i bá»t mÃ¡t láº¡nh cá»• Ä‘iá»ƒn giáº£i nhiá»‡t cá»±c nhanh.",
+            Description = "Soda chanh tươi sủi bọt mát lạnh cổ điển giải nhiệt cực nhanh.",
             BasePrice = 35000,
             ImageUrl = "/images/products/soda-chanh.jpeg",
             IsBestSeller = true,
@@ -2460,10 +2475,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catSodaGas.Id,
-            Name = "Soda viá»‡t quáº¥t",
+            Name = "Soda việt quất",
             Slug = "soda-viet-quat",
             ProductType = "DRINK",
-            Description = "MÃ u tÃ­m biáº¿c huyá»n áº£o, vá»‹ viá»‡t quáº¥t ngá»t thÆ¡m hÃ²a cÃ¹ng bá»t ga sáº£ng khoÃ¡i.",
+            Description = "Màu tím biếc huyền ảo, vị việt quất ngọt thơm hòa cùng bọt ga sảng khoái.",
             BasePrice = 42000,
             ImageUrl = "/images/products/soda-viet-quat.jpeg",
             IsBestSeller = true,
@@ -2474,10 +2489,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catSodaGas.Id,
-            Name = "Soda dÃ¢u",
+            Name = "Soda dâu",
             Slug = "soda-dau",
             ProductType = "DRINK",
-            Description = "Soda dÃ¢u tÃ¢y Ä‘á» tÆ°Æ¡i chua ngá»t dá»‹u dÃ ng Ä‘iá»ƒm xuyáº¿t lÃ¡ báº¡c hÃ .",
+            Description = "Soda dâu tây đỏ tươi chua ngọt dịu dàng điểm xuyết lá bạc hà.",
             BasePrice = 40000,
             ImageUrl = "/images/products/soda-dau.jpeg",
             IsBestSeller = false,
@@ -2488,10 +2503,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catSodaGas.Id,
-            Name = "Soda Ä‘Ã o",
+            Name = "Soda đào",
             Slug = "soda-dao",
             ProductType = "DRINK",
-            Description = "HÆ°Æ¡ng Ä‘Ã o thÆ¡m ná»©c quyá»‡n cÃ¹ng bá»t ga sá»§i tÄƒm kÃ­ch thÃ­ch vá»‹ giÃ¡c.",
+            Description = "Hương đào thơm nức quyện cùng bọt ga sủi tăm kích thích vị giác.",
             BasePrice = 40000,
             ImageUrl = "/images/products/soda-dao.jpeg",
             IsBestSeller = false,
@@ -2505,7 +2520,7 @@ public static class DbInitializer
             Name = "Soda kiwi",
             Slug = "soda-kiwi",
             ProductType = "DRINK",
-            Description = "MÃ u xanh ngá»c bÃ­ch tá»« kiwi tÆ°Æ¡i chua thanh mÃ¡t rÆ°á»£i.",
+            Description = "Màu xanh ngọc bích từ kiwi tươi chua thanh mát rượi.",
             BasePrice = 42000,
             ImageUrl = "/images/products/soda-kiwi.jpeg",
             IsBestSeller = false,
@@ -2516,10 +2531,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catSodaGas.Id,
-            Name = "Soda chanh dÃ¢y",
+            Name = "Soda chanh dây",
             Slug = "soda-chanh-day",
             ProductType = "DRINK",
-            Description = "Chanh dÃ¢y tÆ°Æ¡i chua ngá»t hÃ²a cÃ¹ng soda bá»t ga bá»«ng tá»‰nh tá»©c thÃ¬.",
+            Description = "Chanh dây tươi chua ngọt hòa cùng soda bọt ga bừng tỉnh tức thì.",
             BasePrice = 38000,
             ImageUrl = "/images/products/soda-chanh-day.jpeg",
             IsBestSeller = false,
@@ -2530,10 +2545,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catSodaGas.Id,
-            Name = "Soda báº¡c hÃ ",
+            Name = "Soda bạc hà",
             Slug = "soda-bac-ha",
             ProductType = "DRINK",
-            Description = "HÆ°Æ¡ng báº¡c hÃ  xanh mÃ¡t the the láº¡nh buá»‘t cuá»‘n hÃºt má»i Ã¡nh nhÃ¬n.",
+            Description = "Hương bạc hà xanh mát the the lạnh buốt cuốn hút mọi ánh nhìn.",
             BasePrice = 38000,
             ImageUrl = "/images/products/soda-bac-ha.jpeg",
             IsBestSeller = false,
@@ -2547,7 +2562,7 @@ public static class DbInitializer
             Name = "Soda cam",
             Slug = "soda-cam",
             ProductType = "DRINK",
-            Description = "Cam vÃ ng sá»§i bá»t trÃ n Ä‘áº§y sá»©c sá»‘ng vÃ  vitamin C.",
+            Description = "Cam vàng sủi bọt tràn đầy sức sống và vitamin C.",
             BasePrice = 38000,
             ImageUrl = "/images/products/soda-cam.jpeg",
             IsBestSeller = false,
@@ -2558,10 +2573,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catSodaGas.Id,
-            Name = "Soda tÃ¡o xanh",
+            Name = "Soda táo xanh",
             Slug = "soda-tao-xanh",
             ProductType = "DRINK",
-            Description = "TÃ¡o xanh giÃ²n ngá»t káº¿t há»£p soda ga tÆ°Æ¡i mÃ¡t tráº» trung.",
+            Description = "Táo xanh giòn ngọt kết hợp soda ga tươi mát trẻ trung.",
             BasePrice = 40000,
             ImageUrl = "/images/products/soda-tao-xanh.jpeg",
             IsBestSeller = false,
@@ -2572,10 +2587,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catSodaGas.Id,
-            Name = "Soda nhiá»‡t Ä‘á»›i",
+            Name = "Soda nhiệt đới",
             Slug = "soda-nhiet-doi",
             ProductType = "DRINK",
-            Description = "Há»—n há»£p trÃ¡i cÃ¢y nhiá»‡t Ä‘á»›i thÆ¡m mÃ¡t bÃ¹ng ná»• cÃ¹ng bá»t ga láº¥p lÃ¡nh.",
+            Description = "Hỗn hợp trái cây nhiệt đới thơm mát bùng nổ cùng bọt ga lấp lánh.",
             BasePrice = 45000,
             ImageUrl = "/images/products/soda-nhiet-doi.jpeg",
             IsBestSeller = true,
@@ -2586,10 +2601,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catSodaGas.Id,
-            Name = "Soda xoÃ i",
+            Name = "Soda xoài",
             Slug = "soda-xoai",
             ProductType = "DRINK",
-            Description = "XoÃ i chÃ­n vÃ ng ngá»t ngÃ o káº¿t há»£p bá»t ga mÃ¡t láº¡nh sáº£ng khoÃ¡i.",
+            Description = "Xoài chín vàng ngọt ngào kết hợp bọt ga mát lạnh sảng khoái.",
             BasePrice = 40000,
             ImageUrl = "/images/products/soda-xoai.jpeg",
             IsBestSeller = false,
@@ -2600,10 +2615,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catSodaGas.Id,
-            Name = "Soda váº£i",
+            Name = "Soda vải",
             Slug = "soda-vai",
             ProductType = "DRINK",
-            Description = "HÆ°Æ¡ng váº£i ngá»t dá»‹u quÃ½ phÃ¡i trong tá»«ng ngá»¥m soda sá»§i tÄƒm.",
+            Description = "Hương vải ngọt dịu quý phái trong từng ngụm soda sủi tăm.",
             BasePrice = 42000,
             ImageUrl = "/images/products/soda-vai.jpeg",
             IsBestSeller = false,
@@ -2614,10 +2629,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catSodaGas.Id,
-            Name = "Soda dÆ°a lÆ°á»›i",
+            Name = "Soda dưa lưới",
             Slug = "soda-dua-luoi",
             ProductType = "DRINK",
-            Description = "DÆ°a lÆ°á»›i thanh tao ngá»t mÃ¡t sáº£ng khoÃ¡i ngÃ y hÃ¨.",
+            Description = "Dưa lưới thanh tao ngọt mát sảng khoái ngày hè.",
             BasePrice = 42000,
             ImageUrl = "/images/products/soda-dua-luoi.jpeg",
             IsBestSeller = false,
@@ -2631,7 +2646,7 @@ public static class DbInitializer
             Name = "Soda blue ocean",
             Slug = "soda-blue-ocean",
             ProductType = "DRINK",
-            Description = "Sáº¯c xanh Ä‘áº¡i dÆ°Æ¡ng sÃ¢u tháº³m tá»« siro Blue Curacao cam Ä‘áº¯ng vÃ  soda sáº£ng khoÃ¡i.",
+            Description = "Sắc xanh đại dương sâu thẳm từ siro Blue Curacao cam đắng và soda sảng khoái.",
             BasePrice = 45000,
             ImageUrl = "/images/products/soda-blue-ocean.jpeg",
             IsBestSeller = true,
@@ -2639,14 +2654,14 @@ public static class DbInitializer
             IsActive = true,
             StockStatus = 1
         });
-        // --- 5.1.10 NÆ°á»›c Chanh & Äá»“ Uá»‘ng Giáº£i KhÃ¡t ---
+        // --- 5.1.10 Nước Chanh & Đồ Uống Giải Khát ---
         products.Add(new Product
         {
             CategoryId = catLemonRefreshment.Id,
-            Name = "Chanh tÆ°Æ¡i",
+            Name = "Chanh tươi",
             Slug = "chanh-tuoi-da-duong",
             ProductType = "DRINK",
-            Description = "NÆ°á»›c chanh tÆ°Æ¡i Ä‘Ã¡ Ä‘Æ°á»ng truyá»n thá»‘ng thanh mÃ¡t bÃ¬nh dá»‹.",
+            Description = "Nước chanh tươi đá đường truyền thống thanh mát bình dị.",
             BasePrice = 28000,
             ImageUrl = "/images/products/chanh-tuoi.jpeg",
             IsBestSeller = false,
@@ -2657,10 +2672,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catLemonRefreshment.Id,
-            Name = "Chanh máº­t ong",
+            Name = "Chanh mật ong",
             Slug = "chanh-mat-ong-giai-khat",
             ProductType = "DRINK",
-            Description = "Chanh tÆ°Æ¡i káº¿t há»£p máº­t ong rá»«ng nguyÃªn cháº¥t ngá»t thanh áº¥m Ã¡p.",
+            Description = "Chanh tươi kết hợp mật ong rừng nguyên chất ngọt thanh ấm áp.",
             BasePrice = 35000,
             ImageUrl = "/images/products/chanh-mat-ong.jpeg",
             IsBestSeller = true,
@@ -2671,10 +2686,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catLemonRefreshment.Id,
-            Name = "Chanh dÃ¢y",
+            Name = "Chanh dây",
             Slug = "chanh-day-da-duong",
             ProductType = "DRINK",
-            Description = "NÆ°á»›c cá»‘t chanh dÃ¢y thÆ¡m lá»«ng háº¡t giÃ²n ngá»t ngÃ o giáº£i khÃ¡t.",
+            Description = "Nước cốt chanh dây thơm lừng hạt giòn ngọt ngào giải khát.",
             BasePrice = 32000,
             ImageUrl = "/images/products/chanh-day.jpeg",
             IsBestSeller = false,
@@ -2685,10 +2700,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catLemonRefreshment.Id,
-            Name = "Táº¯c máº­t ong",
+            Name = "Tắc mật ong",
             Slug = "tac-mat-ong-giai-khat",
             ProductType = "DRINK",
-            Description = "Táº¯c thÆ¡m mÃ¹i tinh dáº§u quáº¥t hÃ²a cÃ¹ng máº­t ong hoa cÃ  phÃª thanh ngá»t.",
+            Description = "Tắc thơm mùi tinh dầu quất hòa cùng mật ong hoa cà phê thanh ngọt.",
             BasePrice = 32000,
             ImageUrl = "/images/products/tac-mat-ong.jpeg",
             IsBestSeller = false,
@@ -2699,10 +2714,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catLemonRefreshment.Id,
-            Name = "Táº¯c xÃ­ muá»™i",
+            Name = "Tắc xí muội",
             Slug = "tac-xi-muoi",
             ProductType = "DRINK",
-            Description = "Vá»‹ máº·n ngá»t chua cay hÃ i hÃ²a cá»§a xÃ­ muá»™i Báº¯c ngÃ¢m táº¯c giáº£i cáº£m thanh giá»ng.",
+            Description = "Vị mặn ngọt chua cay hài hòa của xí muội Bắc ngâm tắc giải cảm thanh giọng.",
             BasePrice = 35000,
             ImageUrl = "/images/products/tac-xi-muoi.jpeg",
             IsBestSeller = true,
@@ -2713,10 +2728,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catLemonRefreshment.Id,
-            Name = "Chanh muá»‘i",
+            Name = "Chanh muối",
             Slug = "chanh-muoi-lau-nam",
             ProductType = "DRINK",
-            Description = "Chanh muá»‘i lÃ¢u nÄƒm ngÃ¢m máº­t Ä‘Æ°á»ng, bÃ¹ Ä‘iá»‡n giáº£i cá»±c tá»‘t sau khi váº­n Ä‘á»™ng.",
+            Description = "Chanh muối lâu năm ngâm mật đường, bù điện giải cực tốt sau khi vận động.",
             BasePrice = 32000,
             ImageUrl = "/images/products/chanh-muoi.jpeg",
             IsBestSeller = false,
@@ -2727,10 +2742,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catLemonRefreshment.Id,
-            Name = "Chanh sáº£",
+            Name = "Chanh sả",
             Slug = "chanh-sa-giai-nhiet",
             ProductType = "DRINK",
-            Description = "Chanh tÆ°Æ¡i thÆ¡m lá»«ng hÆ°Æ¡ng sáº£ Ä‘áº­p dáº­p the mÃ¡t thanh lá»c cÆ¡ thá»ƒ.",
+            Description = "Chanh tươi thơm lừng hương sả đập dập the mát thanh lọc cơ thể.",
             BasePrice = 35000,
             ImageUrl = "/images/products/chanh-sa.jpeg",
             IsBestSeller = false,
@@ -2741,10 +2756,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catLemonRefreshment.Id,
-            Name = "NÆ°á»›c mÆ¡",
+            Name = "Nước mơ",
             Slug = "nuoc-mo-chua-huong",
             ProductType = "DRINK",
-            Description = "MÆ¡ ngÃ¢m chÃ¹a HÆ°Æ¡ng chua ngá»t Ä‘áº­m Ä‘Ã  phong vá»‹ HÃ  thÃ nh xÆ°a.",
+            Description = "Mơ ngâm chùa Hương chua ngọt đậm đà phong vị Hà thành xưa.",
             BasePrice = 32000,
             ImageUrl = "/images/products/nuoc-mo.jpeg",
             IsBestSeller = false,
@@ -2755,10 +2770,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catLemonRefreshment.Id,
-            Name = "NÆ°á»›c sáº¥u",
+            Name = "Nước sấu",
             Slug = "nuoc-sau-ngam-gung",
             ProductType = "DRINK",
-            Description = "Quáº£ sáº¥u giÃ²n sáº§n sáº­t ngÃ¢m gá»«ng á»›t chua cay ngá»t dá»‹u mÃ¡t ruá»™t.",
+            Description = "Quả sấu giòn sần sật ngâm gừng ớt chua cay ngọt dịu mát ruột.",
             BasePrice = 32000,
             ImageUrl = "/images/products/nuoc-sau.jpeg",
             IsBestSeller = true,
@@ -2769,10 +2784,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catLemonRefreshment.Id,
-            Name = "NÆ°á»›c nha Ä‘am",
+            Name = "Nước nha đam",
             Slug = "nuoc-nha-dam-duong-phen",
             ProductType = "DRINK",
-            Description = "Tháº¡ch nha Ä‘am tÆ°Æ¡i giÃ²n mÃ¡t thanh nhiá»‡t lÃ m mÃ¡t cÆ¡ thá»ƒ tá»©c thÃ¬.",
+            Description = "Thạch nha đam tươi giòn mát thanh nhiệt làm mát cơ thể tức thì.",
             BasePrice = 35000,
             ImageUrl = "/images/products/nuoc-nha-dam.jpeg",
             IsBestSeller = false,
@@ -2783,10 +2798,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catLemonRefreshment.Id,
-            Name = "NÆ°á»›c dá»«a tÆ°Æ¡i",
+            Name = "Nước dừa tươi",
             Slug = "nuoc-dua-tuoi-ben-tre",
             ProductType = "DRINK",
-            Description = "Dá»«a xiÃªm Báº¿n Tre ngá»t nÆ°á»›c thanh khiáº¿t nguyÃªn quáº£ tá»± nhiÃªn.",
+            Description = "Dừa xiêm Bến Tre ngọt nước thanh khiết nguyên quả tự nhiên.",
             BasePrice = 38000,
             ImageUrl = "/images/products/nuoc-dua-tuoi.jpeg",
             IsBestSeller = true,
@@ -2797,10 +2812,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catLemonRefreshment.Id,
-            Name = "NÆ°á»›c dá»«a táº¯c",
+            Name = "Nước dừa tắc",
             Slug = "nuoc-dua-tac-sai-gon",
             ProductType = "DRINK",
-            Description = "NÆ°á»›c dá»«a xiÃªm ngá»t mÃ¡t thÃªm chÃºt nÆ°á»›c cá»‘t táº¯c thÆ¡m dá»‹u vÃ  cÃ¹i dá»«a non giÃ²n.",
+            Description = "Nước dừa xiêm ngọt mát thêm chút nước cốt tắc thơm dịu và cùi dừa non giòn.",
             BasePrice = 40000,
             ImageUrl = "/images/products/nuoc-dua-tac.jpeg",
             IsBestSeller = true,
@@ -2811,10 +2826,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catLemonRefreshment.Id,
-            Name = "NÆ°á»›c Ã©p chanh dÃ¢y máº­t ong",
+            Name = "Nước ép chanh dây mật ong",
             Slug = "nuoc-ep-chanh-day-mat-ong",
             ProductType = "DRINK",
-            Description = "Sá»± hÃ²a quyá»‡n sÃ¡nh má»‹n giá»¯a chanh dÃ¢y vÃ  máº­t ong hoa rá»«ng nguyÃªn cháº¥t.",
+            Description = "Sự hòa quyện sánh mịn giữa chanh dây và mật ong hoa rừng nguyên chất.",
             BasePrice = 40000,
             ImageUrl = "/images/products/nuoc-ep-chanh-day-mat-ong.jpeg",
             IsBestSeller = false,
@@ -2822,14 +2837,14 @@ public static class DbInitializer
             IsActive = true,
             StockStatus = 1
         });
-        // --- 5.1.11 CÃ  PhÃª & Äá»“ Uá»‘ng Bá»• Sung ---
+        // --- 5.1.11 Cà Phê & Đồ Uống Bổ Sung ---
         products.Add(new Product
         {
             CategoryId = catCoffee.Id,
-            Name = "CÃ  phÃª Ä‘en",
+            Name = "Cà phê đen",
             Slug = "ca-phe-den-da",
             ProductType = "DRINK",
-            Description = "CÃ  phÃª phin truyá»n thá»‘ng Ä‘áº­m Ä‘Ã  vá»‹ Ä‘áº¯ng nguyÃªn báº£n vÃ  háº­u vá»‹ ngá»t sÃ¢u.",
+            Description = "Cà phê phin truyền thống đậm đà vị đắng nguyên bản và hậu vị ngọt sâu.",
             BasePrice = 28000,
             ImageUrl = "/images/products/ca-phe-den.jpeg",
             IsBestSeller = true,
@@ -2840,10 +2855,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catCoffee.Id,
-            Name = "CÃ  phÃª sá»¯a",
+            Name = "Cà phê sữa",
             Slug = "ca-phe-sua-da-sai-gon",
             ProductType = "DRINK",
-            Description = "CÃ  phÃª sá»¯a Ä‘Ã¡ SÃ i GÃ²n thÆ¡m ná»“ng, Ä‘áº­m Ä‘Ã  vá»‹ ngá»t bÃ©o cá»§a sá»¯a Ä‘áº·c hÃ²a cÃ¹ng cÃ  phÃª Ä‘áº­m.",
+            Description = "Cà phê sữa đá Sài Gòn thơm nồng, đậm đà vị ngọt béo của sữa đặc hòa cùng cà phê đậm.",
             BasePrice = 32000,
             ImageUrl = "/images/products/ca-phe-sua.jpeg",
             IsBestSeller = true,
@@ -2854,10 +2869,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catCoffee.Id,
-            Name = "Báº¡c xá»‰u",
+            Name = "Bạc xỉu",
             Slug = "bac-xiu-da-ngot-ngao",
             ProductType = "DRINK",
-            Description = "Nhiá»u sá»¯a Ã­t cÃ  phÃª, bÃ©o ngáº­y ngá»t ngÃ o thÃ­ch há»£p cho ngÆ°á»i thÃ­ch cÃ  phÃª nháº¹ nhÃ ng.",
+            Description = "Nhiều sữa ít cà phê, béo ngậy ngọt ngào thích hợp cho người thích cà phê nhẹ nhàng.",
             BasePrice = 35000,
             ImageUrl = "/images/products/bac-xiu.jpeg",
             IsBestSeller = true,
@@ -2868,10 +2883,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catCoffee.Id,
-            Name = "CÃ  phÃª muá»‘i",
+            Name = "Cà phê muối",
             Slug = "ca-phe-muoi-hue",
             ProductType = "DRINK",
-            Description = "CÃ  phÃª Ä‘áº­m vá»‹ nÃ¢ng Ä‘á»¡ lá»›p kem muá»‘i bÃ©o ngáº­y máº·n mÃ  phong cÃ¡ch xá»© Huáº¿.",
+            Description = "Cà phê đậm vị nâng đỡ lớp kem muối béo ngậy mặn mà phong cách xứ Huế.",
             BasePrice = 38000,
             ImageUrl = "/images/products/ca-phe-muoi.jpeg",
             IsBestSeller = true,
@@ -2885,7 +2900,7 @@ public static class DbInitializer
             Name = "Latte",
             Slug = "latte-art-y",
             ProductType = "DRINK",
-            Description = "CÃ  phÃª espresso Ã hÃ²a cÃ¹ng sá»¯a nÃ³ng Ä‘Ã¡nh bá»t má»‹n mÃ ng nghá»‡ thuáº­t latte art.",
+            Description = "Cà phê espresso Ý hòa cùng sữa nóng đánh bọt mịn màng nghệ thuật latte art.",
             BasePrice = 45000,
             ImageUrl = "/images/products/latte.jpeg",
             IsBestSeller = false,
@@ -2899,7 +2914,7 @@ public static class DbInitializer
             Name = "Cappuccino",
             Slug = "cappuccino-y",
             ProductType = "DRINK",
-            Description = "Lá»›p bá»t sá»¯a dÃ y xá»‘p phá»§ bá»™t quáº¿ cacao thÆ¡m ná»“ng trÃªn ná»n cÃ  phÃª espresso.",
+            Description = "Lớp bọt sữa dày xốp phủ bột quế cacao thơm nồng trên nền cà phê espresso.",
             BasePrice = 45000,
             ImageUrl = "/images/products/cappuccino.jpeg",
             IsBestSeller = false,
@@ -2913,7 +2928,7 @@ public static class DbInitializer
             Name = "Americano",
             Slug = "americano-da",
             ProductType = "DRINK",
-            Description = "Espresso pha loÃ£ng vá»›i nÆ°á»›c thanh khiáº¿t, thÆ¡m ná»“ng dá»‹u Ãªm khÃ´ng gáº¯t.",
+            Description = "Espresso pha loãng với nước thanh khiết, thơm nồng dịu êm không gắt.",
             BasePrice = 35000,
             ImageUrl = "/images/products/americano.jpeg",
             IsBestSeller = false,
@@ -2927,7 +2942,7 @@ public static class DbInitializer
             Name = "Mocha",
             Slug = "mocha-socola-nong-da",
             ProductType = "DRINK",
-            Description = "Sá»± káº¿t há»£p ngá»t ngÃ o giá»¯a espresso, socola Ä‘en vÃ  sá»¯a nÃ³ng sÃ¡nh má»‹n.",
+            Description = "Sự kết hợp ngọt ngào giữa espresso, socola đen và sữa nóng sánh mịn.",
             BasePrice = 48000,
             ImageUrl = "/images/products/mocha.jpeg",
             IsBestSeller = false,
@@ -2941,7 +2956,7 @@ public static class DbInitializer
             Name = "Caramel macchiato",
             Slug = "caramel-macchiato-coffee",
             ProductType = "DRINK",
-            Description = "Sá»¯a tÆ°Æ¡i Ä‘Ã¡nh bá»t, cÃ  phÃª espresso vÃ  nhá»¯ng vá»‡t sá»‘t caramel Ã³ng áº£ ngá»t ngÃ o.",
+            Description = "Sữa tươi đánh bọt, cà phê espresso và những vệt sốt caramel óng ả ngọt ngào.",
             BasePrice = 48000,
             ImageUrl = "/images/products/caramel-macchiato.jpeg",
             IsBestSeller = true,
@@ -2955,7 +2970,7 @@ public static class DbInitializer
             Name = "Espresso",
             Slug = "espresso-shot",
             ProductType = "DRINK",
-            Description = "Má»™t shot cÃ  phÃª Ä‘áº­m Ä‘áº·c chiáº¿t xuáº¥t Ã¡p suáº¥t cao vá»›i lá»›p crema vÃ ng dÃ y má»‹n.",
+            Description = "Một shot cà phê đậm đặc chiết xuất áp suất cao với lớp crema vàng dày mịn.",
             BasePrice = 30000,
             ImageUrl = "/images/products/espresso.jpeg",
             IsBestSeller = false,
@@ -2966,10 +2981,10 @@ public static class DbInitializer
         products.Add(new Product
         {
             CategoryId = catCoffee.Id,
-            Name = "CÃ  phÃª cá»‘t dá»«a",
+            Name = "Cà phê cốt dừa",
             Slug = "ca-phe-cot-dua-da-xay",
             ProductType = "DRINK",
-            Description = "CÃ  phÃª Ä‘áº­m Ä‘Ã  hÃ²a cÃ¹ng nÆ°á»›c cá»‘t dá»«a xay Ä‘Ã¡ tuyáº¿t bÃ©o bÃ¹i thÆ¡m lá»«ng.",
+            Description = "Cà phê đậm đà hòa cùng nước cốt dừa xay đá tuyết béo bùi thơm lừng.",
             BasePrice = 45000,
             ImageUrl = "/images/products/ca-phe-cot-dua.jpeg",
             IsBestSeller = true,
@@ -2984,8 +2999,8 @@ public static class DbInitializer
         // ==========================================
         // 6. RECIPES FOR PRODUCTS (BOM / COSTING)
         // ==========================================
-        var r1M = new Recipe { ProductId = p1.Id, Size = "M", Notes = "CÃ´ng thá»©c chuáº©n Size M" };
-        var r1L = new Recipe { ProductId = p1.Id, Size = "L", Notes = "CÃ´ng thá»©c chuáº©n Size L" };
+        var r1M = new Recipe { ProductId = p1.Id, Size = "M", Notes = "Công thức chuẩn Size M" };
+        var r1L = new Recipe { ProductId = p1.Id, Size = "L", Notes = "Công thức chuẩn Size L" };
         context.Recipes.AddRange(r1M, r1L);
         await context.SaveChangesAsync();
 
@@ -3057,16 +3072,16 @@ public static class DbInitializer
         await context.SaveChangesAsync();
 
         // ==========================================
-        // 8. PURCHASE RECEIPTS (NHáº¬P KHO) & AUDIT
+        // 8. PURCHASE RECEIPTS (NHẬP KHO) & AUDIT
         // ==========================================
         var receipt1 = new PurchaseReceipt
         {
             ReceiptCode = "PNK" + DateTime.UtcNow.ToString("yyyyMMdd") + "-01",
-            SupplierName = "CÃ´ng ty TNHH Thá»±c Pháº©m TÆ°Æ¡i Sáº¡ch HoÃ ng Gia",
+            SupplierName = "Công ty TNHH Thực Phẩm Tươi Sạch Hoàng Gia",
             CreatedByUserId = warehouse.Id,
             TotalCost = 4500000,
             Status = "Completed",
-            Notes = "Nháº­p nguyÃªn liá»‡u tÆ°Æ¡i cho thá»±c Ä‘Æ¡n Ä‘á»“ Äƒn vÃ  trÃ  sá»¯a tuáº§n má»›i",
+            Notes = "Nhập nguyên liệu tươi cho thực đơn đồ ăn và trà sữa tuần mới",
             CreatedAt = DateTime.UtcNow.AddDays(-3)
         };
         context.PurchaseReceipts.Add(receipt1);
@@ -3108,7 +3123,7 @@ public static class DbInitializer
             AuditedByUserId = warehouse.Id,
             AuditDate = DateTime.UtcNow.AddDays(-1),
             Status = "Completed",
-            Notes = "Kiá»ƒm kÃª Ä‘á»‹nh ká»³ Ä‘áº§u tuáº§n - chÃªnh lá»‡ch trong má»©c hao há»¥t cháº¿ biáº¿n cho phÃ©p"
+            Notes = "Kiểm kê định kỳ đầu tuần - chênh lệch trong mức hao hụt chế biến cho phép"
         };
         context.StockAudits.Add(audit1);
         await context.SaveChangesAsync();
@@ -3121,7 +3136,7 @@ public static class DbInitializer
                 SystemQuantity = 30200,
                 ActualQuantity = 30000,
                 Variance = -200,
-                Reason = "Hao há»¥t tá»± nhiÃªn khi Ä‘ong rÃ³t pha cháº¿"
+                Reason = "Hao hụt tự nhiên khi đong rót pha chế"
             },
             new StockAuditItem
             {
@@ -3130,7 +3145,7 @@ public static class DbInitializer
                 SystemQuantity = 1200,
                 ActualQuantity = 1200,
                 Variance = 0,
-                Reason = "Sá»‘ lÆ°á»£ng khá»›p hoÃ n toÃ n"
+                Reason = "Số lượng khớp hoàn toàn"
             }
         );
         await context.SaveChangesAsync();
@@ -3142,7 +3157,7 @@ public static class DbInitializer
             new Promotion
             {
                 Code = "MILKYNEW",
-                Description = "Giáº£m 20% cho khÃ¡ch hÃ ng má»›i tráº£i nghiá»‡m vÅ© trá»¥ Milkyverse",
+                Description = "Giảm 20% cho khách hàng mới trải nghiệm vũ trụ Milkyverse",
                 DiscountPercent = 20,
                 DiscountAmount = 0,
                 MinOrderValue = 50000,
@@ -3155,7 +3170,7 @@ public static class DbInitializer
             new Promotion
             {
                 Code = "FREESHIP",
-                Description = "Miá»…n phÃ­ váº­n chuyá»ƒn 15.000Ä‘ cho Ä‘Æ¡n hÃ ng tá»« 99.000Ä‘",
+                Description = "Miễn phí vận chuyển 15.000đ cho đơn hàng từ 99.000đ",
                 DiscountPercent = 0,
                 DiscountAmount = 15000,
                 MinOrderValue = 99000,
@@ -3168,7 +3183,7 @@ public static class DbInitializer
             new Promotion
             {
                 Code = "COMBOANVAT",
-                Description = "Giáº£m thÃªm 25.000Ä‘ cho hÃ³a Ä‘Æ¡n cÃ³ mÃ³n Äƒn váº·t vÃ  trÃ  sá»¯a tá»« 150.000Ä‘",
+                Description = "Giảm thêm 25.000đ cho hóa đơn có món ăn vặt và trà sữa từ 150.000đ",
                 DiscountPercent = 0,
                 DiscountAmount = 25000,
                 MinOrderValue = 150000,
@@ -3184,7 +3199,7 @@ public static class DbInitializer
         // ==========================================
         // 10. REAL ORDERS WITH FOOD & COMBOS FOR ALL ROLES
         // ==========================================
-        // 10.1 Order 1: Completed order (ÄÃ£ giao thÃ nh cÃ´ng)
+        // 10.1 Order 1: Completed order (Đã giao thành công)
         var sampleOrder1 = new Order
         {
             OrderCode = "MV" + DateTime.UtcNow.ToString("yyyyMMdd") + "001",
@@ -3199,7 +3214,7 @@ public static class DbInitializer
             CustomerName = customer.FullName,
             CustomerPhone = customer.PhoneNumber,
             ShippingAddress = customer.Address,
-            Note = "Giao giá» hÃ nh chÃ­nh, nhiá»u Ä‘Ã¡ riÃªng, tÆ°Æ¡ng á»›t thÃªm",
+            Note = "Giao giờ hành chính, nhiều đá riêng, tương ớt thêm",
             CreatedAt = DateTime.UtcNow.AddHours(-4)
         };
         context.Orders.Add(sampleOrder1);
@@ -3217,35 +3232,35 @@ public static class DbInitializer
             UnitPrice = 52000,
             Quantity = 1,
             TotalPrice = 62000,
-            CustomNotes = "Ãt ngá»t thanh mÃ¡t"
+            CustomNotes = "Ít ngọt thanh mát"
         };
         var detail1_2 = new OrderDetail
         {
             OrderId = sampleOrder1.Id,
-            ProductName = "CÃ¡ ViÃªn ChiÃªn Tháº­p Cáº©m Máº¹t Lá»›n",
+            ProductName = "Cá Viên Chiên Thập Cẩm Mẹt Lớn",
             ItemType = "FOOD",
             Size = "Standard",
-            SpicyLevel = "Cay nháº¹ (Cáº¥p 1)",
-            DippingSauce = "TÆ°Æ¡ng Ä‘en & TÆ°Æ¡ng á»›t xÃ o tá»i",
-            PortionSize = "1 máº¹t lá»›n",
+            SpicyLevel = "Cay nhẹ (Cấp 1)",
+            DippingSauce = "Tương đen & Tương ớt xào tỏi",
+            PortionSize = "1 mẹt lớn",
             UnitPrice = 65000,
             Quantity = 1,
             TotalPrice = 65000,
-            CustomNotes = "Nhiá»u dÆ°a leo vÃ  tÆ°Æ¡ng Ä‘en xÃ o"
+            CustomNotes = "Nhiều dưa leo và tương đen xào"
         };
         var detail1_3 = new OrderDetail
         {
             OrderId = sampleOrder1.Id,
-            ProductName = "BÃ¡nh TrÃ¡ng Trá»™n Milkyverse Äáº·c Biá»‡t",
+            ProductName = "Bánh Tráng Trộn Milkyverse Đặc Biệt",
             ItemType = "FOOD",
             Size = "Standard",
-            SpicyLevel = "Cay vá»«a (Cáº¥p 2)",
-            DippingSauce = "Sá»‘t bÃ² sa táº¿",
-            PortionSize = "Pháº§n lá»›n",
+            SpicyLevel = "Cay vừa (Cấp 2)",
+            DippingSauce = "Sốt bò sa tế",
+            PortionSize = "Phần lớn",
             UnitPrice = 35000,
             Quantity = 1,
             TotalPrice = 35000,
-            CustomNotes = "Nhiá»u xoÃ i vÃ  rau rÄƒm"
+            CustomNotes = "Nhiều xoài và rau răm"
         };
         context.OrderDetails.AddRange(detail1_1, detail1_2, detail1_3);
         await context.SaveChangesAsync();
@@ -3260,14 +3275,14 @@ public static class DbInitializer
         });
 
         context.OrderStatusHistories.AddRange(
-            new OrderStatusHistory { OrderId = sampleOrder1.Id, Status = "Pending", Note = "KhÃ¡ch hÃ ng Ä‘áº·t Ä‘Æ¡n thanh toÃ¡n VietQR", CreatedAt = DateTime.UtcNow.AddHours(-4) },
-            new OrderStatusHistory { OrderId = sampleOrder1.Id, Status = "Confirmed", Note = "Quáº§y Ä‘Ã£ xÃ¡c nháº­n Ä‘Æ¡n hÃ ng", CreatedAt = DateTime.UtcNow.AddHours(-3).AddMinutes(50) },
-            new OrderStatusHistory { OrderId = sampleOrder1.Id, Status = "Preparing", Note = "Báº¿p & quáº§y Ä‘ang lÃ m mÃ³n vÃ  pha cháº¿", CreatedAt = DateTime.UtcNow.AddHours(-3).AddMinutes(40) },
-            new OrderStatusHistory { OrderId = sampleOrder1.Id, Status = "Delivering", Note = "Shipper nháº­n Ä‘Æ¡n vÃ  Ä‘ang giao", CreatedAt = DateTime.UtcNow.AddHours(-3).AddMinutes(20) },
-            new OrderStatusHistory { OrderId = sampleOrder1.Id, Status = "Completed", Note = "Giao hÃ ng thÃ nh cÃ´ng tá»›i ngÆ°á»i nháº­n", CreatedAt = DateTime.UtcNow.AddHours(-3) }
+            new OrderStatusHistory { OrderId = sampleOrder1.Id, Status = "Pending", Note = "Khách hàng đặt đơn thanh toán VietQR", CreatedAt = DateTime.UtcNow.AddHours(-4) },
+            new OrderStatusHistory { OrderId = sampleOrder1.Id, Status = "Confirmed", Note = "Quầy đã xác nhận đơn hàng", CreatedAt = DateTime.UtcNow.AddHours(-3).AddMinutes(50) },
+            new OrderStatusHistory { OrderId = sampleOrder1.Id, Status = "Preparing", Note = "Bếp & quầy đang làm món và pha chế", CreatedAt = DateTime.UtcNow.AddHours(-3).AddMinutes(40) },
+            new OrderStatusHistory { OrderId = sampleOrder1.Id, Status = "Delivering", Note = "Shipper nhận đơn và đang giao", CreatedAt = DateTime.UtcNow.AddHours(-3).AddMinutes(20) },
+            new OrderStatusHistory { OrderId = sampleOrder1.Id, Status = "Completed", Note = "Giao hàng thành công tới người nhận", CreatedAt = DateTime.UtcNow.AddHours(-3) }
         );
 
-        // 10.2 Order 2: In Delivering (Äang giao hÃ ng - COD - phÃ¢n cÃ´ng cho Shipper)
+        // 10.2 Order 2: In Delivering (Đang giao hàng - COD - phân công cho Shipper)
         var sampleOrder2 = new Order
         {
             OrderCode = "MV" + DateTime.UtcNow.ToString("yyyyMMdd") + "002",
@@ -3279,10 +3294,10 @@ public static class DbInitializer
             Status = "Delivering",
             PaymentStatus = "Pending",
             PaymentMethod = "COD",
-            CustomerName = "Tráº§n Thá»‹ Mai PhÆ°Æ¡ng",
+            CustomerName = "Trần Thị Mai Phương",
             CustomerPhone = "0933445566",
-            ShippingAddress = "TÃ²a nhÃ  Bitexco, 2 Háº£i Triá»u, Báº¿n NghÃ©, Quáº­n 1, TP.HCM",
-            Note = "Gá»i trÆ°á»›c khi Ä‘áº¿n 5 phÃºt, thanh toÃ¡n COD tiá»n máº·t",
+            ShippingAddress = "Tòa nhà Bitexco, 2 Hải Triều, Bến Nghé, Quận 1, TP.HCM",
+            Note = "Gọi trước khi đến 5 phút, thanh toán COD tiền mặt",
             CreatedAt = DateTime.UtcNow.AddMinutes(-45)
         };
         context.Orders.Add(sampleOrder2);
@@ -3291,21 +3306,21 @@ public static class DbInitializer
         var detail2_1 = new OrderDetail
         {
             OrderId = sampleOrder2.Id,
-            ProductName = "ChÃ¢n GÃ  RÃºt XÆ°Æ¡ng Sá»‘t ThÃ¡i Cay GiÃ²n",
+            ProductName = "Chân Gà Rút Xương Sốt Thái Cay Giòn",
             ItemType = "FOOD",
             Size = "Standard",
-            SpicyLevel = "Cay vá»«a (Cáº¥p 3)",
-            DippingSauce = "NÆ°á»›c sá»‘t ThÃ¡i chua cay",
-            PortionSize = "1 pháº§n lá»›n",
+            SpicyLevel = "Cay vừa (Cấp 3)",
+            DippingSauce = "Nước sốt Thái chua cay",
+            PortionSize = "1 phần lớn",
             UnitPrice = 69000,
             Quantity = 1,
             TotalPrice = 69000,
-            CustomNotes = "Nhiá»u cÃ³c bao tá»­ giÃ²n"
+            CustomNotes = "Nhiều cóc bao tử giòn"
         };
         var detail2_2 = new OrderDetail
         {
             OrderId = sampleOrder2.Id,
-            ProductName = "TrÃ  Sá»¯a Milkyverse Signature",
+            ProductName = "Trà Sữa Milkyverse Signature",
             ItemType = "DRINK",
             Size = "M",
             SugarLevel = "70%",
@@ -3313,16 +3328,16 @@ public static class DbInitializer
             UnitPrice = 45000,
             Quantity = 1,
             TotalPrice = 45000,
-            CustomNotes = "Chuáº©n vá»‹"
+            CustomNotes = "Chuẩn vị"
         };
         context.OrderDetails.AddRange(detail2_1, detail2_2);
         await context.SaveChangesAsync();
 
         context.OrderStatusHistories.AddRange(
-            new OrderStatusHistory { OrderId = sampleOrder2.Id, Status = "Pending", Note = "ÄÆ¡n má»›i COD", CreatedAt = DateTime.UtcNow.AddMinutes(-45) },
-            new OrderStatusHistory { OrderId = sampleOrder2.Id, Status = "Confirmed", Note = "Quáº§y Ä‘Ã£ duyá»‡t", CreatedAt = DateTime.UtcNow.AddMinutes(-40) },
-            new OrderStatusHistory { OrderId = sampleOrder2.Id, Status = "Preparing", Note = "Báº¿p chiÃªn chÃ¢n gÃ  vÃ  quáº§y láº¯c trÃ ", CreatedAt = DateTime.UtcNow.AddMinutes(-35) },
-            new OrderStatusHistory { OrderId = sampleOrder2.Id, Status = "Delivering", Note = "BÃ n giao Shipper HoÃ ng Giao HÃ ng mang Ä‘i", CreatedAt = DateTime.UtcNow.AddMinutes(-15) }
+            new OrderStatusHistory { OrderId = sampleOrder2.Id, Status = "Pending", Note = "Đơn mới COD", CreatedAt = DateTime.UtcNow.AddMinutes(-45) },
+            new OrderStatusHistory { OrderId = sampleOrder2.Id, Status = "Confirmed", Note = "Quầy đã duyệt", CreatedAt = DateTime.UtcNow.AddMinutes(-40) },
+            new OrderStatusHistory { OrderId = sampleOrder2.Id, Status = "Preparing", Note = "Bếp chiên chân gà và quầy lắc trà", CreatedAt = DateTime.UtcNow.AddMinutes(-35) },
+            new OrderStatusHistory { OrderId = sampleOrder2.Id, Status = "Delivering", Note = "Bàn giao Shipper Hoàng Giao Hàng mang đi", CreatedAt = DateTime.UtcNow.AddMinutes(-15) }
         );
 
         // Shipper assignment
@@ -3336,10 +3351,10 @@ public static class DbInitializer
             CodAmount = 129000,
             IsCodCollected = false,
             CodReconciled = false,
-            Notes = "KhÃ¡ch dáº·n Ä‘á»©ng sáº£nh chá» táº¡i Bitexco"
+            Notes = "Khách dặn đứng sảnh chờ tại Bitexco"
         });
 
-        // 10.3 Order 3: Pending Order (Chá» báº¿p / quáº§y xÃ¡c nháº­n)
+        // 10.3 Order 3: Pending Order (Chờ bếp / quầy xác nhận)
         var sampleOrder3 = new Order
         {
             OrderCode = "MV" + DateTime.UtcNow.ToString("yyyyMMdd") + "003",
@@ -3351,10 +3366,10 @@ public static class DbInitializer
             Status = "Pending",
             PaymentStatus = "Pending",
             PaymentMethod = "COD",
-            CustomerName = "Nguyá»…n VÄƒn HÃ¹ng",
+            CustomerName = "Nguyễn Văn Hùng",
             CustomerPhone = "0912348899",
-            ShippingAddress = "45 Nguyá»…n Thá»‹ Minh Khai, PhÆ°á»ng Báº¿n NghÃ©, Quáº­n 1, TP.HCM",
-            Note = "Giao gáº¥p trÆ°á»›c 12h trÆ°a",
+            ShippingAddress = "45 Nguyễn Thị Minh Khai, Phường Bến Nghé, Quận 1, TP.HCM",
+            Note = "Giao gấp trước 12h trưa",
             CreatedAt = DateTime.UtcNow.AddMinutes(-10)
         };
         context.Orders.Add(sampleOrder3);
@@ -3363,16 +3378,16 @@ public static class DbInitializer
         var detail3_1 = new OrderDetail
         {
             OrderId = sampleOrder3.Id,
-            ProductName = "Combo SiÃªu Cay: MÃ¬ Cay HÃ n Quá»‘c 7 Cáº¥p Äá»™ + TrÃ  Ã” Long NÆ°á»›ng KhÃ³i",
+            ProductName = "Combo Siêu Cay: Mì Cay Hàn Quốc 7 Cấp Độ + Trà Ô Long Nướng Khói",
             ItemType = "COMBO",
             Size = "Standard",
-            SpicyLevel = "Cáº¥p Ä‘á»™ 3 (Cay vá»«a)",
-            DippingSauce = "Muá»‘i á»›t chanh",
-            PortionSize = "1 pháº§n combo",
+            SpicyLevel = "Cấp độ 3 (Cay vừa)",
+            DippingSauce = "Muối ớt chanh",
+            PortionSize = "1 phần combo",
             UnitPrice = 109000,
             Quantity = 1,
             TotalPrice = 109000,
-            CustomNotes = "MÃ¬ cay cáº¥p 3, trÃ  Ã­t ngá»t 50%"
+            CustomNotes = "Mì cay cấp 3, trà ít ngọt 50%"
         };
         context.OrderDetails.Add(detail3_1);
 
@@ -3380,7 +3395,7 @@ public static class DbInitializer
         {
             OrderId = sampleOrder3.Id,
             Status = "Pending",
-            Note = "ÄÆ¡n má»›i nháº­n trÃªn há»‡ thá»‘ng MilkyVerse",
+            Note = "Đơn mới nhận trên hệ thống MilkyVerse",
             CreatedAt = DateTime.UtcNow.AddMinutes(-10)
         });
 
